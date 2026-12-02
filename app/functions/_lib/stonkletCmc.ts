@@ -7,6 +7,7 @@ import {
 import { persistStonkletHistory } from "./stonkletHistory.js";
 import { stockHistoryKey } from "./stonkletStockHistory.js";
 import { freshQuote } from "./stonkletQuoteIntegrity.js";
+import { stonkletMarketRefreshPaused } from "./stonkletRefreshControl.js";
 
 const CMC_BASE = "https://pro-api.coinmarketcap.com";
 const KV_KEY = "stonklets:cmc-market:v1";
@@ -19,6 +20,7 @@ const PROVIDER_HEADERS = { accept: "application/json", "user-agent": "10X-Stonkl
 export type CmcAssetSide = "stock" | "stonklet";
 
 export interface StonkletCmcEnv {
+  STONKLETS_MARKET_REFRESH_PAUSED?: string;
   WARPLETS: D1Database;
   WARPLETS_KV?: KVNamespace;
   COINMARKETCAP_API_KEY?: string;
@@ -454,6 +456,7 @@ async function refreshOneHolder(env: StonkletCmcEnv, rows: CmcAssetRow[]): Promi
 }
 
 export async function ingestCmcMarketIfDue(env: StonkletCmcEnv): Promise<CmcIngestResult> {
+  if (stonkletMarketRefreshPaused(env)) return { status: "disabled" };
   if (!enabled(env.STONKLETS_CMC_ENABLED)) return { status: "disabled" };
   if (!env.COINMARKETCAP_API_KEY?.trim()) return { status: "missing-key" };
   try {

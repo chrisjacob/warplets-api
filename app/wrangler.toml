@@ -70,7 +70,10 @@ DUNE_TRANSFERS_BACKFILL_QUERY_ID = "8102887"
 # When absent, the server-only connector falls back to official public BNB RPC.
 # COINMARKETCAP_API_KEY is a server-only secret used by the Stonklets market
 # enrichment connector. For local Pages development, put it in app/.dev.vars.
-STONKLETS_CMC_ENABLED = "true"
+# Billing pause (2026-12-02): serve saved market data without refreshing it.
+STONKLETS_MARKET_REFRESH_PAUSED = "true"
+STONKLETS_MARKET_INGEST_ENABLED = "false"
+STONKLETS_CMC_ENABLED = "false"
 STONKLETS_CMC_QUOTES_INTERVAL_MINUTES = "10"
 STONKLETS_CMC_HOLDER_TARGET_HOURS = "24"
 STONKLETS_CMC_MONTHLY_CREDIT_BUDGET = "14000"
