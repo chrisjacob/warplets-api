@@ -2,6 +2,8 @@
 
 **No-go for a funded sale.** The native vault cannot express the approved settlement or launch guarantees. DAMM v2 warrants further isolated tests. No transaction was signed, submitted, or simulated on Solana. No secret, payer, faucet, mainnet call or fee was needed.
 
+The subsequent [local LiteSVM rehearsal](10X_METEORA_REPLAY.md) executed the pinned devnet images with synthetic keys. The unsigned observations below cover the earlier SDK checks only.
+
 ## Reproduce the checks
 
 From the transition repository root with Node 22 and pnpm 10.26.0, run the isolated development tools below. Neither the site nor the general test discovery script imports these SDKs.
