@@ -4,7 +4,7 @@ import { EligibilityPage, Wallet } from './wallet';
 import { ExamplePanel } from './examples';
 import { Archive } from './archive';
 import { MarketExample } from './market';
-import { Demand, Facts, Trading } from './launch';
+import { LaunchExamples, Facts } from './launch';
 import hero from './assets/warplet-exponential.webp';
 import cardArt from './assets/cards-campaign.webp';
 import './studio.css';
@@ -61,10 +61,10 @@ function Memes(){
       <details><summary>How the planned presale works</summary>
         <p>Commit US$10–10,000 in SOL at the opening conversion rate. Withdraw before close. A successful sale requires at least 40 qualifying funded wallets and US$4,000–40,000 accepted.</p>
         <p>All buyers share one final price. Excess commitments are refundable. Presale tokens vest continuously over 30 days from successful public launch, with no upfront unlock.</p>
-        <p>Founding target, hard deadline and early close depend on settlement verification. No countdown has started.</p>
+        <p>The founding sale targets three days with a one-year hard deadline. Closing early needs a published policy and verified settlement. Regular sales would run for 48 hours. No countdown has started.</p>
       </details>
     </div><Supply/></section>
-    <Demand/><Trading/><Archive/>
+    <LaunchExamples/><Archive/>
   </>;
 }
 const levels=[489,256,128,64,32,16,8,4,2,1];

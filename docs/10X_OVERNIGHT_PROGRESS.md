@@ -84,3 +84,7 @@ ebdc7f99 verified on origin. [Resumable verifier](../platform/studio/settlement/
 ### Auth, consent and holder scope · 02:39
 
 b1e28485 remotely verified. A reissued confirmation could disable the earlier unsubscribe. Revocation now covers all pending reissues for the alias. [Local operator guide](../platform/studio/README.md) separates the regular ranking from founding access. Indexed expired-auth cleanup runs only on local auth reads and writes. Server and consent tests 15/15. Two browser cases initially matched both a heading and new disclosure. Narrowed the selector and repeated the session suite 2/2, including first-ranked wallet without founding access. No live signup, outreach or scheduled work. Next commit the reviewed presale preview.
+
+### Interactive close and launch · 02:39
+
+af260d1b remotely verified. [Presale disclosure](../platform/studio/launch/README.md) now runs the operator state machine in the browser. Tested a one-lamport threshold change at forty wallets, pending and failed activation, concentration, refunds, original vesting clock and exact accepted SOL feeding the opening quote. Inspected 390 and 1,440 px captures. `node platform/studio/check.mjs` 242/242. Strict `build:studio` passed and `test:studio` repeated 4/4 at five widths. Usage 21%. Next make individual Earn calculations auditable without releasing private content, and exercise registered history inputs.

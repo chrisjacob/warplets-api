@@ -2,7 +2,7 @@
 import {DAY, requireAmount, requireTime, vested} from './economics.mjs';
 import {openingTerms, settle} from './presale.mjs';
 import {canonicalJson} from '../security/canonical.mjs';
-import {fields, integer} from './access/validation.mjs';
+import {fields, integer} from './fields.mjs';
 
 const transfer=['wallet','amount'];
 const shapes=new Map([

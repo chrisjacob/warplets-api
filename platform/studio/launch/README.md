@@ -1,6 +1,14 @@
 # Launch quote and protection rehearsal
 
-The studio UI imports only [previewBuy](quote.mjs). Its in-memory Vite 6.4.3 library build contained this module and [economics.mjs](../economics.mjs), with no external or dynamic imports. It uses no SDK, RPC, storage, signing or timer. The [Meteora evidence](../../../docs/10X_METEORA_EVIDENCE.md) covers the separate opt-in SDK workspace, deployment drift and remaining blockers.
+The studio UI imports the deterministic [quote](quote.mjs), [review scenarios](rehearse.mjs) and [presale examples](disclosure.mjs). These calculations use no SDK, RPC, storage or signing. The browser clock advances the illustration only. The [Meteora evidence](../../../docs/10X_METEORA_EVIDENCE.md) covers the separate opt-in SDK workspace, deployment drift and remaining blockers.
+
+## Presale examples
+
+Open [the local presale](http://127.0.0.1:4198/memes#presale) with the [studio server](../README.md). The browser runs the same [Sale](../sale.mjs) transitions as the local operator. Sample commitments use US$100 per SOL. Choose 39 large wallets, add 2 SOL and withdraw 1 SOL. Forty wallets can fund exactly the minimum. Withdraw one more lamport and the feasible raise falls to 39.99999996 SOL. No tokens can be allocated. Already withdrawn funds are excluded from every refund.
+
+A successful close holds refunds while the pool outcome is uncertain. Only the full no-pool recovery example returns the accepted amount. The successful launch example assumes proof of activation one day after close. Its accepted SOL feeds the initial trading quote. Other states show a separately labelled example. Vesting is continuous, the slider samples complete days, no prior claims. Concentration is the largest one and ten allocations divided by original supply, rounded up to a basis point. These fixed fictional wallets supply no evidence of demand or distinct people.
+
+Run `node --test platform/studio/launch/disclosure.test.mjs platform/studio/sale.test.mjs`. The browser suite also checks these transitions at five widths.
 
 ## Quoting assumptions
 

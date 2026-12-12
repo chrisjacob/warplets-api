@@ -189,3 +189,15 @@ footer .link{margin:0 0 0 auto}
 .review-steps{border-left:2px solid var(--green);padding-left:15px;line-height:1.45}
 .review-steps b{color:var(--paper)}
 .review-steps dl div{padding:8px 0}
+
+#presale .funding{display:flex;height:10px;border-radius:3px;overflow:hidden;margin:24px 0 12px}
+#presale .legend{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+#presale .legend span:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.funding i,.legend span:before{background:var(--green)}
+.funding i:nth-child(2),.legend span:nth-child(2):before{background:#c4a2ff}
+.funding i:nth-child(3),.legend span:nth-child(3):before{background:#ffc970}
+#presale h4{font-size:22px;letter-spacing:-.03em;margin:28px 0 0}
+#presale h4+dl{margin-top:4px}
+#presale details{border:0;padding-bottom:0}
+#presale [role=alert]{color:#ffdf95}
+@media(max-width:520px){#presale dl div{flex-direction:column;gap:5px;padding:10px 0}#presale dd{text-align:left;max-width:100%}}
