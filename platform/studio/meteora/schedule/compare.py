@@ -5,7 +5,7 @@ from subprocess import check_output, Popen, PIPE
 import json
 
 HERE = Path(__file__).resolve().parent
-# The original self-testing harness also runs its baseline scenarios on load.
+# The baseline is a separate explicit check in vm-check.mjs.
 # Keep its image pins, VM setup, transaction bounds and SDK builder unchanged.
 lab = run_path(str(HERE.parent / "replay" / "replay.py"))
 Market, pk, SOL, START = (lab[k] for k in ("Market", "pk", "SOL", "START"))

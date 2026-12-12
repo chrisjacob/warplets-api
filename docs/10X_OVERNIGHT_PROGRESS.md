@@ -55,3 +55,7 @@ c75631d6 verified remotely. Signed SPL transfer verification now independently c
 ### Individual vested balances and named reserves · 03:36
 
 66352922 verified remotely. Independent arithmetic confirmed both early and late Earn outcomes. Bound the three distinct authorities in both the initial close and vested history. Reject relabeling equal Stake and Earn accounts. The signed campaign checks all other 99 wallets individually against the latest vesting receipt before and after each step. Activation and community tests passed 11/11. Both ordinary `cycle.py` sale types, rollback and `cycle.py --community` passed locally with the same final totals. Weekly usage 31%. Next complete the unified offline verification, improve holder recovery and preserve Card funding through interrupted local sessions.
+
+### Repeatable VM verification · 03:38
+
+fb57e1cd verified remotely. [Offline runner](../platform/studio/VM_CHECKS.md) checks installed pins before executing a fixed list of local cases. Removed unrelated scenario execution at import. `node platform/studio/vm-check.mjs --check` passed, unrecognized flags rejected. `node platform/studio/vm-check.mjs --full` passed all 19 local exercises in 179.1 s, including the explicit original baseline, signed sale, award and burn cycles, both 1,000-Card paths, schedule and vesting depth 14. No RPC, funding or publishing. Weekly use 32%. Next connect the recovering Card journal to the VM receipts.

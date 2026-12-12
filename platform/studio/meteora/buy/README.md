@@ -2,7 +2,7 @@
 
 **Keep buying disabled.** A reviewed quote and an exact-input DAMM transaction are different commitments. The local program enforces the minimum received. Neither the retry policy, the application clock nor a separate cap on trading fees appears in that instruction. No transaction was submitted to a network.
 
-Use the [isolated LiteSVM setup](../../../../docs/10X_METEORA_REPLAY.md) from the repository root. This reruns the pinned baseline first. No key material, RPC access, SDK download or new accounts outside the VM are needed.
+Use the [isolated LiteSVM setup](../../../../docs/10X_METEORA_REPLAY.md) from the repository root. Run [the separate baseline](../../VM_CHECKS.md) when comparing against earlier replays. No key material, RPC access, SDK download or new accounts outside the VM are needed.
 
 ```powershell
 & $python -I -u platform/studio/meteora/buy/replay.py

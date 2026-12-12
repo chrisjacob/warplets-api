@@ -348,13 +348,14 @@ def atomic_replay(codec, market_type=Market):
     print("PASS combined, max bytes", market.max_bytes, "units", receipt.compute_units_consumed())
 
 
-with Popen(["node", "--no-addons", "packets.mjs"], cwd=ROOT, stdin=PIPE, stdout=PIPE,
-           text=True, encoding="utf-8") as sdk:
-    try:
-        failed_sale(sdk)
-        completed_sale(sdk, mixed=False)
-        completed_sale(sdk, mixed=True)
-        pool_replay(sdk)
-        atomic_replay(sdk)
-    finally:
-        sdk.stdin.close()
+if __name__ == "__main__":
+    with Popen(["node", "--no-addons", "packets.mjs"], cwd=ROOT, stdin=PIPE, stdout=PIPE,
+               text=True, encoding="utf-8") as sdk:
+        try:
+            failed_sale(sdk)
+            completed_sale(sdk, mixed=False)
+            completed_sale(sdk, mixed=True)
+            pool_replay(sdk)
+            atomic_replay(sdk)
+        finally:
+            sdk.stdin.close()

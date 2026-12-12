@@ -16,7 +16,7 @@ node --test platform/studio/activation/evidence.test.mjs
 & $python -I platform/studio/activation/replay.py --example
 ```
 
-The [runner](../platform/studio/activation/replay.py) first reruns the baseline VM scenarios. The default mode keeps all new inputs and outputs in memory. The optional output is `platform/.local/activation-example.json`. It contains two fields, `receipt` and `receiptSha256`. It preserves any existing file and fails if that path is occupied. The receipt contains synthetic addresses, public measurements and hashes. Keypairs stay inside Python. No raw transactions, signatures or account dumps are saved. Fresh keypairs produce a different digest each run.
+The [runner](../platform/studio/activation/replay.py) imports the same pinned VM harness. Run the baseline separately using the [offline runner](../platform/studio/VM_CHECKS.md). The default mode keeps all new inputs and outputs in memory. The optional output is `platform/.local/activation-example.json`. It contains two fields, `receipt` and `receiptSha256`. It preserves any existing file and fails if that path is occupied. The receipt contains synthetic addresses, public measurements and hashes. Keypairs stay inside Python. No raw transactions, signatures or account dumps are saved. Fresh keypairs produce a different digest each run.
 
 **Checks passed.** Three [receipt tests](../platform/studio/activation/evidence.test.mjs), local creation and activation, eight negative raw-evidence checks and a round-trip check against the independently recorded digest. The raw checks covered both altered signatures, wrong image, wrong activation time, substituted program owner, insufficient wrapped SOL backing, a retained mint authority and a one-lamport mismatch in the expected quote.
 

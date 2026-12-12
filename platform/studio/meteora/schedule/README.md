@@ -45,6 +45,6 @@ node --no-addons --test platform/studio/meteora/schedule/schedules.probe.mjs
 & $python -I platform/studio/meteora/schedule/compare.py
 ```
 
-Three SDK comparisons passed. The Python command reruns the earlier baseline scenarios when loading their self-testing harness. [Schedules](schedules.mjs) round-trips its original initializer using the pinned SDK IDL and replaces only the time scheduler. The additional comparison covered 31 configurations and 1,752 in-memory swaps. The eight table rows each used 95 buy/sell pairs at seconds 0–90 inclusive, 91, one hour, one day and 30 days. The other 23 exponential configurations used five pairs each at seconds 0, 89, 90, 91 and day 30. Two more buys checked dilution.
+Three SDK comparisons passed. Use [the offline runner](../../VM_CHECKS.md) for a separate baseline replay. [Schedules](schedules.mjs) round-trips its original initializer using the pinned SDK IDL and replaces only the time scheduler. The additional comparison covered 31 configurations and 1,752 in-memory swaps. The eight table rows each used 95 buy/sell pairs at seconds 0–90 inclusive, 91, one hour, one day and 30 days. The other 23 exponential configurations used five pairs each at seconds 0, 89, 90, 91 and day 30. Two more buys checked dilution.
 
 The comparison uses disposable VM accounts and controlled timestamps. No transaction left the machine. The result is limited to the pinned program image and unmodified pool settings. It provides no evidence of mainnet equivalence, clock precision at inclusion, immutable fee settings or execution safety.
