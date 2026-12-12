@@ -32,3 +32,19 @@ The [Stake example](http://127.0.0.1:4198/stake#vault) shows one participant fro
 [Valuation](valuation.mjs) multiplies unclaimed base units by synthetic integer billionths of USD per token and floors only the resulting cents. A fresh current price and a high over the declared complete sample are independent marks. Incomplete history hides the high. Quotes older than 60 seconds in this example hide the current estimate too. That tolerance and the three test price observations are illustrations. A source for production history, stale limits and market-quality controls is unapproved. A historical high can precede accrual. Neither estimate proves sale proceeds or profitability.
 
 Run `node --test platform/studio/rewards/*.test.mjs platform/studio/example.test.mjs platform/studio/server.test.mjs` and the browser checks in the [studio guide](../README.md).
+
+## Large weekly decisions
+
+An original local Earn event was limited to 1 MiB. A valid review of 2,400 sample entries exceeded it, which could strand a cohort after entries were accepted. The [page store](pages.mjs) splits **only** a complete review or settlement above that size into 256 KiB blobs behind one receipt. Submit such a decision alone. The metadata and each result, signal or proof stay bounded at 16 KiB. The ordinary event and batch limits are unchanged. The SHA-256, byte length, order, header and complete replay protect the decision against partial reads. An independent head is still mandatory. A failed page insert rolls back the entire decision. Reopen from the last retained head before trying again. The Card recovery rehearsal copies the pages with its prefix.
+
+This is an isolated SQLite change. No production store or migration is involved. The implementation bounds a single decision at 128 MiB and still computes ranking and validates the entire cohort in memory. It has no public upload route or signing authority. Production sizing, streaming, request limits, projected throughput and cost need review before opening submissions. An oversize or incomplete operation fails closed. Never select a truncated subset.
+
+```powershell
+node --test platform/studio/rewards/pages.test.mjs
+node --test platform/studio/rewards/cohort-capacity.spec.mjs
+$env:STUDIO_VOLUME='10000'
+node --test platform/studio/rewards/cohort-capacity.spec.mjs
+Remove-Item Env:STUDIO_VOLUME
+```
+
+The optional capacity drill builds local ledgers, simulates an interrupted third-page insert, reopens the prior checkpoint, verifies a complete approval, settles once, replays every event and rejects an altered page. It uses synthetic assessments and synthetic stake for every entrant, zero provider calls. With 10,000 entries the review took 17 pages (4,449,092 bytes) and the settlement took 15 (3,799,181 bytes). All 30,007 events reconciled and exactly 100 winners remained. These results describe a single local exercise.

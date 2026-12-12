@@ -5,6 +5,7 @@ import { canonicalJson } from '../../../security/canonical.mjs';
 import { transaction } from '../../../storage/database.mjs';
 import { validateTraitChoices } from '../../../randomness/draw-protocol.mjs';
 import { digest, fields, integer, requireInput as check } from '../../access/validation.mjs';
+import { copyPages } from '../../rewards/pages.mjs';
 import { openDrawJournal } from '../integration/journal.mjs';
 
 const scope = '10x.studio.draw.recovery.v1';
@@ -112,6 +113,7 @@ async function simulate(db, intent, proof, cut) {
     transaction(scratch, () => {
       for (const row of prefix.iterate(intent.prefix.count))
         insert.run(row.seq, row.event_id, row.request, row.head);
+      copyPages(db, scratch, intent.prefix.count);
     });
     const journal = reviewed(scratch, intent.prefix, intent.founder);
     const result = await restore(journal, intent).settle(proof, cut);

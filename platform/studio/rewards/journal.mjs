@@ -3,6 +3,7 @@ import { canonicalJson } from '../../security/canonical.mjs';
 import { digest, id, requireInput as check } from '../access/validation.mjs';
 import { RewardBook, encodeEvent, decodeEvent } from './book.mjs';
 import { CombinedBook, combinedHead, encodeCombined, decodeCombined } from './combined.mjs';
+import {initPages,prepareStorage,writePages,loadRequest} from './pages.mjs';
 
 const scope='10x.rewards.v1';
 export const startHead = (founder=null) => digest([scope,founder===null?null:id(founder)]);
@@ -11,24 +12,28 @@ const nextHead = (head,seq,receipt) => digest([scope,head,seq,json(receipt)]);
 
 function schema(db) {
   const tables=db.prepare("SELECT name FROM sqlite_schema WHERE type='table'").all();
-  check(tables.every(t=>t.name==='studio_rewards'),'Use an isolated reward journal');
+  check(tables.every(t=>['studio_rewards','studio_reward_pages'].includes(t.name)),'Use an isolated reward journal');
   db.exec(`CREATE TABLE IF NOT EXISTS studio_rewards (
     seq INTEGER PRIMARY KEY CHECK (seq>0), event_id TEXT UNIQUE NOT NULL,
     request TEXT NOT NULL, head TEXT NOT NULL UNIQUE
   ) STRICT;`);
+  initPages(db);
 }
 
 function recover(db, founder, expectedHead, {initial,Book,encode,decode}) {
-  let head=initial, count=0;
+  let head=initial, count=0, pages=0;
   const book=new Book({founder});
   for(const row of db.prepare('SELECT * FROM studio_rewards ORDER BY seq').iterate()) {
-    const event=decode(JSON.parse(row.request));
-    check(row.seq===++count && event.eventId===row.event_id && canonicalJson(encode(event))===row.request,
+    const {input,request,parts}=loadRequest(db,row);
+    pages+=parts;
+    const event=decode(input);
+    check(row.seq===++count && event.eventId===row.event_id && canonicalJson(encode(event))===request,
       'Invalid journal sequence or encoding');
     const receipt=book.apply(event);
     head=nextHead(head,count,receipt);
     check(row.head===head,'Journal receipt mismatch');
   }
+  check(db.prepare('SELECT COUNT(*) AS n FROM studio_reward_pages').get().n===pages,'Orphaned cohort pages');
   check(head===expectedHead,'Journal head does not match independent checkpoint');
   return {head,count,book};
 }
@@ -48,7 +53,7 @@ function bind(db,founder,expectedHead,codec) {
   check(!db.isTransaction,'Cannot nest reward journal');
   const state=transaction(db,()=>{schema(db);return recover(db,founder,expectedHead,codec);});
   const tip=db.prepare('SELECT seq,head FROM studio_rewards ORDER BY seq DESC LIMIT 1');
-  const previous=db.prepare('SELECT request FROM studio_rewards WHERE event_id=?');
+  const previous=db.prepare('SELECT seq,request FROM studio_rewards WHERE event_id=?');
   const insert=db.prepare('INSERT INTO studio_rewards VALUES(?,?,?,?)');
   let healthy=true;
   function current() {
@@ -81,26 +86,26 @@ function bind(db,founder,expectedHead,codec) {
       let bytes=0;
       const inputs=events.map(e=>{
         const request=canonicalJson(encode(e));
-        const size=Buffer.byteLength(request);
-        bytes+=size;
-        check(size<=(e.kind==='earn'?1_048_576:16384),'Event too large');
-        if (Book===CombinedBook) check(bytes<=4_194_304,'Batch too large');
-        return request;
+        const storage=prepareStorage(e,request,events.length===1);
+        bytes+=storage.size;
+        if (Book===CombinedBook && !storage.bytes) check(bytes<=4_194_304,'Batch too large');
+        return storage;
       });
       let dirty=false;
       try {
         return transaction(db,()=>{
           current();
           const receipts=[];
-          for(const request of inputs) {
+          for(const {request,stored,bytes:pages} of inputs) {
             const event=decode(JSON.parse(request));
             const prior=previous.get(event.eventId);
-            check(!prior||prior.request===request,'Conflicting observation');
+            check(!prior||(prior.request===stored && (!pages || loadRequest(db,prior).request===request)),'Conflicting observation');
             dirty ||= !prior;
             const receipt=state.book.apply(event);
             if (!prior) {
               state.head=nextHead(state.head,++state.count,receipt);
-              insert.run(state.count,event.eventId,request,state.head);
+              insert.run(state.count,event.eventId,stored,state.head);
+              if (pages) writePages(db,state.count,pages);
             }
             receipts.push(receipt);
           }

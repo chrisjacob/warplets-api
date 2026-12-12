@@ -56,3 +56,7 @@ e3dfa58b verified remotely. [Founding operator](../platform/studio/operators/fou
 ### Earn consistency · 02:15
 
 264e9779 verified remotely. Independent review reproduced a repeated short cast URL, contradictory same-block prices and regressing stake evidence. [New tests](../platform/studio/earn/README.md) now reject them. Earn tests 29/29, full local `node platform/studio/check.mjs` 215/215 including concurrent storage checks, `node platform/studio/check.mjs probes` 50/50. The broader 1,512 reference checks and recovery drill passed. No social posting or model calls. Next commit large-cohort verification and exercise founder review end to end.
+
+### Large Earn cohorts · 02:16
+
+7d3db897 verified on origin, no push workflow runs or status entries for that head. A 2,400-entry review exceeded the prior 1 MiB event limit. [Paged local storage](../platform/studio/rewards/README.md) keeps a single atomic review/settlement decision. Malformed oversized inputs still fail before a journal write. Corrected a duplicate synthetic order in the first volume fixture. Three page tests, default 4,200 and STUDIO_VOLUME=10000 runs of `node --test platform/studio/rewards/cohort-capacity.spec.mjs` passed with interruption, recovery, rejection of altered evidence and 100 winners each. Largest run 30,007 events. Full replay uses memory, production scale remains unverified. Next close the QA-to-report gap.
