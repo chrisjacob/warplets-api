@@ -169,3 +169,14 @@ test('Earn-only writes advance the minimum permissible balance, audit and job ti
   assert.throws(()=>j.jobs({at:start+1}),/Historical/);
   assert.equal(j.stakeBalance(meme,member,qaAt).weight,amount);
 });
+
+test('one combined slot has one time across Earn and financial operations', () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    const journal = openCombinedJournal(db);
+    const {head}=journal.append([base[0]]);
+    assert.throws(() => journal.append([{ ...base[1], at: start + 1 }]), /ambiguous combined/);
+    const recovered = openCombinedJournal(db, {expectedHead: head});
+    assert.equal(recovered.append(base.slice(1)).receipts.length, base.length - 1);
+  } finally { db.close(); }
+});

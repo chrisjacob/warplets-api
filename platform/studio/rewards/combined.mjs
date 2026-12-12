@@ -4,7 +4,7 @@ import { EarnLedger, encodePrivate } from '../earn/cohort.mjs';
 import { cardWeight } from '../cards/cards.mjs';
 import { requireTime, sum } from '../economics.mjs';
 import { digest, fields, id, integer, requireInput as check } from '../access/validation.mjs';
-import { RewardBook, encodeEvent, decodeEvent } from './book.mjs';
+import { RewardBook, encodeEvent, decodeEvent, follows } from './book.mjs';
 
 const actions = new Set(['open','submit','review','reportIssue','resolveIssue','approve','settle','claim']);
 const version = '10x.studio.combined.earn.v2';
@@ -41,6 +41,7 @@ export class CombinedBook extends RewardBook {
   #order=0;
 
   get lastTime() {return Math.max(super.lastTime,this.#time);}
+  get cursor() {return {at:this.#time,slot:this.#slot,order:this.#order};}
   jobs(command) {
     check(requireTime(command.at)>=this.lastTime,'Historical job requires replay');
     return this.#earn.jobs(command);
@@ -111,7 +112,7 @@ export class CombinedBook extends RewardBook {
       return prior;
     }
     const at=kind==='earn'?event.body.at:event.at;
-    check(at>=this.#time && (slot>this.#slot || (slot===this.#slot && order>this.#order)),
+    check(follows({at,slot,order},this.cursor),
       'Stale or ambiguous combined sequence');
     let payload;
     if (kind==='earn') payload=this.#observe(event);

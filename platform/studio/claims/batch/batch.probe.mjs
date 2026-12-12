@@ -28,7 +28,7 @@ function example(size) {
   const batch = new BatchLedger(book, { meme, mint, authority, assets });
   function cut(at, seed) {
     const tree = batch.preview(at);
-    const account = { at, slot: ++slot, seed, mint, authority, ...accountsFor(mint, authority, seed),
+    const account = { at, slot: ++slot, order: 0, seed, mint, authority, ...accountsFor(mint, authority, seed),
       root: tree.root, total: tree.total, balance: tree.total, claimed: 0n };
     return { account, proofs: new Map(tree.leaves.map(leaf => [leaf.assetId, leaf])) };
   }
@@ -40,7 +40,7 @@ function example(size) {
     const { liquid } = book.stakeBalance(meme, owner, at);
     const snapshot = x => ({ claim: claim + x, distributionPaid: distributionPaid + x,
       vault: account.total - distributionPaid - x, wallet: liquid + x });
-    return { at, slot: ++slot, signature: 'receipt' + slot, mint, distribution, vault,
+    return { at, slot: ++slot, order: 0, signature: 'receipt' + slot, mint, distribution, vault,
       claimAccount: claimFor(distribution, proof.claimant), proof, owner, signer: owner, recipient: owner, version,
       amount, before: snapshot(0n), after: snapshot(amount) };
   }
@@ -202,4 +202,31 @@ test('1,000 distinct funded Cards in each of two cuts reconcile across partial p
   assert.equal(book.audit(meme, second).cards.paid, earned);
   assert.equal(book.audit(meme, second).cards.claimable, 0n);
   assert.throws(() => batch.accept(receipt(one, asset, second, 1n)), /Overclaim/);
+});
+
+test('one clock admits ordered funding, partial claim, transfer, remainder and a second Card', () => {
+  const { batch, book, assets: [a, b], cut, receipt, apply } = example(2);
+  const one = cut(first, key('one'));
+  const { slot, distribution, total } = one.account;
+  assert.throws(() => batch.register({ ...one.account, slot: slot - 1, order: 1 }), /Stale/);
+  assert.throws(() => batch.register({ ...one.account, order: -1 }));
+  batch.register(one.account);
+  const firstClaim = { ...receipt(one, a, first, 100n), slot, order: 1 };
+  for (const patch of [{ at: first + 1 }, { order: 0 }, { order: undefined }]) {
+    assert.throws(() => batch.accept({ ...firstClaim, ...patch }));
+  }
+  batch.accept(firstClaim);
+  const rest = one.proofs.get(a).amount - 100n;
+  const stale = { ...receipt(one, a, first, rest), slot, order: 3 };
+  apply('transfer', first, { slot, order: 2, from: firstClaim.owner, to: key('buyer'), assetId: a, version: 1 });
+  assert.throws(() => batch.accept(stale), /Current owner/);
+  const buyer = { ...receipt(one, a, first, rest), slot, order: 3, signature: stale.signature };
+  assert.throws(() => batch.accept({ ...buyer, order: 2 }), /Stale/);
+  batch.accept(buyer);
+  const last = { ...receipt(one, b, first, one.proofs.get(b).amount), slot, order: 4 };
+  assert.equal(last.before.wallet, 100n);
+  batch.accept(last);
+  assert.equal(batch.counters(distribution, a).distributionPaid, total);
+  assert.equal(book.audit(meme, first).cards.paid, total);
+  assert.equal(book.stakeBalance(meme, key('buyer'), first).liquid, rest);
 });

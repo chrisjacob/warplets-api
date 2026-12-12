@@ -13,13 +13,13 @@ function setup() {
   function payment(owner, signature, slot, distribution, amount, priorPaid = 0n, priorWallet = 0n) {
     const total = distribution === 'one' ? a : b;
     const snapshot = x => ({ claim: priorPaid + x, vault: total - priorPaid - x, wallet: priorWallet + x });
-    return { signature, slot, distribution, assetId, mint, owner, signer: owner,
+    return { signature, slot, order: 0, distribution, assetId, mint, owner, signer: owner,
       recipient: owner, version: owner === 'A' ? 1 : 2, amount, at: slot === 4 ? first : second,
       before: snapshot(0n), after: snapshot(amount) };
   }
   const alice = payment('A', 'part', 4, 'one', partial);
-  function transfer() {
-    book.apply({ kind: 'transfer', assetId, at: first, slot: 5, order: 0,
+  function transfer(slot = 5, order = 0) {
+    book.apply({ kind: 'transfer', assetId, at: first, slot, order,
       from: 'A', to: 'B', eventId: 'send', version: 1 });
   }
   return { book, position, balance, a, b, partial, payment, fund, alice, transfer };
@@ -91,4 +91,26 @@ test('wrong context, ordering, inexact amounts and inconsistent account deltas a
   assert.equal(balance(first).paid, 0n);
   assert.equal(position.accept(alice).executable, false);
   assert.equal(balance(first).paid, partial);
+});
+
+test('the same slot can contain a partial claim, transfer and new owner claim in that order', () => {
+  for (const withFirst of [true, false]) {
+    const { position, balance, a, partial, alice, transfer, payment } = setup();
+    const paid = withFirst ? partial : 0n;
+    if (withFirst) position.accept(alice);
+    const order = Number(withFirst);
+    transfer(4, order);
+    const next = { ...payment('B', 'next', 4, 'one', a - paid, paid), order: order + 1 };
+    const { order: missing, ...unordered } = next;
+    assert.throws(() => position.accept(unordered));
+    for (const patch of [{ order }, { order: -1 }, { order: 1.1 }, { at: first + 1 },
+      { signer: 'A' }, { version: 1 }, { before: { ...next.before, wallet: 7n },
+        after: { ...next.after, wallet: next.amount + 7n } }]) {
+      assert.throws(() => position.accept({ ...next, ...patch }));
+    }
+    assert.equal(balance(first).paid, paid);
+    position.accept(next);
+    assert.equal(balance(first).paid, a);
+    assert.throws(() => position.accept(next), /Duplicate/);
+  }
 });

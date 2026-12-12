@@ -48,7 +48,8 @@ receipts = []
 
 def send(label, packets, payer=admin, failure=None):
     vm.expire_blockhash()
-    vm.warp_to_slot(vm.get_clock().slot + 1)
+    if label not in ("transfer", "remainder"):
+        vm.warp_to_slot(vm.get_clock().slot + 1)
     required = {payer}
     instructions = []
     for packet in packets:
@@ -145,7 +146,8 @@ def payout(label, item, payer, temp, amount, failure=None):
     assert int(after["wallet"]) - int(before["wallet"]) == int(after["claim"]) - int(before["claim"]) == amount
     print("  3x Execute asset lamport change", vm.get_balance(asset) - prior)
     receipts.append(dict(signature=str(tx.signatures[0]), slot=vm.get_clock().slot,
-                         at=vm.get_clock().unix_timestamp, distribution=item["dist"], assetId=str(asset),
+                         order=int(label == "remainder"), at=vm.get_clock().unix_timestamp,
+                         distribution=item["dist"], assetId=str(asset),
                          mint=str(mint), owner=str(current), signer=str(payer), recipient=str(payer),
                          version=1 if current == alice else 2, amount=str(amount), before=before, after=after))
     replay = vm.send_transaction(tx)
@@ -170,7 +172,7 @@ payout("partialPayout", one, alice, tmp1, partial)
 transfer_tx = send("transfer", [ops["transfer"]], alice)
 assert owner_of_card() == bob and transfer_tx.message.account_keys[0] == alice
 receipts.append(dict(kind="transfer", eventId=str(transfer_tx.signatures[0]), at=vm.get_clock().unix_timestamp,
-                     slot=vm.get_clock().slot, order=0, assetId=str(asset), to=str(bob), version=1, **{"from": str(alice)}))
+                     slot=vm.get_clock().slot, order=1, assetId=str(asset), to=str(bob), version=1, **{"from": str(alice)}))
 payout("previousOwner", one, alice, tmp2, a - partial, f"{CORE} failed: custom program error: 0x1a")
 payout("overClaim", one, bob, tmp2, a - partial + 1, f"{REWARDS} failed: custom program error: 0xb")
 timestamp(second)
@@ -179,5 +181,8 @@ assert balance(admin) == 0
 payout("secondPayout", two, bob, tmp2, b)
 payout("remainder", one, bob, tmp3, a - partial)
 payout("exhausted", one, bob, tmp1, 1, f"{REWARDS} failed: custom program error: 0x6")
+for earlier, later in (receipts[:2], receipts[2:]):
+    assert earlier["slot"] == later["slot"] and earlier["at"] == later["at"]
+    assert (earlier["order"], later["order"]) == (0, 1)
 assert balance(alice) == partial and balance(bob) == a + b - partial
 run(node, cwd=root, input=json.dumps({**payload, "receipts": receipts}).encode(), check=True)

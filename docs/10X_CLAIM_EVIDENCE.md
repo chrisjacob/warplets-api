@@ -25,6 +25,8 @@ The [SDK fixture](../platform/studio/claims/fixture.mjs) used the existing isola
 
 The simulator checked the Core account owner, asset and collection identities, claimant and distribution PDAs, vault and recipient associated token accounts, mint and authority flags, 162-byte distribution state and 18-byte claim state. In each payout the owner signed creation of a fresh temporary SPL account controlled by the asset signer. Three Core Execute instructions claimed into that account, transferred the exact amount with TransferChecked to the current owner's existing ATA and closed the empty account. Setup through close occurred in a single signed transaction. No standing payout account or delegate survived.
 
+The local VM replay now sends the partial claim and the transfer at the same slot, then the newer claim and first distribution remainder at a second shared slot. Order is observed locally in send order. The single-Card and batch projections require ordered, distinct transaction positions and one time per slot, and reconcile the opening wallet balance. The one-Card funding cut remains a trusted timestamp. A real adapter must establish order from finalized history and handle several instructions within one signature.
+
 The observed token credit, vault debit, claimant counter and distribution total moved together. [The local receipt projection](../platform/studio/claims/funded.mjs) reconciled all observations with the Card ledger and credited liquid balances of 76145224171 and 380726120858. Its inputs must come from a trusted executor. The projection alone cannot authenticate account snapshots, prove finality or prevent an independent owner from using a different set of instructions. Rewards verifies the claimant-controlled account. The final transfer to a specific wallet is a property of this tested packet. A production indexer must reconcile other valid claim paths as well.
 
 | Negative check | Observed result |
@@ -35,7 +37,7 @@ The observed token credit, vault debit, claimant counter and distribution total 
 | One unit above the remaining allocation | Rewards 11, exceeds claimable |
 | Fresh transaction after exhaustion | Rewards 6, nothing to claim |
 | Repeat identical signed transaction | AlreadyProcessed on all three successful payouts |
-| Reuse the same receipt, alter counters or claim under stale ownership | Projection rejected it. Four Node tests also cover both settlement orders and atomic rejection |
+| Reuse the same receipt, alter counters or claim under stale ownership | Projection rejected it. Five single-Card Node tests also cover both settlement orders and atomic rejection |
 
 ## Size, cost and operational gates
 

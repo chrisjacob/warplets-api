@@ -2,6 +2,7 @@
 // account observations. This class cannot authenticate a signer or send a claim.
 import { fields, id, integer, list, requireInput as check } from '../../access/validation.mjs';
 import { requireAmount, requireTime } from '../../economics.mjs';
+import { follows } from '../../rewards/book.mjs';
 import { accountsFor, buildTree, claimFor, verifyProof } from './tree.mjs';
 
 export class BatchLedger {
@@ -12,8 +13,7 @@ export class BatchLedger {
   #cards = new Map();
   #distributions = new Map();
   #seen = new Set();
-  #slot = 0;
-  #at = 0;
+  #cursor = { at: 0, slot: 0, order: 0 };
 
   constructor(book, { meme, mint, authority, assets }) {
     this.#book = book;
@@ -26,14 +26,16 @@ export class BatchLedger {
     }
   }
 
-  #sequence(at, slot) {
-    check(requireTime(at) >= this.#at && integer(slot, 1) > this.#slot, 'Stale observation');
+  #sequence({ at, slot, order }) {
+    const next = { at: requireTime(at), slot: integer(slot, 1), order: integer(order) };
+    check(follows(next, this.#cursor) && follows(next, this.#book.cursor), 'Stale observation');
+    return next;
   }
 
   // Rebuild only during explicit local registration or inspection. Outstanding
   // balances stay with their original distribution, including after transfer.
   preview(at) {
-    check(requireTime(at) >= this.#at, 'Stale cut');
+    check(requireTime(at) >= this.#cursor.at, 'Stale cut');
     const increments = [];
     let earned = 0n;
     for (const [assetId, card] of this.#cards) {
@@ -50,9 +52,9 @@ export class BatchLedger {
 
   register(observation) {
     const r = structuredClone(observation);
-    fields(r, ['at', 'slot', 'seed', 'mint', 'authority', 'distribution', 'vault', 'root', 'total', 'balance', 'claimed']);
+    fields(r, ['at', 'slot', 'order', 'seed', 'mint', 'authority', 'distribution', 'vault', 'root', 'total', 'balance', 'claimed']);
     check(!this.#distributions.has(id(r.distribution)), 'Duplicate distribution');
-    this.#sequence(r.at, r.slot);
+    const next = this.#sequence(r);
     const { distribution, vault } = accountsFor(this.#mint, this.#authority, r.seed);
     check(r.mint === this.#mint && r.authority === this.#authority && r.distribution === distribution &&
       r.vault === vault, 'Unexpected funding accounts');
@@ -65,8 +67,7 @@ export class BatchLedger {
       allocations.set(assetId, { amount, paid: 0n });
     }
     this.#distributions.set(distribution, { root, vault, total, paid: 0n, allocations });
-    this.#at = r.at;
-    this.#slot = r.slot;
+    this.#cursor = next;
   }
 
   counters(distribution, assetId) {
@@ -78,10 +79,10 @@ export class BatchLedger {
 
   accept(receipt) {
     const r = structuredClone(receipt);
-    fields(r, ['at', 'slot', 'signature', 'mint', 'distribution', 'vault', 'claimAccount', 'proof',
+    fields(r, ['at', 'slot', 'order', 'signature', 'mint', 'distribution', 'vault', 'claimAccount', 'proof',
       'owner', 'version', 'signer', 'recipient', 'amount', 'before', 'after']);
     check(!this.#seen.has(id(r.signature)), 'Duplicate claim signature');
-    this.#sequence(r.at, r.slot);
+    const next = this.#sequence(r);
     const dist = this.#distributions.get(r.distribution);
     check(dist && r.mint === this.#mint && r.vault === dist.vault, 'Unexpected distribution or vault');
     verifyProof(dist.root, r.proof);
@@ -106,14 +107,13 @@ export class BatchLedger {
     }
 
     // No local counter moves if the common book rejects the ordered observation.
-    const applied = this.#book.apply({ kind: 'claimCard', eventId: r.signature, slot: r.slot, order: 0,
+    const applied = this.#book.apply({ kind: 'claimCard', eventId: r.signature, slot: r.slot, order: r.order,
       at: r.at, meme: this.#meme, wallet: owner, assetId, version, amount });
     dist.paid += amount;
     allocation.paid += amount;
     card.paid += amount;
     this.#seen.add(r.signature);
-    this.#at = r.at;
-    this.#slot = r.slot;
+    this.#cursor = next;
     return applied;
   }
 }

@@ -120,3 +120,7 @@ f51bb30f verified on origin. [V0 exercise](10X_METEORA_REPLAY.md#versioned-withd
 ### Card draw preflight · 03:02
 
 440951f4 verified remotely. A low-weight invalid trait could strand a request after commitment. The journal now rejects the entire catalog first, along with reused event IDs, invalid options and impossible reveal dates. The Card, verified draw, journal, recovery, book and history suites passed 44/44 including a corrected retry. Keep any pre-existing malformed commitments on hold. Weekly usage 25% at 03:01. Next check same-slot claims and Vault disclosures.
+
+### Ordered claims · 03:04
+
+752befed verified remotely. Signed offline `claims/replay.py` reconciled the partial payment and transfer in one slot, then two claims in another. Both adapters check wallet balances, order and timestamp consistency. `node --no-addons --test platform/studio/claims/funded.test.mjs platform/studio/claims/batch/batch.probe.mjs platform/studio/rewards/*.test.mjs` passed 41/41 after reopening the intentionally invalidated journal on a rejected write. One instruction group per signature, trusted observations only. Weekly usage 26%. Next correct per-token Card history, integrate Stake practice and review the regular registration cut.

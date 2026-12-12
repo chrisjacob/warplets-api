@@ -44,7 +44,7 @@ export class FundedCard {
 
   accept(receipt) {
     const r = structuredClone(receipt);
-    fields(r, ['signature', 'slot', 'at', 'distribution', 'assetId', 'mint', 'owner', 'signer',
+    fields(r, ['signature', 'slot', 'order', 'at', 'distribution', 'assetId', 'mint', 'owner', 'signer',
       'recipient', 'version', 'amount', 'before', 'after']);
     check(!this.#signatures.has(id(r.signature)), 'Duplicate signature');
     const root = this.#roots.get(id(r.distribution));
@@ -60,11 +60,12 @@ export class FundedCard {
     }
     check(r.before.claim === root.paid && r.after.claim === root.paid + amount
       && r.before.vault === root.amount - r.before.claim && r.after.vault === root.amount - r.after.claim
+      && r.before.wallet === this.#book.stakeBalance(this.#meme, owner, r.at).liquid
       && r.after.wallet - r.before.wallet === amount, 'Inconsistent claim, vault or recipient amounts');
     // Apply only after validation. RewardBook also enforces ordered observations
     // and deduplication by event ID across all positions.
     const applied = this.#book.apply({
-      kind: 'claimCard', eventId: r.signature, at: r.at, slot: integer(r.slot, 1), order: 0,
+      kind: 'claimCard', eventId: r.signature, at: r.at, slot: integer(r.slot, 1), order: integer(r.order),
       assetId: this.#asset, meme: this.#meme, wallet: owner, version, amount,
     });
     root.paid += amount;

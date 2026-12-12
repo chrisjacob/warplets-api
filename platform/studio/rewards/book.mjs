@@ -51,6 +51,13 @@ function makeReserves(launch) {
     liquid:new Map(),circulating:0n,external:0n,presalePaid:0n,presale:new Map(),earn:0n};
 }
 
+// The order is the trusted transaction position within one finalized slot.
+// A later position cannot advance the clock inside that slot.
+export function follows({at,slot,order}, prior) {
+  return at>=prior.at && (slot>prior.slot ||
+    (slot===prior.slot && at===prior.at && order>prior.order));
+}
+
 export class RewardBook {
   #ledger=new CardLedger();
   #events=new Map();
@@ -65,6 +72,7 @@ export class RewardBook {
   constructor({founder=null}={}) {this.#founder=founder===null?null:id(founder);}
   get latestIndex() { return this.#ledger.latestIndex; }
   get lastTime() { return this.#at; }
+  get cursor() { return {at:this.#at,slot:this.#slot,order:this.#order}; }
   card(assetId) {return this.#ledger.getCard(id(assetId));}
   ownedCards(owner) {return this.#ledger.ownedCards(id(owner));}
   collection(key) {return this.#ledger.collection(id(key));}
@@ -186,7 +194,7 @@ export class RewardBook {
       check(prior.hash===hash,'Conflicting observation');
       return prior.receipt;
     }
-    check(e.at>=this.#at && (e.slot>this.#slot || (e.slot===this.#slot && e.order>this.#order)),
+    check(follows(e,this.cursor),
       'Stale or ambiguous sequence');
     let result;
     switch (e.kind) {
