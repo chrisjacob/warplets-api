@@ -102,3 +102,7 @@ Launch protection 27cdded0 pushed. [Combined journal](../platform/studio/rewards
 ## Regular launch rehearsal · 01:24
 
 Shared journal 4b715a32 verified on origin. [Private instructions](../platform/studio/operators/README.md). `node platform/studio/operators/demo.mjs` replays 273 synthetic events across three outcomes. `node --test --test-reporter=spec platform/studio/operators/*.test.mjs platform/studio/access/*.test.mjs platform/studio/sale.test.mjs platform/studio/economics.test.mjs` 44/44 passed. First funding persists as a separate spent entitlement. A transferred qualifying Card cannot fund another admission. For that route alone, require continued ownership at increases and close. Allow static alternatives and withdrawals, refund on loss. Reacquiring the original qualifies, other replacement Cards remain a policy question. No protocol enforcement. Next checkpoint batch proofs and scheduler evidence.
+
+## Full collection proofs · 01:24
+
+Operators a09e2a73 verified on origin. [Batch evidence](../platform/studio/claims/batch/README.md). `node --no-addons --test platform/studio/claims/batch/batch.probe.mjs` passed 6/6. Two 1,000-leaf distributions and 2,001 synthetic payouts reconciled to 689,114,278,089 token atoms including old and new owner payments. Fresh distribution counters remain distinct even for identical roots. JS projection with a fixed trusted roster only. Signature testing is limited to the separate single-Card VM experiment. Next fee decisions.
