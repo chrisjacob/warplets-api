@@ -31,8 +31,11 @@ probe = studio / "cards" / "probes"
 image = (probe / ".local" / f"{CORE}.so").read_bytes()
 assert sha256(image).hexdigest() == json.loads((probe / "pins.json").read_text())[str(CORE)]
 vm.add_program(CORE, image)
-assert sys.argv[1:] in ([], ["--full"])
-n = 1000 if sys.argv[1:] else 3
+flags = set(sys.argv[1:])
+assert flags <= {"--full", "--versioned"} and len(flags) == len(sys.argv) - 1
+n = 1000 if "--full" in flags else 3
+versioned = "--versioned" in flags
+table = None
 signers = {}
 
 
@@ -48,6 +51,7 @@ owners = [fresh() for _ in range((n + 9) // 10)]
 seller = owners[0]
 node = ["node", "--no-addons", "fixture.mjs"]
 payload = dict(assets=list(map(str, assets)), owners=list(map(str, owners)), buyer=str(buyer),
+               startSlot=vm.get_clock().slot + 1,
                authority=str(admin), mint=str(mint), collection=str(collection), seeds=[str(fresh()), str(fresh())])
 ops = json.loads(check_output(node, cwd=here, input=json.dumps(payload).encode()))
 cards = dict(zip(assets, ops["cards"], strict=True))
@@ -63,6 +67,7 @@ events = [meta(pda(b"event_authority")[0]), meta(REWARDS)]
 observations = []
 stats = {}
 claim_accounts = set()
+recipient_accounts = set()
 order = 0
 
 
@@ -79,7 +84,10 @@ def phase(slot, at):
 def signed(label, instructions, payer=admin, failure=None):
     global order
     prior = vm.get_balance(payer)
-    tx, result = send(vm, instructions, payer, signers, failure)
+    if label == "payout" and versioned:
+        tx, result = table.send(instructions, payer, signers, failure)
+    else:
+        tx, result = send(vm, instructions, payer, signers, failure)
     assert tx.message.account_keys[0] == payer
     if not failure:
         stats.setdefault(label, []).append((len(bytes(tx)), result.compute_units_consumed(),
@@ -170,8 +178,12 @@ def snapshot(cut, claim, bump, payer):
         assert len(raw) == 18 and raw[:10] == bytes([3, 1, bump]) + bytes(7)
         claimed = int.from_bytes(raw[10:], "little")
         assert claimed > 0
-    return dict(claim=str(claimed), distributionPaid=state["claimed"], vault=state["balance"],
-                wallet=str(amount(payer)))
+    if vm.get_account(ata(mint, payer)) is None:
+        assert versioned and payer not in recipient_accounts
+        liquid = 0
+    else:
+        liquid = amount(payer)
+    return dict(claim=str(claimed), distributionPaid=state["claimed"], vault=state["balance"], wallet=str(liquid))
 
 
 def payout(cut, asset, payer, requested, reject=None, path=None):
@@ -202,6 +214,10 @@ def payout(cut, asset, payer, requested, reject=None, path=None):
                meta(temp, True), meta(mint), meta(ata(mint, payer), True), meta(claimant)]),
            execute(token, TOKEN, bytes([9]), [meta(temp, True), meta(payer, True), meta(claimant)])]
     owner = holder(asset)
+    missing = vm.get_account(ata(mint, payer)) is None
+    if versioned:
+        assert missing == (payer not in recipient_accounts)
+        ixs = [set_compute_unit_limit(600_000), set_compute_unit_price(1), account(payer, mint, payer), *ixs]
     before = snapshot(cut, claim, bump, payer)
     prior = vm.get_balance(asset)
     card, group = data(asset, CORE), data(collection, CORE)
@@ -209,7 +225,11 @@ def payout(cut, asset, payer, requested, reject=None, path=None):
     if reject:
         touched = [dist, claim, vault, ata(mint, payer), asset, collection, temp]
         original = [vm.get_account(p) for p in touched]
-    if not claim_accounts:
+    if not claim_accounts and versioned:
+        legacy = Transaction.new_signed_with_payer(ixs, payer, [signers[payer], signers[temp]], vm.latest_blockhash())
+        legacy.verify()
+        print("Size only with identical legacy instructions", len(bytes(legacy)), "bytes")
+    elif not claim_accounts:
         # Local serialization only. None of these alternatives are submitted.
         for label, extra in [("create ATA", [account(payer, mint, payer)]),
                              ("CU limit", [set_compute_unit_limit(600_000)]),
@@ -225,12 +245,21 @@ def payout(cut, asset, payer, requested, reject=None, path=None):
     assert data(asset, CORE) == card and data(collection, CORE) == group and vm.get_account(temp) is None
     if reject:
         program, code = reject
-        assert "InstructionError((2," in str(result.err())
+        assert f"InstructionError(({5 if versioned else 2}," in str(result.err())
         assert f"Program {program} failed: custom program error: {hex(code)}" in result.meta().logs()
         assert before == after and original == [vm.get_account(p) for p in touched]
+        if versioned:
+            assert f"Program {ASSOCIATED} success" in result.meta().logs()
+            if code == 12:
+                assert missing and vm.get_account(ata(mint, payer)) is None
+                print("Wrong proof rolled back recipient ATA creation")
         print("Rejected", failure)
         return
     assert payer == owner
+    if versioned:
+        assert result.compute_units_consumed() <= 600_000
+        assert vm.get_balance(ata(mint, payer)) == rent(165)
+        recipient_accounts.add(payer)
     assert vm.get_balance(claim) == rent(18) and vm.get_balance(asset) - prior == 146_160
     assert (claim in claim_accounts) == (int(before["claim"]) > 0)
     claim_accounts.add(claim)
@@ -245,7 +274,7 @@ def payout(cut, asset, payer, requested, reject=None, path=None):
     assert snapshot(cut, claim, bump, payer) == after
 
 
-phase(1, ops["start"])
+phase(payload["startSlot"], ops["start"])
 signed("collection", [sdk(ops["createCollection"])])
 for i, asset in enumerate(assets):
     signed("Card", [sdk(cards[asset]["create"])])
@@ -258,9 +287,14 @@ signed("mint", [
     Instruction(TOKEN, pack("<BQB", 14, supply, 9),
                 [meta(mint, True), meta(ata(mint, admin), True), meta(admin, False, True)]),
     Instruction(TOKEN, bytes([6, 0, 0]), [meta(mint, True), meta(admin, False, True)])])
-for wallet in [*owners, buyer]:
-    signed("ATA", [account(admin, mint, wallet)])
-    assert amount(wallet) == 0
+if versioned:
+    ClaimLookup = run_path(str(here / "versioned.py"))["ClaimLookup"]
+    table = ClaimLookup(vm, admin, signers, collection, mint, events[0].pubkey, REWARDS)
+    assert all(vm.get_account(ata(mint, wallet)) is None for wallet in [*owners, buyer])
+else:
+    for wallet in [*owners, buyer]:
+        signed("ATA", [account(admin, mint, wallet)])
+        assert amount(wallet) == 0
 assert amount(admin) == supply
 
 fund(one)
@@ -284,6 +318,10 @@ for cut in (two, one):
     assert distribution(cut)["balance"] == "0"
 payout(one, sold, buyer, 1, reject=(REWARDS, 6))
 assert len(claim_accounts) == 2 * n
+if versioned:
+    assert recipient_accounts == {*owners, buyer}
+    assert tuple(table.read().addresses) == (collection, mint, events[0].pubkey, REWARDS)
+    print("Idempotent ATAs created", len(recipient_accounts), "reused", len(stats["payout"]) - len(recipient_accounts))
 assert sum(vm.get_balance(k) for k in claim_accounts) == 2 * n * rent(18)
 balances = {str(wallet): str(amount(wallet)) for wallet in [*owners, buyer]}
 assert sum(map(int, balances.values())) == supply

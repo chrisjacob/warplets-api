@@ -13,7 +13,7 @@ import { accountsFor } from '../tree.mjs';
 const probe = createRequire(new URL('../../../cards/probes/package.json', import.meta.url));
 const { createNoopSigner, publicKey, signerIdentity } = probe('@metaplex-foundation/umi');
 const core = probe('@metaplex-foundation/mpl-core');
-const { assets, owners, buyer, authority, collection, mint, seeds, observations, balances } =
+const { assets, owners, buyer, authority, collection, mint, seeds, startSlot, observations, balances } =
   JSON.parse(readFileSync(0, 'utf8'));
 assert.ok([3, 1000].includes(assets.length));
 const start = 1_800_000_000, first = start + 60, second = start + 181;
@@ -21,7 +21,7 @@ const meme = 'fixture', priceLamports = 10_000_000n;
 const attributes = { model: 'Test', backdrop: 'Night', symbol: 'Star' };
 const book = new RewardBook();
 const issue = (kind, order, fields) => book.apply({
-  kind, order, eventId: 'initial' + order, slot: 1, at: start, id: meme, ...fields,
+  kind, order, eventId: 'initial' + order, slot: startSlot, at: start, id: meme, ...fields,
 });
 issue('open', 0, { priceLamports, founding: true, opensAt: start });
 issue('launch', 1, { successful: true });
@@ -51,7 +51,7 @@ if (!observations) {
     const seed = seeds[i];
     const { total, root, leaves } = batch.preview(at);
     const record = { seed, mint, authority, ...accountsFor(mint, authority, seed),
-      total, root, balance: total, claimed: 0n, at, slot: i + 2, order: 0 };
+      total, root, balance: total, claimed: 0n, at, slot: startSlot + i + 1, order: 0 };
     batch.register(record);
     assert.equal(leaves.length, assets.length);
     return { ...record, leaves };

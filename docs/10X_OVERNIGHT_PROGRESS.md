@@ -19,3 +19,7 @@
 ### Launch evidence · 03:15
 
 d2d0850f verified remotely. Condensed prior entries into the [log](10X_OVERNIGHT_LOG.md). [Gate report](10X_LAUNCH_GATES.md) covers all six gates, source pins, Devnet limitations and rollback. Checked 250 relative file links across 10X documents, no missing targets. Next verify versioned multi-Card payouts and the proof-to-attribute path. Earn media validation and a connected Card lifecycle demonstration remain local work.
+
+### First-time Card claims · 03:16
+
+d8ddab92 verified remotely. [Versioned claims](../platform/studio/claims/batch/vm/README.md) passed all four VM modes. Repeated full signed v0 run, 1,198 bytes with recipient creation and compute settings, 101 accounts created and 1,900 reused. Invalid proof rolled back account creation. Keep claim rent, permanent proof availability, wallet support and independently pinned table state open. Next connect post-upgrade balances to the Card archive.
