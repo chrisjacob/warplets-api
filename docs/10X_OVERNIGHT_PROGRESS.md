@@ -50,3 +50,7 @@ Core checkpoint 87732c1f verified remotely. `node --test platform/studio/rewards
 ## Recovery and credit bounds · 01:05
 
 Rewards ec1d6e8c pushed. [Private journal](../platform/studio/rewards/README.md) implements ordered atomic SQLite batches, immutable receipt hashes, stale-read checks and independent-head recovery. Review found and fixed credits ahead of vesting or emissions and inconsistent closed Card weights. `node --test platform/studio/rewards/*.test.mjs` 14/14 passed including interruption, lost acknowledgement, competing projections and truncation. Independent 12,000-update synthetic stress comparison found no conservation break. Still require trusted finalized payment evidence and protected external checkpoints. Next checkpoint signed synthetic burn evidence and Earn cohorts.
+
+## SPL burn rehearsal · 01:05
+
+Recovery checkpoint 6031587b pushed. [Burn evidence](10X_BURN_EVIDENCE.md). `node --test platform/studio/burn/verify.test.mjs` 5/5, `node --no-addons --test platform/studio/burn/sdk.probe.mjs` 3/3 and isolated Python LiteSVM burn/replay.py passed. Checked 1B synthetic mint, revoked authorities, three matching supply reductions, insufficient, wrong-signer and replay cases. IDs and signatures are disposable simulation evidence only. Real CPI/PDA or multisig custody, finality and durable on-chain receipt uniqueness remain unproved. Next verify Earn cohort evidence.
