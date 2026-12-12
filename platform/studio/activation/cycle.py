@@ -1,6 +1,7 @@
 """One local mint, one VM clock. No RPC client, real assets or durable signers."""
 from base64 import b64encode
 import json
+import sys
 from pathlib import Path
 from runpy import run_path
 from struct import pack
@@ -55,7 +56,9 @@ def separate_reserves(market, distribution):
     mint, admin = market.mint, market.admin
     reserves = []
     for allocation in (100_000_000, 50_000_000, 50_000_000):
-        owner = Keypair().pubkey()
+        key = Keypair()
+        owner = key.pubkey()
+        market.signers[owner] = key
         amount = allocation * 10**9
         split = Instruction(TOKEN, pack("<BQB", 12, amount, 9), [
             meta(ata(mint, admin), True), meta(mint), meta(ata(mint, owner), True), meta(admin, False, True)])
@@ -66,7 +69,8 @@ def separate_reserves(market, distribution):
     return reserves
 
 
-def exercise(codec, pipe, sale, failure=False):
+def exercise(codec, pipe, sale, failure=False, community=False):
+    assert not community or (sale == "founding" and not failure)
     opens = START - 60 - (3 if sale == "founding" else 2) * 86400
     market = Market(codec, [0], setup_at=opens)
     admin, mint = market.admin, market.mint
@@ -127,11 +131,13 @@ def exercise(codec, pipe, sale, failure=False):
         for key in keys[:-1]:
             d.attempt(key.pubkey(), plan["end"], 0)
         d.attempt(alice, plan["end"], 1, "InstructionErrorCustom(6)")
-        # Full vesting is not an expiry. The last small wallet waits a year.
+        # Ordinary mode checks a year-late claim. The separate campaign needs
+        # the complete checked vesting history before the first stake on day 31.
         late = keys[-1].pubkey()
         assert d.snapshot(late)[0] == 0
-        d.attempt(late, START + 365 * 86400, 0)
-        d.attempt(late, START + 365 * 86400, 1, "InstructionErrorCustom(6)")
+        final = plan["end"] + 1 if community else START + 365 * 86400
+        d.attempt(late, final, 0)
+        d.attempt(late, final, 1, "InstructionErrorCustom(6)")
         claims = d.claims
         assert d.amount(d.dist) == 0 and sum(map(d.amount, d.wallets)) == ALLOCATION
         assert all(d.amount(owner) == value for owner, value in reserves)
@@ -145,16 +151,24 @@ def exercise(codec, pipe, sale, failure=False):
     assert int(verified["returned"]) == held and not verified["executable"] and not verified["custodyVerified"]
     assert int(verified["distributed"]) == (0 if failure else ALLOCATION)
     print("PASS local cycle", json.dumps(verified))
+    if community:
+        run = run_path(str(HERE / "community" / "replay.py"))["campaign"]
+        run(market, vesting, d, reserves, verified["vestedPin"], release["releasePin"],
+            result["receipt"]["tokenAVault"])
 
 
+if sys.argv[1:] not in ([], ["--community"]):
+    raise SystemExit("Expected no options or --community")
+community = bool(sys.argv[1:])
+cases = [("founding", False)] if community else [("regular", True), ("regular", False), ("founding", False)]
 with Popen(["node", "--no-addons", "packets.mjs"], cwd=lab["ROOT"], stdin=PIPE, stdout=PIPE,
            text=True, encoding="utf-8") as sdk:
     try:
-        for kind, abort in [("regular", True), ("regular", False), ("founding", False)]:
+        for kind, abort in cases:
             with Popen(["node", "--no-addons", "bridge.mjs"], cwd=HERE, stdin=PIPE, stdout=PIPE,
                        text=True, encoding="utf-8") as review:
                 try:
-                    exercise(sdk, review, kind, abort)
+                    exercise(sdk, review, kind, abort, community)
                 finally:
                     review.stdin.close()
                     assert review.wait(timeout=15) == 0

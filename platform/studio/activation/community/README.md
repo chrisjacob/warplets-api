@@ -5,3 +5,29 @@ This offline case starts with the full history of 102 vesting receipts for a fou
 Run `node --test platform/studio/activation/community/scenario.test.mjs` from the checkout root. The tests bind a deterministic synthetic history to an independent hash. They check credit ordering, no repeated payments, exact principal, every overlapping UTC week, a deliberately empty Card pool, payments and unused amounts. The closed book is replayed from SQLite and all remaining supply must reconcile, including the separate rounding reserve. The early exit removes the Earn award, preserves the already accrued Stake payment and returns all principal.
 
 The example uses one synthetic Farcaster post, a fabricated 80-point answer for the one eligible input and no real review, price, wallet, signing or provider. The schedule uses synthetic seconds as slot labels. In a real system admission, stake, price, release authority and finalized outcomes all need independent proof. This reference computes obligations only.
+
+## Signed movements on the original mint
+
+Run from the repository root using the [isolated VM environment](../../../../docs/10X_ACTIVATION_EVIDENCE.md).
+
+```powershell
+& .\platform\studio\cards\probes\.local\lab\Scripts\python.exe -I -B -u platform/studio/activation/cycle.py --community
+```
+
+The command uses a fresh founding cycle, with the final presale claimant collecting one second after day 30. The ordinary cycle still checks a year-late claim. The bridge verifies the 100 deposits, 10 refunds and 102 vesting payments before binding the release pin, mint and payment rows. The synthetic signer for each community category is distinct. [Execution](replay.py) reads actual accounts at both stake checkpoints and executes stake, two exits, a Stake claim, an Earn claim and three aggregate burns on the same simulated mint. No model, social platform or external price calls occur. The VM clock advances directly between relevant cases.
+
+[Verification](verify.mjs) reconstructs the plan from the checked vested history and reopens the combined journal. It independently derives the associated token accounts, verifies each movement and burn, checks ordered balances against the plan, rejects signature reuse and reconciles final supply. The VM also reads the other 99 presale wallets, pool vault and test purchaser through the campaign. Replaying retained observations produces the same result. Altered pins, balances, order, payments and incomplete histories fail. The signed VM follows the post-settlement exit case. The earlier exit is a separate local accounting check.
+
+| Quantity | Base units |
+| --- | ---: |
+| Initial supply | 1,000,000,000,000,000,000 |
+| Liquidity reserve plus amounts purchased from that pool | 400,000,000,000,000,000 |
+| Vested presale payments | 400,000,000,000,000,000 |
+| Stake paid | 2,143,292,729,204,614 |
+| Earn paid | 9,180,327,868,852 |
+| Unused units burned | 197,847,526,942,926,534 |
+| Final supply | 802,152,473,057,073,466 |
+
+Principal, issuer balances, unpaid amounts and rounding reserve ended at zero in this example. A different distribution of weights can leave rounding units. Never count rounding as idle emissions. The three aggregated end-of-test burns exercise reconciliation only. No operational cadence is selected.
+
+The rehearsal still depends on trusted VM evidence and unconstrained ephemeral reserve owners. A hash passed within one rehearsal provides consistency, with no independent authority or durability. Enforced stake custody, a permissionless withdrawal path, provider clearance, proof of canonical observations and independent release review remain open.

@@ -47,3 +47,7 @@ c75631d6 verified remotely. Signed SPL transfer verification now independently c
 ### Changing Card inventory · 03:27
 
 2cd40f52 verified remotely. [Roster projection](../platform/studio/claims/batch/roster/README.md) prevents a fresh fixed ledger from being used to reissue historical funding. Fixed and variable batch tests passed 11/11 including 10,000 historical positions across ten roots, delayed admission and recovery of a partially registered cut. Signed single-collection v0 compatibility passed 2,001 payouts. The variable ledger is in memory. Trust pins and funding are external. Next checkpoint the successful same-mint campaign and review the main integration risks.
+
+### Signed full-term campaign · 03:29
+
+7fbaac29 verified remotely. [Same mint](../platform/studio/activation/community/README.md) passed `activation/cycle.py --community` and all three ordinary cases. 44 weeks, 100 paid wallets, Stake and Earn transfers, two exits and three aggregate burns. Final supply 802,152,473,057,073,466 atoms. Independently computed exact awards and early exit values pinned. Campaign and activation tests 10/10. Empty Card pool, synthetic price and score, ordinary signers and no real finality. Weekly usage 31%. Next isolate the repeated VM setup and run integrated offline verification.

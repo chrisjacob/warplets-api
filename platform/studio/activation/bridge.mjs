@@ -13,6 +13,7 @@ import {SOL,RESERVES} from '../economics.mjs';
 import {inspectActivation} from './inspect.probe.mjs';
 import {rehearseRelease} from './rehearse.mjs';
 import {checkVestingClock} from './vesting-clock.mjs';
+import {vestedPin} from './community/scenario.mjs';
 
 const web3=createRequire(new URL('../meteora/package.json',import.meta.url))('@solana/web3.js');
 const {SystemInstruction,Transaction}=web3;
@@ -130,6 +131,7 @@ async function exercise(receive,send) {
     }
     send({saleId,outcome:result.outcome,deposits:deposits.length,refunds:refunds.length,
       returned:String(returned),claims:paid.claims.length,distributed:String(distributed),
+      ...(plan && saleId==='founding'?{vestedPin:vestedPin({mint,releasePin,claims:paid.claims})}:{}),
       simulated:true,executable:false,custodyVerified:false});
   } finally {operator.dispose();}
 }

@@ -26,10 +26,17 @@ test('full emission term uses only paid vested balances and preserves rounding a
   assert.equal(result.executable,false);
   assert.deepEqual(result,campaign(source,pin));
   assert.equal(result.steps.length,10);
-  assert.ok(result.weeks>=44);
+  // Independently computed using the 305-day UTC interval and the sole
+  // participant's one-week share of 80 / 10,000. A shifted award could still
+  // satisfy conservation by decreasing the burn by the same amount.
+  assert.equal(result.weeks,44);
+  assert.equal(result.stakePaid,'2143292729204614');
+  assert.equal(result.earnPaid,'9180327868852');
+  assert.equal(result.roundingReserve,'0');
+  assert.equal(result.burned,'197847526942926534');
+  assert.equal(result.supply,'802152473057073466');
   const checks=result.steps.filter(s=>s.kind==='inspect');
   assert.deepEqual(checks.map(s=>BigInt(s.principal)),[1_000_000n*TOKEN,500_000n*TOKEN]);
-  assert.ok(BigInt(result.earnPaid)>0n);
   const burns=result.steps.filter(s=>s.kind==='burn');
   assert.equal(BigInt(burns[0].amount),RESERVES.cards);
   assert.equal(BigInt(burns[1].amount)+BigInt(result.stakePaid)+BigInt(result.roundingReserve),RESERVES.stake);
@@ -41,7 +48,11 @@ test('exiting one second before settlement invalidates Earn while principal and 
   const source=example();
   const result=campaign(source,vestedPin(source),{exitEarly:true});
   assert.equal(result.earnPaid,'0');
-  assert.ok(BigInt(result.stakePaid)>0n);
+  assert.equal(result.weeks,44);
+  assert.equal(result.stakePaid,'2143288934426229');
+  assert.equal(result.supply,'802143288934426229');
+  assert.equal(result.burned,'197856711065573771');
+  assert.equal(result.roundingReserve,'0');
   assert.equal(result.steps.find(s=>s.category==='earn').amount,String(RESERVES.earn));
   assert.equal(result.steps.find(s=>s.kind==='claimStake').principal,'0');
   assert.equal(result.steps.some(s=>s.kind==='claimEarn'),false);
