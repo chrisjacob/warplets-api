@@ -151,3 +151,7 @@ The owner requested a new improvement pass and production-readiness summary befo
 2. Let an individual privately check a proposed allocation against a separately retained review root without receiving the full funding ledger. Require complete arithmetic and file verification before generating a receipt, then test precise rates, refunds, withdrawal, odd tree sizes, alteration, recovery and scale. Keep this offline and non-executable.
 3. Review stale eligibility and ranking behavior across snapshot changes and tab transitions. Fix demonstrated issues without polling. Verify in the local browser if changed.
 4. Recheck combined tests, repository and pause controls. Write a concise production-readiness assessment, ordered decisions and evidence still needed. Push only on the transition branch and verify each checkpoint against GitHub.
+
+### Protocol alternatives · 08:57 AEDT
+
+Plan `aee73e01` verified remotely. Reviewed official Meteora and Metaplex materials. Five tests passed across six [Genesis calculations](10X_SETTLEMENT_OPTIONS.md#reproducible-counterexamples). Four differ, including one lamport of unreimbursed excess with equal bids and 400 SOL routed where only 120 is acceptable. Graduation-relative claims are documented for a Raydium route. No verified replacement for the approved settlement. These comparisons did not execute a new program. Next, verify the private receipts and eligibility transition behavior.

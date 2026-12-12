@@ -117,3 +117,27 @@ The [post-launch review](../platform/studio/settlement/clearance.mjs) closes the
 3. Compare the returned summary and retain its digest independently. It binds the exact close to the observed prefix and review time. The verifier rechecks the original source, price, allocation and access. It independently floors vesting per wallet at each claim, then reconciles all balances at the requested time. A claim one second early fails even if the final totals are correct. Outstanding excess and unclaimed tokens remain separate. A completed report has neither obligation left and can never authorize another launch.
 
 Run `node --test platform/studio/settlement/distributions.test.mjs platform/studio/settlement/launched.test.mjs`. The [offline VM bridge](../platform/studio/activation/bridge.mjs) additionally checks the signed regular and founding cycles at launch and after final vesting. Each activated fixture reconciled 120 SOL of liquidity, 970 SOL returned across ten refunds, and 400M tokens across 102 claims. The rollback control returned all 1,090 SOL and released no tokens. These are isolated simulations. The observer must still establish completeness, custody, signatures, chain finality and identity of the relevant mint and pool externally.
+
+## Checking other launch routes · 13 December 2026
+
+**Decision. Keep the existing settlement gate closed.** The most useful additional mechanism found is graduation-relative timing. The reviewed alternatives do not demonstrate the required terms together. This is a documentation and arithmetic comparison only. No Genesis or Alpha Vault program was executed in this pass.
+
+- [Meteora Presale changelog](https://docs.meteora.ag/developer-guides/presale-vault/changelog) describes program 0.1.1. The [instruction reference](https://docs.meteora.ag/developer-guides/presale-vault/program/instructions) does not establish a replacement for the failed [native controls](10X_LAUNCH_GATES.md#gate-2-presale-controls). These sources alone cannot prove a particular cluster's deployed version.
+- [Meteora Alpha Vault](https://docs.meteora.ag/helper-products/alpha-vault/what-is-alpha-vault) can link to DAMM v2. It uses pooled funds to buy before public trading. The approved sale requires pairing all accepted quote with the initial token reserve and locking that liquidity. These flows have different economics.
+- [Metaplex Genesis Launch Pool](https://www.metaplex.com/docs/smart-contracts/genesis/launch-pool#oversubscription-and-pro-rata-refund-math) can combine a minimum quote threshold and a soft cap. The cap is set before finalization. At oversubscription the quote kept per participant rounds upward. Token weights continue to use the full deposits. A bucket cap alone cannot implement the 10M allocation limit for each participant.
+- [Genesis conditions](https://www.metaplex.com/docs/smart-contracts/genesis/conditions) let claim timing reference creation of a Raydium CPMM pool. A late trigger preserves the original time plus offset. The [provider walkthrough](https://www.metaplex.com/docs/smart-contracts/genesis/launch-pool-lifecycle) identifies SDK 0.44.0 and Genesis v0.41.0. This is useful evidence about timing. It does not prove a DAMM launch, first successful tradability or a full unwind after failed pool creation.
+
+### Reproducible counterexamples
+
+Run `node platform/studio/settlement/genesis-comparison.mjs` and `node --test platform/studio/settlement/genesis-comparison.test.mjs`. The [calculation](../platform/studio/settlement/genesis-comparison.mjs) uses US$100 per SOL, one deposit per participant, a 40 SOL threshold, a 400 SOL cap, uniform weights and no fees, bonuses or penalties. It assumes admission on entry and no additional eligibility check at close. Ideal token shares are rational values. The calculation makes no claim about deployed token rounding.
+
+| Synthetic commitments | 10X accepted SOL | Genesis model routed SOL | Difference |
+| --- | ---: | ---: | --- |
+| 10 × 100 SOL and 90 × 1 SOL | 120 | 400 | Large wallets exceed 10M tokens. 90 lamports remain after refunds and routing. |
+| 41 × 10 SOL | 400 | 400 | Genesis refunds one lamport less across all wallets. |
+| 39 × 2 SOL | 0 | 78 | Amount alone misses the minimum wallet count. |
+| 40 × 1 SOL, one loses eligibility | 0 | 40 | Entry-only checks miss a changed close. |
+| 40 × 1 SOL | 40 | 40 | Exact threshold control matches. |
+| 39 × 1 SOL | 0 | 0 | Full refund control matches. |
+
+For a new candidate, first demonstrate the differing cases and both matching controls, then the one-lamport withdrawal, transfer, founding date, locked pool, trading-clock and recovery cases. Require the identified program revision, configured rules, exact wallet deltas and independently verified outcomes. No fixed cap or protocol migration has been approved.
