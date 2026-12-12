@@ -102,3 +102,7 @@ Plan verified at `9ff84f76`. Reproduced a Card claim credited again under a diff
 ### Local session and access safeguards · 07:20 AEDT
 
 Verified reward checkpoint `23d9a091`. Studio cookies now use the API path and port-specific names. Separate previews retained the correct personal ranks through reloads and independent sign-out. Cookies can still be sent across ports on a shared host. Older Studio sessions require a new sign-in. The whitelist reader now fails promptly with a generic 503 and retry advice for unavailable evidence. Missing or empty lists remain unknown. Request limits and legacy auth are unchanged. Server and access tests 24/24, browser session cases 5/5 on synthetic data. Next, finish durable settlement checkpoints and baseline the existing browser load.
+
+### Durable private settlement review · 07:22 AEDT
+
+Verified `e8fd122e` remotely. [Local review CLI](../platform/studio/settlement/resume/README.md#durable-local-review) protects progress using independently retained hashes and atomic SQLite writes. A fresh process can safely retry an acknowledged page range. Final review checks every file byte. Added explicit lost-initial-reply and empty-witness tests after review. Passed 42/42 settlement tests. The 100,000-wallet drill, including a retry, took 2.84 s across five processes and matched both reference verifiers. The 77,824-byte journal remains local and private. No network activity or release authority. Weekly consumption 39%. Next, optimize the presale calculation and site loads against controlled baselines.

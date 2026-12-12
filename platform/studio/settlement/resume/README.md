@@ -21,7 +21,31 @@ The read-only measurement tool creates a fresh reviewer in memory at every bound
 3. Start or resume with `const review = new PagedReview(latestPins)`. Call `const saved = await review.advance(checkpoint, {...page, bytes})`. Save the new checkpoint and retain `review.pins` as its trusted tip. Each step verifies the exact order and bytes against the remaining chain. It restores cumulative amounts, proportional witnesses, previous wallet and four rounding boundaries. Earlier rows are never replayed during resumption.
 4. Call `review.finish(saved)` only when all pages have passed. A header-only empty ledger uses the initial checkpoint. Completion requires the terminal digest, byte position, row count, maximal feasible funding, quotas and conservation. An invalid page leaves the last trusted boundary intact. A global arithmetic failure invalidates the proposal.
 
-A review instance rejects stale checkpoints and concurrent forks. **Keep one trusted writer.** If persisted, publish the new tip only after durably saving its checkpoint and only if the prior tip still matches. This rehearsal provides no durable compare-and-swap service. Anyone who controls both a saved checkpoint and its trusted tip can substitute or roll back state. Never take the tip from a submitted packet. If the current tip cannot be trusted, restart from independent pins. Keep checkpoints private because they contain wallet labels. These hashes establish no escrow, chain finality, authority to transfer funds or recovery guarantee.
+A review instance rejects stale checkpoints and concurrent forks. The private SQLite tool below coordinates local writers. Retain each returned tip independently after the transaction completes. Anyone who controls both a saved checkpoint and its trusted tip can substitute or roll back state. Never take the tip from a submitted packet. If the current tip cannot be trusted, restart from independent pins. Keep checkpoints private because they contain wallet labels. These hashes establish no escrow, chain finality, authority to transfer funds or recovery guarantee.
+
+## Durable local review
+
+Use a trusted local directory and the [private command](review.mjs) with the two original input hashes. These hashes must come from the independent review process. The example uses the synthetic 12,000-row file and variables above. Each invocation starts a new process.
+
+```powershell
+$review = 'platform/studio/settlement/resume/review.mjs'
+$name = 'demo-' + [guid]::NewGuid().ToString('N')
+$first = node $review begin $name $proposal $trusted $manifest | ConvertFrom-Json
+if ($LASTEXITCODE) { throw 'Index failed' }
+$partial = node $review advance $name $proposal $first.headSha256 20 | ConvertFrom-Json
+if ($LASTEXITCODE) { throw 'Review stopped' }
+$last = node $review advance $name $proposal $partial.headSha256 $first.pages | ConvertFrom-Json
+if ($LASTEXITCODE) { throw 'Review stopped' }
+node $review finish $name $proposal $last.headSha256
+if ($LASTEXITCODE) { throw 'Final verification failed' }
+```
+
+- `begin` verifies both original hashes and exclusively creates `platform/.local/reviews/review-<name>.sqlite`. Keep this file private. It holds indexed page offsets and digests plus two small checkpoints that can contain wallet labels. The CLI outputs page counts and digests only before the final aggregate report. Empty files are invalid. A valid zero-wallet proposal has a header and still needs `finish`.
+- Keep the latest returned `headSha256` separately from the journal. Never use an untrusted value from the database. Each `advance` target is the **absolute count of verified pages**, up to the reported `pages`. Page reads and arithmetic happen outside the write lock. One transaction publishes the entire batch only if its original checkpoint still matches. A concurrent writer cannot overwrite the winner.
+- For a lost response, retry the exact last command with the previous independently held tip and the same target. The tool recalculates that batch and returns the same tip only if the stored result matches byte for byte. Repeating `begin` checks both original hashes and the unadvanced initial state. On a failed initialization, a conflicting tip, a corrupted file or lost trust, preserve the original and use a fresh name with independently verified inputs. Do not edit the stored state to make it pass.
+- `arithmeticComplete` covers the original page chain. Only `finish` rereads **all** submitted bytes, including any earlier ranges skipped on resume, and checks the original manifest digest. Preserve the reviewed bytes and check the digest again before any later use. No command can release funds.
+
+The 100,000-wallet local drill used 782 pages. Five fresh Node processes indexed, advanced to page 200, recovered the same acknowledged progress, advanced to the end and finished in 2.84 s total with 32 MiB V8 old-space limits. The journal occupied 77,824 bytes. Both reference verifiers matched the complete report. This is a single local measurement including process startup. [Recovery tests](journal.test.mjs) also interrupt an uncommitted transaction, race two writers and alter an already reviewed prefix.
 
 ## Bounded local evidence
 

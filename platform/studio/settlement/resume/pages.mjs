@@ -26,15 +26,30 @@ function save(state) {
   return raw;
 }
 
-function open(raw,pins) {
+function decode(raw,head) {
   check(typeof raw==='string' && raw.length<=MAX_CHECKPOINT_BYTES &&
-    Buffer.byteLength(raw)<=MAX_CHECKPOINT_BYTES && sha(raw)===pins.headSha256,'Stale or changed checkpoint');
-  const state=JSON.parse(raw,(_,v)=>v && typeof v==='object' && Object.hasOwn(v,'uint')?BigInt(v.uint):v);
+    Buffer.byteLength(raw)<=MAX_CHECKPOINT_BYTES && sha(raw)===head,'Stale or changed checkpoint');
+  return JSON.parse(raw,(_,v)=>v && typeof v==='object' && Object.hasOwn(v,'uint')?BigInt(v.uint):v);
+}
+
+function open(raw,pins) {
+  const state=decode(raw,pins.headSha256);
   const {binding,planSha256}=state;
   check(binding.schema===schema && binding.pageRows===PAGE_ROWS && planSha256===pins.planSha256 &&
     binding.ledgerSha256===pins.ledgerSha256 && binding.manifestSha256===pins.manifestSha256,
     'Checkpoint belongs to another review');
   return state;
+}
+
+// A separately retained tip binds both input hashes and the complete page
+// plan. Verify that tip before using any private checkpoint fields.
+export function restore(raw,expectedHead) {
+  const headSha256=pin(expectedHead);
+  const {binding,planSha256,page}=decode(raw,headSha256);
+  const {ledgerSha256,manifestSha256,rows,bytes}=binding;
+  const review=new PagedReview({ledgerSha256,manifestSha256,planSha256,headSha256});
+  check(binding.schema===schema && binding.pageRows===PAGE_ROWS,'Unknown checkpoint schema');
+  return {review,page,bytes,pages:Math.ceil(rows/PAGE_ROWS)};
 }
 
 // One streaming byte projection, with no per-wallet allocation arithmetic.
