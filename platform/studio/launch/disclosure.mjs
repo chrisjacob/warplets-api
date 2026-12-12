@@ -20,12 +20,25 @@ const error=(field,message)=>({ok:false,field,message,executable:false});
 const allowed=()=>true;
 const concentration=amount=>Number((amount*10000n+SUPPLY-1n)/SUPPLY);
 
-export function illustrateSale({scenario,extra,outcome='pending',days=0}) {
+export function illustrateSale({scenario,extra,outcome,days}) {
   const row=scenarios[integer(scenario,0,scenarios.length-1)];
+  return calculate({row,extra,outcome,days});
+}
+
+export function illustrateBoundary({example,changed=false,outcome,days}) {
+  if (typeof changed!=='boolean') throw TypeError('Expected a boolean change');
+  if (example==='withdrawal') return illustrateSale({scenario:3,outcome,days,
+    extra:{commit:'2',withdraw:changed?'1.000000001':'1'}});
+  if (example!=='transfer') throw RangeError('Unrecognised boundary example');
+  return calculate({row:{large:0,small:39},outcome,days,cardCase:true,transferred:changed,
+    extra:{commit:'1.000000001',withdraw:'0.000000001'}});
+}
+
+function calculate({row,extra,outcome='pending',days=0,cardCase=false,transferred=false}) {
   if (!['pending','launched','recovered'].includes(outcome)) throw RangeError('Unrecognised phase');
   integer(days,0,30);
   const saleId='sample';
-  const sale=new Sale({saleId,founding:true,opensAt:0,observedAt:0,usdMicrosPerSol:100_000_000n});
+  const sale=new Sale({saleId,founding:!cardCase,opensAt:0,observedAt:0,usdMicrosPerSol:100_000_000n});
   const {deadline,terms}=sale.terms;
   let deposit=0n,withdraw=0n;
   if (extra!==undefined) {
@@ -38,13 +51,23 @@ export function illustrateSale({scenario,extra,outcome='pending',days=0}) {
     if (withdraw!==deposit&&deposit-withdraw<terms.minCommit)
       return error('withdraw','Leave at least 0.1 SOL or withdraw the full amount.');
   }
-  // Every example wallet qualifies while funded. No IP, ownership or risk conclusions.
-  let serial=0;
-  const observe=(kind,at,values={})=>sale.observe({saleId,eventId:'e'+serial++,kind,at,...values},allowed);
+  let serial=0,grossWithdrawn=0n,eligible=allowed;
+  const observe=(kind,at,values={})=>{
+    const receipt=sale.observe({saleId,eventId:'e'+serial++,kind,at,...values},eligible);
+    if (kind==='withdraw') grossWithdrawn-=receipt.delta;
+    return receipt;
+  };
   for (let i=0;i<row.large+row.small;i++) {
     observe('deposit',0,{wallet:'wallet'+i,amount:i<row.large?100n*SOL:SOL});
   }
-  if (deposit) observe('deposit',1,{wallet:'extra',amount:deposit});
+  if (cardCase) observe('deposit',0,{wallet:'exit',amount:SOL});
+  if (deposit) observe('deposit',cardCase?0:1,{wallet:'extra',amount:deposit});
+  if (cardCase) {
+    observe('withdraw',1,{wallet:'exit',amount:SOL});
+    // The selected wallet relies solely on the earlier Card. Losing it
+    // changes eligibility but leaves the right to withdraw or get a refund.
+    if (transferred) eligible=wallet=>wallet!=='extra';
+  }
   if (withdraw) observe('withdraw',2,{wallet:'extra',amount:withdraw});
   const passed=observe('close',deadline).status==='awaiting-pool';
   const launch=deadline+DAY;
@@ -58,11 +81,11 @@ export function illustrateSale({scenario,extra,outcome='pending',days=0}) {
         permanentlyLocked:true,authoritiesRevoked:true});
     }
   }
-  const demand=sale.demand(allowed);
+  const demand=sale.demand(eligible);
   const at=launch+days*DAY;
   const wallet=deposit?'extra':'wallet0';
   const balance=sale.balance(wallet,at);
-  return {ok:true,...demand,passed,withdraw,balance,
+  return {ok:true,...demand,passed,withdraw,grossWithdrawn,balance,
     committed:deposit?deposit-withdraw:row.large?100n*SOL:SOL,
     largestBps:concentration(shares[0]??0n),topTenBps:concentration(sum(shares.slice(0,10))),
     lpTokens:demand.accepted?RESERVES.liquidity:0n};

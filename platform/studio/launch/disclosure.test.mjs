@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {SOL,TOKEN,DAY} from '../economics.mjs';
-import {illustrateSale as show,parseSol} from './disclosure.mjs';
+import {illustrateSale as show,illustrateBoundary,parseSol} from './disclosure.mjs';
 
 test('the four public scenarios are synthetic and match the local sale model',()=>{
   for (const [scenario,expected] of [120n,40n,400n,0n].entries()) {
@@ -9,6 +9,7 @@ test('the four public scenarios are synthetic and match the local sale model',()
     assert.equal(result.executable,false);
     assert.equal(result.accepted,expected*SOL);
     assert.equal(result.current,result.refund+result.accepted);
+    assert.equal(result.grossWithdrawn,0n);
     assert.equal(result.balance.claimable,0n);
     assert.equal(result.status,scenario===3?'refunding':'awaiting-pool');
     assert.equal(result.largestBps,[100,100,40,0][scenario]);
@@ -47,6 +48,7 @@ test('a failed pool needs full recovery, with no vesting or double-counting of w
     const sale=show({scenario:0,extra:{commit:'55',withdraw:'15.000000001'},outcome,days:30});
     const {balance,committed}=sale;
     assert.equal(committed+sale.withdraw,55n*SOL);
+    assert.equal(sale.grossWithdrawn,sale.withdraw);
     assert.equal(sale.peak,sale.accepted+sale.refund+sale.withdraw);
     assert.equal(balance.refundable+balance.pendingRefund,balance.refund);
     assert.equal(balance.claimable,outcome==='launched'?balance.tokens:0n);
@@ -56,6 +58,59 @@ test('a failed pool needs full recovery, with no vesting or double-counting of w
       assert.equal(sale.topTenBps,0);
       assert.equal(balance.refundable,committed);
     }
+  }
+});
+
+test('one more lamport withdrawn switches the 40-wallet book to full refunds',()=>{
+  for (const changed of [false,true]) for (const outcome of ['pending','launched','recovered']) {
+    const result=illustrateBoundary({example:'withdrawal',changed,outcome,days:30});
+    assert.deepEqual(result,show({scenario:3,outcome,days:30,
+      extra:{commit:'2',withdraw:changed?'1.000000001':'1'}}));
+    assert.equal(result.qualifying,40);
+    assert.equal(result.feasible,40n*(SOL-BigInt(changed)));
+    assert.equal(result.peak,3902n*SOL);
+    assert.equal(result.current+result.grossWithdrawn,result.peak);
+    assert.equal(result.grossWithdrawn,result.withdraw);
+    assert.equal(result.withdraw+result.committed,2n*SOL);
+    assert.equal(result.passed,!changed);
+    assert.equal(result.recovered,!changed&&outcome==='recovered'?40n*SOL:0n);
+    assert.equal(result.refund+result.accepted,result.current);
+    assert.equal(result.balance.refundable,changed||outcome==='recovered'?result.committed:0n);
+    assert.equal(result.balance.claimable,!changed&&outcome==='launched'?10_000_000n*TOKEN:0n);
+    assert.equal(result.executable,false);
+  }
+});
+
+test('Card ownership changes eligibility while both withdrawals and gross balances stay identical',()=>{
+  for (const outcome of ['pending','launched','recovered']) {
+    const retained=illustrateBoundary({example:'transfer',outcome,days:15});
+    const moved=illustrateBoundary({example:'transfer',changed:true,outcome,days:15});
+    for (const result of [retained,moved]) {
+      assert.equal(result.executable,false);
+      assert.equal(result.closedAt,2*DAY);
+      assert.equal(result.peak,41n*SOL+1n);
+      assert.equal(result.current,40n*SOL);
+      assert.equal(result.grossWithdrawn,SOL+1n);
+      assert.equal(result.withdraw,1n);
+      assert.equal(result.committed,SOL);
+      assert.equal(result.accepted+result.refund+result.grossWithdrawn,result.peak);
+    }
+    assert.equal(retained.passed,true);
+    assert.equal(retained.qualifying,40);
+    assert.equal(retained.feasible,40n*SOL);
+    assert.equal(retained.accepted,outcome==='recovered'?0n:40n*SOL);
+    assert.equal(retained.recovered,outcome==='recovered'?40n*SOL:0n);
+    assert.equal(retained.balance.refundable,outcome==='recovered'?SOL:0n);
+    assert.equal(retained.balance.claimable,outcome==='launched'?5_000_000n*TOKEN:0n);
+    assert.equal(retained.balance.tokens,outcome==='recovered'?0n:10_000_000n*TOKEN);
+    assert.equal(moved.passed,false);
+    assert.equal(moved.qualifying,39);
+    assert.equal(moved.status,'refunding');
+    assert.equal(moved.launchedAt,null);
+    assert.equal(moved.feasible+moved.accepted+moved.recovered,0n);
+    assert.equal(moved.refund,40n*SOL);
+    assert.equal(moved.balance.refundable,SOL);
+    assert.equal(moved.balance.tokens+moved.balance.claimable+moved.balance.pendingRefund,0n);
   }
 });
 
@@ -72,4 +127,8 @@ test('bad input cannot silently show an estimate',()=>{
   assert.throws(()=>show({scenario:-1}));
   assert.throws(()=>show({scenario:1,days:31}));
   assert.throws(()=>show({scenario:1,outcome:'other'}));
+  assert.throws(()=>illustrateBoundary({example:'unknown'}));
+  assert.throws(()=>illustrateBoundary({example:'transfer',changed:1}));
+  assert.throws(()=>illustrateBoundary({example:'transfer',days:31}));
+  assert.throws(()=>illustrateBoundary({example:'withdrawal',outcome:'other'}));
 });

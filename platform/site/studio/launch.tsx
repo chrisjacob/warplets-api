@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Facts } from './facts';
-import { illustrateSale, parseSol, scenarios, type Outcome } from '../../studio/launch/disclosure.mjs';
+import { illustrateBoundary, illustrateSale, parseSol, scenarios, type Boundary, type Outcome } from '../../studio/launch/disclosure.mjs';
 import { entryFdv, launchRate, previewBuy, type LaunchSchedule } from '../../studio/launch/quote.mjs';
 import { rehearseBuy } from '../../studio/launch/rehearse.mjs';
 
@@ -21,7 +21,7 @@ function price(amount:bigint,denominator:bigint) {
   return whole.toLocaleString('en-US')+(rest?'.'+rest:'')+' SOL';
 }
 type ValidSale=Extract<ReturnType<typeof illustrateSale>,{ok:true}>;
-function SaleResults({cut,added}:{cut:ValidSale;added:boolean}) {
+function SaleResults({cut,added,token}:{cut:ValidSale;added:boolean;token:string}) {
   const pending=cut.status==='awaiting-pool', launched=cut.status==='launched';
   const title=pending?'Awaiting pool proof':launched?'Pool activated':cut.passed?'Pool failed · funds recovered':'Raise failed';
   const b=cut.balance, allocated=cut.accepted>0n;
@@ -29,11 +29,12 @@ function SaleResults({cut,added}:{cut:ValidSale;added:boolean}) {
     <p className="kicker">Simulation · {title}</p>
     <h3>{sol(cut.accepted)} accepted</h3>
     <div className="funding" aria-hidden="true">
-      <i style={{flex:String(cut.accepted)}}/><i style={{flex:String(cut.refund)}}/>{cut.withdraw>0n&&<i style={{flex:String(cut.withdraw)}}/>}
+      <i style={{flex:String(cut.accepted)}}/><i style={{flex:String(cut.refund)}}/>{cut.grossWithdrawn>0n&&<i style={{flex:String(cut.grossWithdrawn)}}/>}
     </div>
-    <div className="legend"><span>Accepted</span><span>Refunds</span>{cut.withdraw>0n&&<span>Withdrawn</span>}</div>
+    <div className="legend"><span>Accepted</span><span>Refunds</span>{cut.grossWithdrawn>0n&&<span>Withdrawn</span>}</div>
     <Facts items={[
       ['At close / peak',units(cut.current,9)+' / '+sol(cut.peak)],
+      ...(cut.grossWithdrawn?[[ 'All withdrawals',sol(cut.grossWithdrawn)] as [string,string]]:[]),
       ['Qualifying wallets',String(cut.qualifying)],
       ['Demand vs 400 SOL',fixed(Number(cut.demandBps)/1e4,4)+'× · '+fixed(Number(cut.excessBps)/100)+'% excess'],
       ['Feasible raise',sol(cut.feasible)],
@@ -48,15 +49,15 @@ function SaleResults({cut,added}:{cut:ValidSale;added:boolean}) {
       ...(added?[[ 'Already withdrawn',sol(cut.withdraw)] as [string,string]]:[]),
       ['At close',sol(cut.committed)],
       [pending?'Pending refund':'Refund available',sol(b.refund)],
-      ['Allocation',units(b.tokens,9)+' $10X'],
-      ['Vested and unclaimed',units(b.claimable,9)+' $10X'],
+      ['Allocation',units(b.tokens,9)+' '+token],
+      ['Vested and unclaimed',units(b.claimable,9)+' '+token],
     ]}/>
     {allocated&&<details>
       <summary>Price, liquidity and concentration</summary>
       <Facts items={[
-        ['Price per 1M $10X',price(cut.accepted,400n)],
+        ['Price per 1M '+token,price(cut.accepted,400n)],
         ['Opening FDV',price(cut.fdvNumerator,cut.fdvDenominator)],
-        [pending?'Planned pool':'Example pool',sol(cut.accepted)+' + '+units(cut.lpTokens,9)+' $10X'],
+        [pending?'Planned pool':'Example pool',sol(cut.accepted)+' + '+units(cut.lpTokens,9)+' '+token],
         ['Marked pool value',sol(cut.markedPool)],
         ['Largest allocation','≤ '+pct(cut.largestBps)],
         ['Ten largest combined','≤ '+pct(cut.topTenBps)],
@@ -66,35 +67,74 @@ function SaleResults({cut,added}:{cut:ValidSale;added:boolean}) {
     </details>}
   </>;
 }
+function CompareClose({example,changed,choose}:{example:Boundary;changed:boolean;choose:(value:boolean)=>void}) {
+  const card=example==='transfer';
+  return <div className="compare-close">
+    <p className="small">{card?
+      'Regular presale · 48 hours. One wallet qualifies only through a Card from an earlier launch. It leaves 1 SOL at close alongside 39 other wallets. Another participant withdrew in full.':
+      'Founding example. Alongside 39 large commitments, the last wallet puts in 2 SOL. Compare two withdrawals that differ by one lamport, the smallest unit of SOL.'}</p>
+    <fieldset>
+      <legend>{card?'Card at close':'Withdraw before close'}</legend>
+      <div>{(card?['Keep Card','Transfer Card']:['1 SOL','1 SOL + 1 lamport']).map((label,i)=>
+        <label key={label}><input type="radio" name="comparison" checked={changed===Boolean(i)}
+          onChange={()=>choose(Boolean(i))}/>{label}</label>)}</div>
+    </fieldset>
+    <p className="comparison-note" role="status">{card?
+      changed?'Only 39 wallets still qualify. All 40 SOL must be returned, including the seller’s 1 SOL.':
+        'All 40 qualify. The sale reaches its minimum. The qualifying Card belongs to an earlier collection.':
+      changed?'40 wallets still qualify, but the last bid limits each wallet to 0.999999999 SOL. The sale misses its minimum by 40 lamports.':
+        'The final wallet leaves 1 SOL. At the 10M token cap, all 40 wallets can contribute exactly 1 SOL each.'}</p>
+    <p className="small">Fictional wallets. The tested protocol cannot enforce this rule on its own. Deposits are disabled.</p>
+  </div>;
+}
 export function LaunchExamples() {
-  const [scenario,select]=useState(0);
+  const [scenario,select]=useState<number|Boundary>(0);
+  const [changed,choose]=useState(false);
   const [added,add]=useState(false);
   const [commit,setCommit]=useState('2');
   const [withdraw,setWithdraw]=useState('0');
   const [outcome,setOutcome]=useState<Outcome>('pending');
   const [days,setDays]=useState(0);
-  const cut=useMemo(()=>illustrateSale({scenario,extra:added?{commit,withdraw}:undefined,outcome,days}),
-    [scenario,added,commit,withdraw,outcome,days]);
+  const cut=useMemo(()=>typeof scenario==='number'?
+    illustrateSale({scenario,extra:added?{commit,withdraw}:undefined,outcome,days}):
+    illustrateBoundary({example:scenario,changed,outcome,days}),
+    [scenario,added,commit,withdraw,outcome,days,changed]);
+  const token=scenario==='transfer'?'tokens':'$10X';
+  function changeComparison(next:boolean) {
+    choose(next);setOutcome('pending');setDays(0);
+  }
   const linked=cut.ok&&cut.status==='launched'?cut.accepted:null;
   return <>
     <section id="presale" className="split block">
       <div><p className="kicker">Presale simulator</p><h2>One clearing price.</h2>
         <p>Each wallet can receive up to 10 million tokens. That cap can leave part of a raise unfilled even when demand exceeds the maximum.</p>
         <label htmlFor="scenario">Example at US$100 per SOL</label>
-        <select id="scenario" value={scenario} onChange={e=>select(Number(e.target.value))}>
-          {scenarios.map((s,i)=><option key={s.label} value={i}>{s.label}</option>)}
+        <select id="scenario" value={scenario} onChange={e=>{
+          const key=e.target.value;
+          select(key==='withdrawal'||key==='transfer'?key:Number(key));
+          changeComparison(false);
+        }}>
+          <optgroup label="Founding sale">
+            {scenarios.map((s,i)=><option key={s.label} value={i}>{s.label}</option>)}
+          </optgroup>
+          <optgroup label="What can change the result?">
+            <option value="withdrawal">One extra lamport</option>
+            <option value="transfer">A qualifying Card transfer</option>
+          </optgroup>
         </select>
+        {typeof scenario==='number'?<>
         <p className="small">{scenarios[scenario].description} All examples use fictional wallets. No live demand.</p>
         <button type="button" className="text" aria-expanded={added} aria-controls="example-wallet" onClick={()=>add(!added)}>
           {added?'Remove test wallet':'+ Add a test wallet'}
         </button>
         <div id="example-wallet" hidden={!added}>
           <label htmlFor="commit">Commitment in SOL</label>
-          <input id="commit" inputMode="decimal" aria-invalid={!cut.ok&&cut.field==='commit'} value={commit} onChange={e=>setCommit(e.target.value)}/>
+          <input id="commit" inputMode="decimal" maxLength={16} aria-invalid={!cut.ok&&cut.field==='commit'} aria-describedby={!cut.ok&&cut.field==='commit'?'amount-error':undefined} value={commit} onChange={e=>setCommit(e.target.value)}/>
           <label htmlFor="withdraw">Withdraw before close in SOL</label>
-          <input id="withdraw" inputMode="decimal" aria-invalid={!cut.ok&&cut.field==='withdraw'} value={withdraw} onChange={e=>setWithdraw(e.target.value)}/>
-          {!cut.ok&&<p className="small" role="alert">{cut.message}</p>}
+          <input id="withdraw" inputMode="decimal" maxLength={16} aria-invalid={!cut.ok&&cut.field==='withdraw'} aria-describedby={!cut.ok&&cut.field==='withdraw'?'amount-error':undefined} value={withdraw} onChange={e=>setWithdraw(e.target.value)}/>
+          {!cut.ok&&<p id="amount-error" className="small" role="alert">{cut.message}</p>}
         </div>
+        </>:<CompareClose example={scenario} changed={changed} choose={changeComparison}/>}
         {cut.ok&&cut.passed&&<>
           <label htmlFor="pool-state">After the presale</label>
           <select id="pool-state" value={outcome} onChange={e=>setOutcome(e.target.value as Outcome)}>
@@ -106,12 +146,14 @@ export function LaunchExamples() {
             <p className="small">The allocation vests continuously over 30 days. No upfront unlock. This wallet has made no claims.</p>
             <a className="link" href="#trading">Try this pool at launch ↓</a></>}
         </>}
+        {cut.ok&&<a href="#close-result" className="link result-jump">View settlement ↓</a>}
       </div>
-      <div className="box" aria-live="polite">
-        {cut.ok?<SaleResults cut={cut} added={added}/>:<p>Check the test wallet amounts to see the result.</p>}
+      <div id="close-result" tabIndex={-1} className="box" aria-live="polite">
+        {cut.ok?<SaleResults cut={cut} token={token} added={typeof scenario!=='number'||added}/>:<p>Check the test wallet amounts to see the result.</p>}
+        <a href="#scenario" className="link result-jump">Change example ↑</a>
       </div>
     </section>
-    <Trading key={linked?.toString()??'standalone'} reserve={linked}/>
+    <Trading key={token+':'+(linked?.toString()??'standalone')} reserve={linked} token={linked?token:'$10X'}/>
   </>;
 }
 
@@ -143,7 +185,7 @@ function Comparison({second}:{second:number}) {
   </details>;
 }
 
-function Trading({reserve}:{reserve:bigint|null}) {
+function Trading({reserve,token}:{reserve:bigint|null;token:string}) {
   const quoteReserveLamports=reserve??120_000_000_000n;
   const [spend,setSpend]=useState('1');
   const [second,setSecond]=useState(90);
@@ -233,7 +275,7 @@ function Trading({reserve}:{reserve:bigint|null}) {
           ['Protection left',quote.remainingSeconds+'s'],['Trading fee',units(quote.feeLamports,9)+' SOL'],
           ['Net spend',units(quote.netLamports,9)+' SOL'],['Market FDV',units(quote.marketFdvLamports,9)+' SOL'],
           ['Original entry FDV with fee',units(quote.entryFdvLamports,9)+' SOL'],
-          ['Original expected $10X',units(quote.expectedUnits,9)],['Minimum $10X',units(quote.minimumUnits,9)],
+          ['Original expected '+token,units(quote.expectedUnits,9)],['Minimum '+token,units(quote.minimumUnits,9)],
           ['Price impact excluding fees',fixed(quote.impactPercent,6)+'%'],
           ['Scenario delay',(result!.delayMs/1000)+'s'],
           ['Example quote age',result?.expiryMs?(result.delayMs/1000)+'s':'Unavailable'],
@@ -241,7 +283,7 @@ function Trading({reserve}:{reserve:bigint|null}) {
         ]}/>
         {result?.expectedUnits!=null&&result.expectedUnits!==quote.expectedUnits&&<>
           <p className="kicker">After the other purchase</p>
-          <Facts items={[['Rechecked $10X',units(result.expectedUnits,9)],
+          <Facts items={[['Rechecked '+token,units(result.expectedUnits,9)],
             ['Rechecked entry FDV with fee',units(entryFdv(amount,result.expectedUnits),9)+' SOL']]}/>
         </>}
         <p className="small">Each example starts at the beginning of the displayed second with fixed reserves. The headline includes lamport rounding and rounds up to six decimal places. Entry FDV uses total spend divided by tokens received, multiplied by the original supply. Price impact compares the net spend with the pool price before the trade. The fee ceiling and timer only govern local review. Network costs are excluded. No live quote or trade.</p></>:<>

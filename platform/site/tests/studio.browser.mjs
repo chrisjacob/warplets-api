@@ -90,6 +90,43 @@ test('studio responsive routes, quote controls, eligibility and message-only aut
         await page.locator('#trading').getByText(/Separate example · 120 SOL/).waitFor();
         await withdraw.fill('2');
         await sale.getByText(/Fewer than 40/).waitFor();
+        // Both controls run the same Sale calculations as the custom wallet.
+        const scenario=sale.locator('#scenario');
+        const result=sale.locator('#close-result');
+        const figure=label=>result.getByText(label,{exact:true}).locator('..').locator('dd').innerText();
+        await scenario.selectOption('withdrawal');
+        await result.getByText('40 SOL accepted',{exact:true}).waitFor();
+        await sale.getByLabel('1 SOL + 1 lamport',{exact:true}).check();
+        await result.getByText('0 SOL accepted',{exact:true}).waitFor();
+        assert.equal(await figure('Qualifying wallets'),'40');
+        assert.equal(await figure('Feasible raise'),'39.99999996 SOL');
+        assert.equal(await figure('Refund available'),'0.999999999 SOL');
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,'withdrawal boundary');
+        await scenario.selectOption('transfer');
+        await result.getByText('40 SOL accepted',{exact:true}).waitFor();
+        assert.equal(await figure('All withdrawals'),'1.000000001 SOL');
+        assert.equal(await figure('Already withdrawn'),'0.000000001 SOL');
+        await page.locator('#pool-state').selectOption('launched');
+        await page.locator('#vest-days').fill('30');
+        assert.equal(await figure('Vested and unclaimed'),'10,000,000 tokens');
+        await sale.getByLabel('Keep Card',{exact:true}).focus();
+        await page.keyboard.press('ArrowRight');
+        await result.getByText('0 SOL accepted',{exact:true}).waitFor();
+        assert.equal(await figure('Qualifying wallets'),'39');
+        assert.equal(await figure('Refunds available'),'40 SOL');
+        assert.equal(await figure('Refund available'),'1 SOL');
+        assert.equal(await figure('Allocation'),'0 tokens');
+        assert.equal(await sale.locator('#pool-state').count(),0);
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,'transfer boundary');
+        if(out&&[390,1440].includes(width)) await sale.screenshot({path:join(out,'comparison-'+width+'.png')});
+        if(width<=850) {
+          await sale.getByRole('link',{name:/View settlement/}).click();
+          assert.equal(await page.evaluate(()=>document.activeElement?.id),'close-result');
+          await sale.getByRole('link',{name:/Change example/}).click();
+          assert.equal(await page.evaluate(()=>document.activeElement?.id),'scenario');
+        }
+        await sale.getByLabel('Keep Card',{exact:true}).check();
+        assert.equal(await sale.locator('#pool-state').inputValue(),'pending');
         const slider=page.locator('#elapsed');
         assert.equal(await slider.isDisabled(),true);
         await page.getByText('1% fee',{exact:true}).waitFor();

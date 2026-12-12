@@ -6,6 +6,10 @@ The studio UI imports the deterministic [quote](quote.mjs), [review scenarios](r
 
 Open [the local presale](http://127.0.0.1:4198/memes#presale) with the [studio server](../README.md). The browser runs the same [Sale](../sale.mjs) transitions as the local operator. Sample commitments use US$100 per SOL. Choose 39 large wallets, add 2 SOL and withdraw 1 SOL. Forty wallets can fund exactly the minimum. Withdraw one more lamport and the feasible raise falls to 39.99999996 SOL. No tokens can be allocated. Already withdrawn funds are excluded from every refund.
 
+Under **What can change the result?**, compare the two exact withdrawals, or choose **A qualifying Card transfer**. The latter is a regular 48-hour sale. One participant exits in full. A second leaves 1 SOL after withdrawing one lamport. Transferring their only qualifying Card from a prior collection drops the close from 40 qualifying wallets to 39 with the same 40 SOL balance. The example distinguishes all withdrawals from that wallet’s withdrawal and refunds it the 1 SOL still held. Switching cases resets the simulated pool decision. Use the arrow keys in each comparison. On smaller screens the links below the controls and result move focus between them.
+
+The model illustrates the intended rules. The [native comparison](../meteora/eligibility/README.md) found that the transfer did not stop the original buyer from receiving tokens. Deposits remain disabled.
+
 A successful close holds refunds while the pool outcome is uncertain. Only the full no-pool recovery example returns the accepted amount. The successful launch example assumes proof of activation one day after close. Its accepted SOL feeds the initial trading quote. Other states show a separately labelled example. Vesting is continuous, the slider samples complete days, no prior claims. Concentration is the largest one and ten allocations divided by original supply, rounded up to a basis point. These fixed fictional wallets supply no evidence of demand or distinct people.
 
 Run `node --test platform/studio/launch/disclosure.test.mjs platform/studio/sale.test.mjs`. The browser suite also checks these transitions at five widths.

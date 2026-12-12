@@ -69,7 +69,7 @@ function Memes(){
         <p>Regular presales would run for 48 hours. If one fails, participants can reclaim their commitments and the associated Card drop is cancelled.</p>
       </details>
     </div><Supply/></section>
-    <Deferred label="launch simulator" anchors="presale trading"><LaunchExamples/></Deferred>
+    <Deferred label="launch simulator" anchors="presale trading close-result scenario"><LaunchExamples/></Deferred>
     <Deferred label="launch history"><Archive/></Deferred>
   </>;
 }
