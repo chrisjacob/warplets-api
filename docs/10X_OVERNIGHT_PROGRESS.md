@@ -38,3 +38,7 @@ API checkpoint 8fc6865a pushed. [Quote and stress evidence](../platform/studio/l
 ## Studio preview · 00:59
 
 Launch rehearsal 3e61e264 pushed. See [runbook](../platform/studio/README.md). Studio build, strict TS and `pnpm --dir platform/site test:studio` passed. Real headless Chrome across six pages at five widths including ephemeral message-only login, reload, sign-out, blank/invalid eligibility, presale, high-fee consent, minimum output and Card explorer. Screens in ignored platform/.local/screens. Legacy `pnpm --dir platform/site build` and `pnpm --dir platform/site test` passed 41/41 with Zod annotation warnings. Copied only the two matching WebPs from the original dirty app-local checkout. No live tokens, submission, wallet balances or claims. Account 5% used. Next checkpoint the local Core program rehearsal, then integrate cumulative rewards.
+
+## Core local program rehearsal · 00:59
+
+UI checkpoint 0c11b68b pushed. [Core register](10X_CORE_EVIDENCE.md) records exact versions, hashes and reproduction. `pnpm --dir platform/studio/cards/probes test` passed 3/3. Independent repeat of `.local/lab/Scripts/python.exe -I replay.py` from probes passed with pinned program images. 1,000 synthetic mints from 100 signers, 1,001st rejected, unchanged ten lifetime limit across groups and transfer, direct payment and two metadata writes rolled back together on error. Metered costs, live marketplace, immutable authority, fair ordering and production claims unverified. No devnet signatures. Next work on Card and Stake reserve replay and Earn integration.
