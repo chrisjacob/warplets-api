@@ -15,9 +15,11 @@ Updated 2026-12-12. NOT MVP scope. Reconsider on evidence of demand; explicit ow
 | Subjective scoring appeals | Creator feedback | Evidence of need and sustainable operational burden |
 | Meme Spotlight ranking multipliers | Direct attention to specific memes | Core Earn proven; announce before cohort |
 | Historical Long-Term Earn / discretionary treasury recognition | Support older memes | Sustainable treasury and explicit terms; no guaranteed funding |
-| Fee-aware Launch Orders / AutoBoy inspiration | Access across timezones, pre-set max fee/price | Verified safe conditional execution and demand; see implementation plan |
-| DBC fallback | Alternative after failed presale | Research before launch 2 approved, production choice not yet approved |
-| Public capped pro-rata fallback or fixed quote cap | Reduce launch friction/custom code | Compare before launch 2 or if native dynamic cap infeasible |
-| Launch-cycle Card expiry and refundable Card reservations | Handle failed launches without overlapping | Open product decisions, not approved; resolve before sales |
+| Fee-aware Launch Orders / AutoBoy inspiration | Access across timezones, pre-set max fee/price | Research only; 1% default, explicit opt-in up to 90%, expiry after protection, safe on-chain bounds; separate approval |
+| DBC fallback | Alternative after failed presale | Rejected for current strategy; no research requirement; revisit only on explicit owner direction |
+| Public capped pro-rata access | Alternative if curated demand insufficient | Not preferred; explicit approval required; curated expansion is approved |
+| Uniform-price Card auctions | Monetise genuine excess mint demand | Consistent sellouts; verify marketplace support; no MVP work |
+| Refundable Card reservations | Conditional NFT sale | Rejected for current strategy; token-first regular sales avoid need |
+| Fixed quote cap | Simpler native settlement | Engineering fallback only, separate approval required if dynamic cap infeasible |
 
 Superseded permanent PFP, daily Attention Tokens and ongoing Warplet ownership utility are retired, not automatic future work. 
