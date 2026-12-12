@@ -17,6 +17,7 @@ test('rehearse sale, release, upgrade, stake, transfer, assessment, claims and r
   assert.equal(BigInt(demand.refund),970n*SOL);
   assert.equal(demand.qualifying,100);
   assert.equal(card.levelAtSubmission,2);
+  assert.equal(card.nextSubmissionLevel,1);
   assert.equal(card.prior,card.transferred);
   assert.equal(card.transferred,card.paid);
   assert.equal(audit.cardPaid,card.paid);

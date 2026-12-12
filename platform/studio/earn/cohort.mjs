@@ -10,6 +10,9 @@ export { stakeEligible } from './eligibility.mjs';
 const simulation = { simulation: true, executable: false };
 const evaluationFields = ['at', 'start', 'round', 'operator', 'reason', 'signals'];
 const evaluationOptions = ['model', 'promptVersion'];
+// v2 commits the full admission evidence and exact tiebreaker to QA. Keep the
+// format explicit so a v1 checkpoint never appears to authorize a v2 review.
+const journalFormat = 'studio.earn.v2';
 
 // Distinguish decimal strings and BigInts before canonical hashing.
 function fingerprint(value) {
@@ -20,7 +23,7 @@ function fingerprint(value) {
     check(v !== undefined, 'Undefined event field.');
     return v;
   }));
-  return digest(['studio.earn.v1', data]);
+  return digest([journalFormat, data]);
 }
 
 // Local synchronous simulation of trusted evidence. Never mount as a raw
@@ -70,11 +73,12 @@ export class EarnLedger {
   journal() { return structuredClone(this.#journal); }
 
   checkpoint() {
-    return Object.freeze({ count: this.#journal.length, head: this.#journal.at(-1)?.digest ?? null });
+    return Object.freeze({ format: journalFormat, count: this.#journal.length, head: this.#journal.at(-1)?.digest ?? null });
   }
 
   static replay(events, expected) {
-    fields(expected, ['count', 'head']);
+    check(expected?.format === journalFormat, 'Unsupported Earn journal format. Regenerate the local fixture.');
+    fields(expected, ['format', 'count', 'head']);
     check(Array.isArray(events) && events.length === expected.count, 'Incomplete Earn history.');
     const ledger = new EarnLedger();
     for (const event of events) {
@@ -107,7 +111,7 @@ export class EarnLedger {
       this.#first ??= c.start;
       for (const [name, launch] of initial) this.#memes.set(name, launch);
       this.#weeks.set(c.start, { policy, entries: new Map(), issues: new Map(), pending: 0,
-        review: null, approval: null, settlement: null });
+        latestSubmissionSlot: 0, review: null, approval: null, settlement: null });
       return { policy };
     });
   }
@@ -123,7 +127,7 @@ export class EarnLedger {
   }
 
   submit(command) {
-    return this.#record('submit', command, c => id(c.id), c => {
+    return this.#record('submit', command, c => id(c.id), (c, admissionDigest) => {
       fields(c, ['id', 'wallet', 'meme', 'at', 'post', 'link', 'stake', 'cards']);
       const week = this.#at(c.at);
       const launch = this.#memes.get(id(c.meme));
@@ -137,7 +141,9 @@ export class EarnLedger {
       check(stakeEligible(c.stake, c.wallet, c.meme, c.at), 'Submission stake below USD 10.');
       const level = highestLevel(c.cards, c.wallet, c.at, c.stake.slot);
       const { at, wallet, meme } = c;
-      week.entries.set(c.id, { id: c.id, at, wallet, meme, level, capture });
+      const tie = digest(capture.aliases[0]);
+      week.entries.set(c.id, { id: c.id, at, wallet, meme, level, capture, tie, admissionDigest });
+      week.latestSubmissionSlot = Math.max(week.latestSubmissionSlot, c.stake.slot);
       this.#days.add(day);
       for (const alias of capture.aliases) this.#posts.add(alias);
       this.#content.add(capture.fingerprint);
@@ -170,7 +176,8 @@ export class EarnLedger {
       fields(c, [...evaluationFields, 'results'], evaluationOptions);
       const { entries, week, plan, inputs } = this.#plan(c);
       const scores = evaluateCohort(entries, plan, c.results);
-      const cut = entries.map(({ id, wallet, meme, level, capture }) => [id, wallet, meme, level, capture.contentHash]);
+      const cut = entries.map(({ id, wallet, meme, level, tie, admissionDigest }) =>
+        [id, wallet, meme, level, tie, admissionDigest]);
       const reviewDigest = fingerprint([week.policy, plan.policy, cut, commandDigest, scores]);
       week.review = { round: c.round, reviewDigest, scores, inputs, policy: plan.policy };
       week.approval = null;
@@ -250,7 +257,7 @@ export class EarnLedger {
       check(c.sessionWallet === c.wallet && requireAmount(c.amount, true) <= available,
         'Wrong claimant or insufficient balance.');
       this.#balances.set(position(c.wallet, c.meme), available - c.amount);
-      return { id: c.id, amount: c.amount, remaining: available - c.amount };
+      return { id: c.id, wallet: c.wallet, meme: c.meme, at: c.at, amount: c.amount, remaining: available - c.amount };
     });
   }
 

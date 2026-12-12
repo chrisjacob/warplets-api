@@ -7,7 +7,7 @@ import { auditWhitelist } from './access/audit.mjs';
 import { Sale } from './sale.mjs';
 import { DAY, RESERVES, SOL, TOKEN } from './economics.mjs';
 import { EarnLedger } from './earn/cohort.mjs';
-import { address, submission, start, reviewPlan, evaluation, qaAt, settleAt } from './earn/fixtures.mjs';
+import { address, submission, start, close, reviewPlan, evaluation, qaAt, settleAt } from './earn/fixtures.mjs';
 import { decodePythSolUsd, decodeJupiterPrice } from './earn/prices.mjs';
 import { openJournal } from './rewards/journal.mjs';
 
@@ -87,28 +87,35 @@ function exercise(db,sale) {
   add('upgrade',day(2),{owner:member,primary:'A',secondary:'B',primaryVersion:1,secondaryVersion:1,
     paidUsd:1n,draw:{proofId:digest('demo-pair'),ticket:0}});
   capture(day(2),'Accrue for a day');
-  const entry=submission(10,{at:day(2),wallet:member});
-  entry.stake=fixtureStake(journal,entry.at);
-  entry.cards.latestIndex=journal.latestIndex;
-  entry.cards.items=['A','B'].map(key=>{
-    const {level,mintedAt,launchIndex,launchedAt}=journal.card(key);
-    return {level,mintedAt,launchIndex,launchedAt};
-  });
-  const submitted=earn.submit(entry);
+  function submit(ledger,postIndex,at) {
+    const entry=submission(postIndex,{at,wallet:member});
+    // Same verified author and wallet, different post each week.
+    entry.link.authorId=entry.post.authorId='11';
+    entry.stake=fixtureStake(journal,at);
+    entry.cards.latestIndex=journal.latestIndex;
+    entry.cards.items=['A','B'].map(key=>journal.card(key)).filter(card=>card.owner===member)
+      .map(({level,mintedAt,launchIndex,launchedAt})=>({level,mintedAt,launchIndex,launchedAt}));
+    return ledger.submit(entry);
+  }
+  const submitted=submit(earn,10,day(2));
   // A transfer changes the claimant but never rewrites the submission multiplier.
   const before=journal.cardBalance(meme,'A',day(3));
   add('transfer',day(3),{assetId:'A',from:member,to:buyer,version:before.version});
   const after=journal.cardBalance(meme,'A',day(3));
   add('claimCard',day(3),{assetId:'A',meme,wallet:buyer,version:after.version,amount:after.claimable});
   const claimed=journal.cardBalance(meme,'A',day(3));
+  // The second week must already be open while week one's posts mature.
+  earn.open({at:close,start:close});
   const plan=reviewPlan([submitted]);
   const results=earn.jobs(plan).map(job=>evaluation(job));
   const {reviewDigest}=earn.review({...plan,results});
   earn.approve({id:'qa',operator:'reviewer',at:qaAt,start,reviewDigest});
   earn.settle({at:settleAt,start,reviewDigest,proofs:[fixtureStake(journal,settleAt)]});
   const award=earn.claim({at:settleAt,id:'award',sessionWallet:member,wallet:member,meme,amount:earn.balance(member,meme)});
-  add('credit',settleAt,{meme,wallet:member,amount:award.amount,evidence:award.id,source:'claimed-earn'});
+  add('credit',award.at,{meme:award.meme,wallet:award.wallet,amount:award.amount,evidence:award.id,source:'claimed-earn'});
   capture(settleAt,'Claim the weekly award');
+  const continuing=EarnLedger.replay(earn.journal(),earn.checkpoint());
+  const next=submit(continuing,12,settleAt+1);
   add('unstake',day(12),{meme,wallet:member,amount:40_000n*TOKEN});
   capture(day(12),'Withdraw 40%');
   const harvest=journal.stakeBalance(meme,member,day(13)).claimable;
@@ -117,12 +124,12 @@ function exercise(db,sale) {
   capture(day(13),'Claim rewards and exit');
   const {head}=journal.checkpoint();
   const restored=openJournal(db,{founder,expectedHead:head});
-  const restoredEarn=EarnLedger.replay(earn.journal(),earn.checkpoint());
+  const restoredEarn=EarnLedger.replay(continuing.journal(),continuing.checkpoint());
   const audited=restored.audit(meme,day(13));
   return toJson({
     simulation:true,executable:false,launchId,activation,
     demand:sale.demand(),timeline,review:restoredEarn.report(start),
-    card:{levelAtSubmission:submitted.level,prior:before.claimable,transferred:after.claimable,
+    card:{nextSubmissionLevel:next.level,levelAtSubmission:submitted.level,prior:before.claimable,transferred:after.claimable,
       paid:claimed.paid,remaining:claimed.claimable},
     audit:{head,idleStake:audited.stake.toBurn,stakePaid:audited.stake.paid,cardPaid:audited.cards.paid},
   });

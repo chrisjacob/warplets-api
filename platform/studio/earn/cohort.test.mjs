@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DAY, RESERVES, TOKEN, budget, emissionEnd, sum } from '../economics.mjs';
+import { DAY, RESERVES, SUPPLY, TOKEN, budget, emissionEnd, sum } from '../economics.mjs';
 import { EarnLedger, mondayUtc, schedule, WEEK } from './cohort.mjs';
 import { earnDemo } from './demo.mjs';
 import { address, close, evaluation, fixtureWeek, qaAt, reviewPlan, settleAt, stake, start, submission } from './fixtures.mjs';
@@ -148,6 +148,72 @@ test('review and settlement commitments change with the frozen policy and Card c
   }
 });
 
+test('QA binds the canonical edit identity that breaks a tie at the 100th place and the admission proof', () => {
+  const entries = [
+    { entry: submission(1, { platform: 'x' }), raw: 80 },
+    { entry: submission(2, { platform: 'x' }), raw: 80 },
+    ...Array.from({ length: 99 }, (_, i) => ({ entry: submission(i + 10), raw: 90 })),
+  ];
+  const first = ready(entries);
+  // The latest post remains 2. Its original identity changes from 2 to 1.
+  entries[0].entry.post.editIds = ['1', '2'];
+  const edited = ready(entries);
+  assert.notEqual(first.args.reviewDigest, edited.args.reviewDigest);
+  assert.throws(() => edited.ledger.settle({ ...edited.args, reviewDigest: first.args.reviewDigest }), /QA/);
+  assert.equal(first.ledger.settle(first.args).winners.at(-1).id, 'post-1');
+  assert.equal(edited.ledger.settle(edited.args).winners.at(-1).id, 'post-2');
+
+  const one = entries.slice(0, 1);
+  const previous = ready(one).args.reviewDigest;
+  one[0].entry.stake.units += 1n;
+  assert.notEqual(ready(one).args.reviewDigest, previous);
+});
+
+test('settlement requires a finalized slot after the latest submission, including nonwinners', () => {
+  const { ledger, args } = ready([
+    { entry: submission(1), raw: 80 },
+    { entry: submission(2, { at: start + DAY }), raw: 19 },
+  ]);
+  for (const slot of [1, start + DAY - 1, start + DAY]) {
+    const stale = structuredClone(args);
+    stale.proofs[0].slot = slot;
+    stale.proofs[0].price.blockId = slot;
+    assert.throws(() => ledger.settle(stale), /Settlement slot/);
+  }
+  assert.equal(ledger.balance(address(1), '10X'), 0n);
+  assert.equal(ledger.settle(args).winners.length, 1);
+});
+
+test('reject impossible aggregate stake per meme and count each wallet once across several winning posts', () => {
+  const items = [
+    { entry: submission(1), raw: 80 }, { entry: submission(2), raw: 80 },
+    { entry: submission(3, { meme: 'Y' }), raw: 80 },
+    { entry: submission(4, { wallet: address(1), at: start + DAY }), raw: 80 },
+  ];
+  const { ledger, args } = ready(items, { memes: [{ id: '10X', launch: start }, { id: 'Y', launch: start }] });
+  assert.equal(args.proofs.length, 3);
+  for (const proof of args.proofs) proof.units = SUPPLY / 2n;
+  args.proofs[0].units += 1n;
+  assert.throws(() => ledger.settle(args), /Aggregate stake/);
+  args.proofs[0].units = SUPPLY;
+  args.proofs[1].units = 1n;
+  assert.throws(() => ledger.settle(args), /Aggregate stake/);
+  assert.equal(ledger.balance(address(1), '10X'), 0n);
+  args.proofs[0].units = args.proofs[1].units = SUPPLY / 2n;
+  assert.equal(ledger.settle(args).winners.length, 4);
+});
+
+test('explicit v2 checkpoint rejects prior fixture histories before replay', () => {
+  const { ledger } = ready();
+  const checkpoint = ledger.checkpoint();
+  assert.equal(checkpoint.format, 'studio.earn.v2');
+  const { count, head } = checkpoint;
+  for (const old of [{ count, head }, { count, head, format: 'studio.earn.v1' }]) {
+    assert.throws(() => EarnLedger.replay(ledger.journal(), old), /Unsupported Earn journal format/);
+  }
+  assert.deepEqual(EarnLedger.replay(ledger.journal(), checkpoint).checkpoint(), checkpoint);
+});
+
 test('zero eligible entries burn entire allocations, unknown evidence defers without altering balances', () => {
   const empty = ready();
   const [token] = empty.ledger.settle(empty.args).budgets;
@@ -184,7 +250,12 @@ test('multiple daily winners share one wallet stake proof and one cumulative bal
   assert.equal(result.winners.length, 2);
   const claim = { at: settleAt, id: 'c1', amount: 1n, wallet, meme: '10X', sessionWallet: wallet };
   assert.throws(() => ledger.claim({ ...claim, sessionWallet: address(2) }), /claimant/);
-  assert.equal(ledger.claim(claim), ledger.claim(claim));
+  const paid = ledger.claim(claim);
+  assert.equal(paid, ledger.claim(claim));
+  assert.equal(paid.wallet, claim.wallet);
+  assert.equal(paid.meme, claim.meme);
+  assert.equal(paid.at, claim.at);
+  assert.equal(paid.amount, claim.amount);
   assert.throws(() => ledger.claim({ ...claim, amount: 2n }), /replay/);
   assert.throws(() => ledger.claim({ ...claim, amount: available, id: 'c2' }), /insufficient/);
   ledger.claim({ ...claim, amount: available - 1n, id: 'c2' });

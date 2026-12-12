@@ -86,3 +86,7 @@ Claims 7520976e pushed. Signed login and revocation now handle stale tabs, user 
 ## Devnet attempt · 01:18
 
 Wallet 0821a752 verified on origin. [Probe and evidence](10X_BURN_EVIDENCE.md) includes the initial unexpected empty-payer error and fail-closed adjustment. `node --no-addons platform/studio/burn/devnet.probe.mjs --offline` passed, `node --test platform/studio/burn/verify.test.mjs` 5/5. With the explicit manual flag on verified Devnet the signed empty-payer simulation was rejected at slot 532289919, then the single requestAirdrop returned HTTP 410. No funded simulation, landed transaction or signature. Do not retry automatically. At [Devnet rent](10X_CLAIM_EVIDENCE.md) 10,000 claim accounts would require 3.7595 test SOL. Different schedule from local, neither is a mainnet quote. Next fix QA binding and multi-week recovery.
+
+## Earn follow-up · 01:19
+
+Devnet 722249cb verified remotely. [QA findings and rerun](10X_EARN_EVIDENCE.md) 32/32. Fixed same-approval tie swaps at the 100th position, pre-submission settlement slots, more than a supply staked, stale ownership in the synthetic entry and an unopenable second week. New v2 private fixture checkpoints require fresh review. Claim receipts bind wallet, token and time. Atomic cross-ledger recording and authenticated external snapshots still required. Next launch fee disclosure and sustained browser protection tests.
