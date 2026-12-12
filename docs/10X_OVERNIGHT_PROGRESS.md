@@ -68,3 +68,7 @@ Funding checkpoint `70f3245b` verified on GitHub. Retain original eligibility on
 ### Founding deadline · 06:49 AEDT
 
 The [offline timing check](../platform/studio/meteora/early/README.md) passed both initial and repeat runs. Initialization rejected 365 and 366 days. Day three failed to release creator proceeds on a 30-day native sale both above and exactly at the 400 SOL cap. Buyer withdrawal remained available. The same instruction succeeded at the configured deadline and the new duplicate failed. The VM preflight passed for 21 cases. This excludes the tested creator withdrawal as a manual close mechanism. The separate refund review is undergoing checks.
+
+### Failed and recovered books · 06:50 AEDT
+
+Timing checkpoint `51af0b86` verified remotely. [Refund review](10X_SETTLEMENT_OPTIONS.md#failed-sales-and-complete-recovery) preserves the original close on rollback and checks payment order, prior withdrawals, per-wallet totals, partial payments and all remaining obligations. A payment during review invalidates the result. Found and fixed an additional chronology gap between Card cuts and withdrawals. Exits still work after lost eligibility. Targeted Node suites passed 96/96. Weekly usage 36%. Next, validate signed movements and complete rollback against these reviews, keeping chain and custody flags false.

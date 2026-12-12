@@ -19,6 +19,7 @@ export class FoundingRehearsal {
   #head;
   #at;
   #slot = 0;
+  #slotAt;
   #closed = false;
   #seen = new Map();
 
@@ -46,6 +47,7 @@ export class FoundingRehearsal {
   admission(wallet) { return admissionState(this.#db, this.terms.saleId, wallet); }
   balance(wallet, at) { this.#live(); return this.#sale.balance(wallet, at); }
   privateSettlement() { this.#live(); return this.#sale.privateSettlement(); }
+  privateRefundCut() { this.#live(); return this.#sale.privateRefundCut(); }
   privateHistory() {
     this.#live();
     if (!this.#closed) throw Error('Require a closed sale.');
@@ -99,6 +101,11 @@ export class FoundingRehearsal {
       check(!this.#closed, 'Admission window closed.');
       check(expectedVersion === this.version, 'Admission version changed.');
     }
+    const positioned=kind==='deposit' || kind==='close' || (kind==='withdraw' && slot!==undefined);
+    if (positioned) {
+      integer(slot, Math.max(1, this.#slot));
+      check(slot!==this.#slot || at===this.#slotAt, 'Inconsistent observation time.');
+    }
     let sale;
     if (controls.has(kind)) {
       check(at < this.terms.deadline, 'Admission window closed.');
@@ -117,16 +124,18 @@ export class FoundingRehearsal {
       }
     } else if (kind === 'deposit' || kind === 'close') {
       fields(event, [...versioned, 'slot', ...(kind === 'deposit' ? ['wallet', 'amount'] : [])]);
-      integer(slot, Math.max(1, this.#slot));
       if (kind === 'deposit') sale = this.#deposit(event);
       else {
         sale = this.#sale.observe(event, wallet => this.admission(wallet).eligible);
         this.#closed = true;
       }
-      this.#slot = slot;
     } else {
       // Sale enforces timing, recovery evidence, withdrawal and entitlement limits.
       sale = this.#sale.observe(event);
+    }
+    if (positioned) {
+      this.#slot = slot;
+      this.#slotAt = at;
     }
     this.#at = at;
     const receipt = Object.freeze({ eventId, kind, at, version: this.version,

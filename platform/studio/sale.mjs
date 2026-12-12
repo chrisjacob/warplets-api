@@ -55,6 +55,7 @@ export class Sale {
   #current = 0n;
   #last;
   #result;
+  #beforeRecovery;
   #allocations=new Map();
 
   #recordSettlement(result) {
@@ -118,7 +119,17 @@ export class Sale {
   // Only an immutable pending cut is eligible. Never expose wallet rows via HTTP.
   privateSettlement() {
     check(this.#status==='awaiting-pool','Require a pending successful settlement');
-    const {allocations,accepted,refund,lpTokens}=this.#result;
+    return this.#privateCut(this.#result);
+  }
+
+  // Rollback replaces live entitlements. Keep the original close for auditing
+  // its conditional allocations without reopening the activation path.
+  privateRefundCut() {
+    check(this.#status==='refunding','Require a failed or recovered settlement');
+    return this.#privateCut(this.#beforeRecovery??this.#result);
+  }
+
+  #privateCut({allocations,accepted,refund,lpTokens}) {
     return {closeId:this.#closeId,closedAt:this.#closed,accepted,refund,lpTokens,
       allocations:structuredClone(allocations)};
   }
@@ -183,7 +194,9 @@ export class Sale {
         event.recovered === this.#result.accepted && event.noPool === true, 'Unproved recovery');
       // Keep the eligibility cut and feasible raise visible after recovery.
       const {feasible, qualifying, accepted} = this.#result;
-      this.#recordSettlement({...this.#preview(()=>false), feasible, qualifying, recovered:accepted});
+      const refunds={...this.#preview(()=>false), feasible, qualifying, recovered:accepted};
+      this.#beforeRecovery=this.#result;
+      this.#recordSettlement(refunds);
       this.#status = 'refunding';
     } else if (kind === 'claim' || kind === 'refund') {
       // Refund excess only after confirmed launch or complete failure evidence.

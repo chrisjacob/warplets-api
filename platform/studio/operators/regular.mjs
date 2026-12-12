@@ -19,6 +19,7 @@ export class RegularRehearsal {
   #db;
   #head;
   #cut;
+  #position;
   #at;
   #closed = false;
   #seen = new Map();
@@ -39,6 +40,7 @@ export class RegularRehearsal {
   rank(wallet) { return ownHolderRank(this.#db, this.terms.saleId, wallet); }
   balance(wallet, at) { return this.#sale.balance(wallet, at); }
   privateSettlement() { this.#live(); return this.#sale.privateSettlement(); }
+  privateRefundCut() { this.#live(); return this.#sale.privateRefundCut(); }
   privateHistory() {
     this.#live();
     if (!this.#closed) throw Error('Require a closed sale.');
@@ -149,6 +151,14 @@ export class RegularRehearsal {
       requireInput(!this.#closed, 'Admission window closed.');
       requireInput(expectedVersion === this.version, 'Admission version changed.');
     }
+    // A withdrawal needs no fresh Card cut, but an observed slot must still
+    // follow the last cut or transfer. The close slot refers to the deadline
+    // cut even when final processing happens later.
+    const positioned=slot!==undefined && kind!=='close';
+    if (positioned && this.#position) {
+      requireInput(slot>this.#position.slot || (slot===this.#position.slot && at===this.#position.at),
+        'Stale slot or inconsistent observation time.');
+    }
     let sale;
     if (control) {
       this.#head = this.#access(event);
@@ -164,6 +174,7 @@ export class RegularRehearsal {
       // Withdrawals and settled claims need no present whitelist authorization.
       sale = this.#sale.observe(event);
     }
+    if (positioned) this.#position={slot,at};
     this.#at = at;
     const receipt = Object.freeze({ eventId, kind, at, version: this.version,
       accessDigest: this.#head?.digest ?? null, sale: sale ?? null, executable: false });

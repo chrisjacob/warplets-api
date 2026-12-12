@@ -249,3 +249,21 @@ test('complete opening evidence cannot be stranded or retroactively extended',t=
   apply('observe',cut(2,[card,{...extra,mintedAt:start}]),start+1);
   assert.equal(run.admission(other).eligible,true);
 });
+
+test('withdrawal order spans Card cuts without requiring a fresh cut or renewed eligibility',t=>{
+  const {run,open,apply}=session(t);
+  open();
+  apply('deposit',first);
+  apply('observe',cut(3,[{...card,wallet:buyer}]),start+1);
+  const withdrawal={wallet:owner,amount:SOL,expectedVersion:0};
+  assert.throws(()=>apply('withdraw',{...withdrawal,slot:2},start+1),/slot/);
+  assert.throws(()=>apply('withdraw',{...withdrawal,slot:3},start+2),/time/);
+  assert.equal(run.demand().current,SOL);
+  apply('withdraw',{...withdrawal,slot:5},start+2);
+  assert.equal(run.demand().current,0n);
+  assert.throws(()=>apply('observe',cut(4,[card]),start+2),/slot/);
+  assert.throws(()=>apply('observe',cut(5,[card]),start+3),/time/);
+  apply('observe',cut(6,[card]),deadline);
+  apply('close',{slot:6},deadline+1);
+  assert.equal(run.privateHistory().funding[1].slot,5);
+});

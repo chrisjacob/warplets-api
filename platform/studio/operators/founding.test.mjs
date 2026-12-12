@@ -196,3 +196,16 @@ test('three end-to-end examples conserve committed SOL and vest only on actual l
     assert.equal(result.executable, false);
   }
 });
+
+test('founding withdrawals retain chronological slots without gating exits on admission versions',t=>{
+  const {run,apply,fund}=session(t);
+  fund();
+  const withdrawal={wallet:one,amount:SOL,expectedVersion:0};
+  assert.throws(()=>apply('withdraw',{...withdrawal,slot:1},opensAt+1),/time/);
+  apply('withdraw',{...withdrawal,slot:3},opensAt+1);
+  assert.throws(()=>apply('deposit',{...deposit,slot:2},opensAt+1),/integer/);
+  assert.throws(()=>apply('close',{slot:3},deadline),/time/);
+  apply('close',{slot:4},deadline);
+  assert.equal(run.demand().qualifying,39);
+  assert.equal(run.balance(one,deadline).refundable,0n);
+});
