@@ -132,3 +132,7 @@ f51bb30f verified on origin. [V0 exercise](10X_METEORA_REPLAY.md#versioned-withd
 ### Stake practice · 03:08
 
 fe2f5997 verified remotely. [Interactive Stake](http://127.0.0.1:4198/stake#stake-practice) covers founder and empty pools, exact nine-decimal entry, partial and full exit, vested principal and separate reward claims. Two synthetic participants only. Session, book and economics passed 35/35 including 360 mixed steps checked against RewardBook. Strict studio build and browser 4/4 passed including one-atom actions at five widths. Reviewed 390 and 1440 screenshots. Next document the vesting clock veto and its remaining on-chain gap.
+
+### Activation timestamp · 03:08
+
+22c62ef4 verified remotely. [Clock review](../platform/studio/activation/VESTING_CLOCK.md) includes commands and results. Activation tests 7/7. Signed local VM passed both 102-claim lifecycles and the full refund branch. Versioned VM stopped one-second and sixty-second discrepancies before signing, then reproduced the early payout in its negative control. A client cannot enforce public activation. Weekly usage 26%. Next cross-check encoded beneficiaries and funding amounts in the private tree, then consolidate this log.

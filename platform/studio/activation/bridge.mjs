@@ -12,6 +12,7 @@ import {buildPlan} from '../vesting/tree.mjs';
 import {SOL,RESERVES} from '../economics.mjs';
 import {inspectActivation} from './inspect.probe.mjs';
 import {rehearseRelease} from './rehearse.mjs';
+import {checkVestingClock} from './vesting-clock.mjs';
 
 const web3=createRequire(new URL('../meteora/package.json',import.meta.url))('@solana/web3.js');
 const {SystemInstruction,Transaction}=web3;
@@ -76,6 +77,7 @@ async function exercise(receive,send) {
       assert.equal(digest(['studio.vesting.simulation.v1',review.reviewDigest,receiptSha256,
         schedule.start,schedule.end,schedule.rows.map(r=>r.payload)]),release.planDigest);
       plan=buildPlan(schedule,review.closedAt,7);
+      checkVestingClock(plan,receipt.at);
     } else {
       // The negative branch assumes the VM already checked complete rollback.
       assert.equal(result.outcome,'rolled-back');

@@ -6,14 +6,18 @@ import {DAY,RESERVES,requireTime} from '../economics.mjs';
 import {TOKEN_CAP} from '../presale.mjs';
 import {allocations} from '../vesting/allocations.mjs';
 import {checkActivation} from './evidence.mjs';
+import {checkVestingClock} from './vesting-clock.mjs';
 
-export function rehearseRelease({operator,review,reviewDigest,activation,receiptSha256,at}) {
+export function rehearseRelease({operator,review,reviewDigest,activation,receiptSha256,at,forecast}) {
   const receipt=structuredClone(activation);
   const beneficiaries=reviewedBeneficiaries(operator,review,reviewDigest);
   const {saleId,mint,quote,lpTokens,closedAt}=review;
   const proof=checkActivation(receipt,{saleId,mint,at,lpQuote:BigInt(quote),
     lpTokens:BigInt(lpTokens),receiptSha256});
   check(receipt.createdAt>=closedAt,'Pool created before close');
+  // A conflicting forecast vetoes the transition. Never use it to select
+  // beneficiaries, amounts, or the root. Rebuild from the reviewed book.
+  if (forecast!==undefined) checkVestingClock(forecast,proof.at);
   requireTime(at+30*DAY);
   let expected=0n;
   for (const wallet of beneficiaries) {

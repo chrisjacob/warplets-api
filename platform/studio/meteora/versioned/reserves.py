@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 from runpy import run_path
 from struct import pack
-from subprocess import check_output, Popen, PIPE
+from subprocess import CalledProcessError, check_output, Popen, PIPE
 
 from solders.compute_budget import set_compute_unit_limit, set_compute_unit_price
 from solders.instruction import Instruction
@@ -22,7 +22,7 @@ Market, SOL, START, AMOUNT = (lab[k] for k in ("Market", "SOL", "START", "ALLOCA
 Distribution, send, account, ata, meta = (vesting[k] for k in ("Distribution", "send", "account", "ata", "meta"))
 
 
-def run(codec, delay):
+def run(codec, delay, *, native_counterexample=False):
     market = Market(codec, [0])
     vm, admin, mint = market.vm, market.admin, market.mint
     # The previous full-cycle exercise checks actual deposits and refunds.
@@ -35,11 +35,29 @@ def run(codec, delay):
     plan = json.loads(check_output(["node", "--no-addons", "forecast.mjs"], cwd=HERE,
         input=json.dumps(dict(mint=str(mint), wallets=list(map(str, recipients)))).encode()))
     assert plan["start"] == START and plan["close"] == START - 60
+    ops = endpoint_schedule(market.build("pool", activation=START + delay))
+    # Compare against the actual initializer bytes before creating or signing
+    # any all-reserve packet. The matching case remains a forecast only.
+    try:
+        verdict = json.loads(check_output(["node", "--no-addons", "clock.probe.mjs"],
+            cwd=STUDIO / "activation", stderr=PIPE,
+            input=json.dumps(dict(initializer=ops["create"][-2], plan=plan)).encode()))
+    except CalledProcessError as error:
+        if not delay or b"Vesting interval differs from trading activation" not in error.stderr:
+            raise
+        print("offline veto before signing, offset seconds", delay)
+        if not native_counterexample:
+            return
+        # Deliberately bypass only in the original isolated negative control
+        # to show what the native programs permit without this local check.
+        assert delay == 60
+    else:
+        assert not delay and not native_counterexample
+        assert verdict == dict(scheduledAt=START, activationObserved=False, executable=False)
     dist = Distribution(vm, market.signers[admin], mint, keys, plan, 10**18, seed_key=seed)
     alice = recipients[0]
     vm.airdrop(alice, SOL)
     send(vm, [account(admin, mint, alice)], admin, market.signers)
-    ops = endpoint_schedule(market.build("pool", activation=START + delay))
     ixs = [set_compute_unit_limit(600000), set_compute_unit_price(1),
            transfer(TransferParams(from_pubkey=escrow.pubkey(), to_pubkey=admin, lamports=120 * SOL)),
            *market.instructions(ops["create"])]
@@ -80,7 +98,7 @@ def run(codec, delay):
     state = market.build("decode", pool=market.encoded(lab["pk"](ops["pool"])),
                          position=market.encoded(lab["pk"](ops["position"])))
     assert int(state["locked"]) == int(state["permanent"]) == int(ops["liquidity"]) - (100 << 64)
-    assert state["unlocked"] == "0" and state["activation"] == START + delay
+    assert state["unlocked"] == "0" and state["activationType"] == 1 and state["activation"] == START + delay
     assert state["periods"] == 10 and state["frequency"] == "9"
     assert state["cliff"] == "900000000" and state["reduction"] == "89000000"
     assert state["dynamic"] == 0 and state["compoundingBps"] == 5000
@@ -92,9 +110,11 @@ def run(codec, delay):
         assert paid == 10**16 * 30 // 2592000
         market.send("pending pool", ops["buy"], market.buyers[0], "PoolDisabled")
         print("timing counterexample, early atoms", paid)
-    market.time(START + delay)
+    market.time(state["activation"])
     market.send("open market", ops["buy"], market.buyers[0])
+    assert vm.get_clock().unix_timestamp == state["activation"]
     if not delay:
+        assert plan["start"] == vm.get_clock().unix_timestamp
         dist.attempt(alice, START + 1, 0)
         assert dist.snapshot(alice)[0] == 10**16 // 2592000
     print("PASS local reserve allocation, schedule offset", delay)
@@ -104,6 +124,7 @@ with Popen(["node", "--no-addons", "packets.mjs"], cwd=lab["ROOT"], stdin=PIPE, 
            text=True, encoding="utf-8") as sdk:
     try:
         run(sdk, 0)
-        run(sdk, 60)
+        run(sdk, 1)
+        run(sdk, 60, native_counterexample=True)
     finally:
         sdk.stdin.close()

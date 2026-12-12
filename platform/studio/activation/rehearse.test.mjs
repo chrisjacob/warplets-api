@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DAY,RESERVES,SOL,sum} from '../economics.mjs';
 import {label} from '../operators/demo.mjs';
+import {digest} from '../access/validation.mjs';
 import {closedSale,launch} from '../settlement/fixture.mjs';
 import {reviewClose,reviewedBeneficiaries} from '../settlement/clearance.mjs';
+import {allocations} from '../vesting/allocations.mjs';
 import {receiptDigest} from './evidence.mjs';
 import {receipt,key} from './fixture.mjs';
 import {rehearseRelease} from './rehearse.mjs';
@@ -47,6 +49,43 @@ test('reviewed close to pinned pool to activation-timed leaves and delayed claim
   assert.equal(operator.balance(buyer,claim.at).claimable,0n);
   assert.throws(()=>operator.observe({...claim,eventId:'duplicate'}),/Insufficient/);
   assert.equal(operator.balance(buyer,launch+365*DAY).claimable,half.claimable);
+});
+
+test('a delayed witness or one shifted leaf blocks the forecast before the sale changes',async t=>{
+  // Take an otherwise correct schedule from an independent synthetic run.
+  const source=await setup(t);
+  const wallets=reviewedBeneficiaries(source.operator,source.review,source.reviewDigest);
+  rehearseRelease(source);
+  const {start,end,rows:leaves}=allocations(source.operator,wallets);
+  const forecast={start,end,leaves};
+  const context=await setup(t);
+  const {operator}=context;
+  const reject=(candidate,at,reason)=>{
+    // This witness is internally consistent, including the independent test
+    // pin. The schedule, rather than a stale pin, must cause the rejection.
+    const activation={...receipt,at};
+    assert.throws(()=>rehearseRelease({...context,activation,at,
+      receiptSha256:receiptDigest(activation),forecast:candidate}),reason);
+    assert.equal(operator.demand().status,'awaiting-pool');
+    assert.equal(operator.balance(wallets[0],at).claimable,0n);
+  };
+  for(const offset of [-1,1,60])reject(forecast,launch+offset,/interval differs/);
+  reject({...forecast,end:end-1},launch,/interval differs/);
+  reject({...forecast,leaves:[]},launch,/Missing/);
+  for(const offset of [41,49]) {
+    const changed=structuredClone(forecast);
+    const last=changed.leaves.at(-1);
+    const payload=Buffer.from(last.payload,'hex');
+    payload.writeBigInt64LE(payload.readBigInt64LE(offset)-1n,offset);
+    last.payload=payload.toString('hex');
+    reject(changed,launch,/leaf differs/);
+  }
+  const result=rehearseRelease({...context,forecast});
+  assert.equal(result.startsAt,launch);
+  assert.equal(result.endsAt,launch+30*DAY);
+  assert.equal(result.planDigest,digest(['studio.vesting.simulation.v1',context.reviewDigest,
+    context.receiptSha256,start,end,leaves.map(row=>row.payload)]));
+  assert.equal(result.executable,false);
 });
 
 test('changed lock, timing, mint, evidence scope or independent pins cannot advance the sale',async t=>{
