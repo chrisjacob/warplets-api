@@ -1,0 +1,145 @@
+// Deterministic rehearsal. Inputs are synthetic observations, never wallet instructions.
+import {DAY, requireAmount, requireTime, vested} from './economics.mjs';
+import {openingTerms, settle} from './presale.mjs';
+import {canonicalJson} from '../security/canonical.mjs';
+
+function check(ok, message) {
+  if (!ok) throw Error(message);
+}
+function id(value) {
+  check(typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value), 'Expected fixture identifier');
+  return value;
+}
+function anniversary(start) {
+  const d = new Date(start*1000), m = d.getUTCMonth();
+  d.setUTCFullYear(d.getUTCFullYear()+1);
+  if (d.getUTCMonth() !== m) d.setUTCDate(0);
+  return requireTime(d.getTime()/1000);
+}
+
+// Chain custody and early settlement are unproved. This state machine tests
+// the target policy. Every state, including "launched", is local-only.
+export class Sale {
+  #funds = new Map();
+  #events = new Map();
+  #claimed = new Map();
+  #refunds = new Map();
+  #config;
+  #peak = 0n;
+  #current = 0n;
+  #last;
+  #result;
+  #launch = null;
+  #closed = null;
+  #status = 'open';
+
+  constructor({saleId, opensAt, founding = false, usdMicrosPerSol, observedAt, noticeAt = null}) {
+    requireTime(opensAt);
+    const terms = openingTerms(usdMicrosPerSol, observedAt);
+    check(typeof founding === 'boolean' && observedAt <= opensAt, 'Invalid opening');
+    const deadline = founding ? anniversary(opensAt) : requireTime(opensAt + 2*DAY);
+    if (noticeAt !== null) check(founding && requireTime(noticeAt) >= opensAt && noticeAt < deadline,
+      'Invalid announced early close');
+    this.#config = Object.freeze({saleId:id(saleId), opensAt, founding, terms, deadline, noticeAt,
+      target:founding ? opensAt+3*DAY : deadline, executable:false});
+    this.#last = opensAt;
+  }
+  get terms() { return this.#config; }
+
+  #preview(lookup) {
+    return settle(Array.from(this.#funds, ([wallet, committed]) => ({
+      wallet, committed, eligible:committed ? lookup(wallet) : false,
+    })),this.#config.terms);
+  }
+
+  // lookup must read one immutable, complete eligibility cut. No fallback to an old cut.
+  demand(lookup) {
+    const {accepted, feasible, refund, qualifying, markedPool, fdvNumerator, fdvDenominator} =
+      this.#result ?? this.#preview(lookup);
+    const max = this.#config.terms.maxRaise;
+    return {current:this.#current, peak:this.#peak, qualifying, feasible, accepted, refund,
+      markedPool, fdvNumerator, fdvDenominator, demandBps:this.#current*10_000n/max,
+      excessBps:this.#current > max ? (this.#current-max)*10_000n/max : 0n,
+      status:this.#status, closedAt:this.#closed, launchedAt:this.#launch, executable:false};
+  }
+
+  #balance(wallet, at) {
+    const row = this.#result?.allocations.find(r=>r.wallet===wallet);
+    const tokens = row?.tokens ?? 0n;
+    const claimed = this.#claimed.get(wallet) ?? 0n;
+    const released = this.#launch === null ? 0n : vested(tokens,this.#launch,at);
+    const refund = row?.refund ?? 0n;
+    const returned = this.#refunds.get(wallet) ?? 0n;
+    return {tokens, released, claimed, claimable:released-claimed, refund, returned,
+      refundable:refund-returned, executable:false};
+  }
+
+  balance(wallet, at) {
+    check(requireTime(at) >= this.#last, 'Historical cut requires replay');
+    return this.#balance(id(wallet),at);
+  }
+
+  observe(event, lookup) {
+    const {eventId, at, kind, wallet, amount} = event;
+    const {saleId, terms, deadline, noticeAt} = this.#config;
+    check(event.saleId === saleId, 'Wrong sale');
+    const encoded = {...event};
+    for (const field of ['amount','lpQuote','lpTokens','recovered']) {
+      if (Object.hasOwn(encoded,field)) encoded[field] = String(requireAmount(encoded[field]));
+    }
+    const body = canonicalJson(encoded);
+    const prior = this.#events.get(id(eventId));
+    if (prior) {
+      check(prior.body === body, 'Conflicting replay');
+      return prior.receipt;
+    }
+    check(requireTime(at) >= this.#last, 'Out-of-order event');
+    let delta = 0n;
+    if (kind === 'deposit' || kind === 'withdraw') {
+      check(this.#status === 'open' && at < deadline, 'Sale closed');
+      const held = this.#funds.get(id(wallet)) ?? 0n;
+      requireAmount(amount,true);
+      if (kind === 'deposit') check(lookup(wallet) === true, 'Not eligible');
+      delta = kind === 'deposit' ? amount : -amount;
+      const next = held + delta;
+      check(next === 0n || (next >= terms.minCommit && next <= terms.maxCommit), 'Invalid resulting commitment');
+      this.#funds.set(wallet,next);
+      this.#current += delta;
+      if (this.#current > this.#peak) this.#peak = this.#current;
+    } else if (kind === 'close') {
+      check(this.#status === 'open', 'Already closed');
+      const early = at < deadline;
+      check(!early || (noticeAt !== null && at >= noticeAt), 'Outside published close policy');
+      const result = this.#preview(lookup);
+      check(!early || result.success, 'Early success conditions unmet');
+      this.#result = result;
+      this.#closed = at;
+      this.#status = result.success ? 'awaiting-pool' : 'refunding';
+    } else if (kind === 'activate') {
+      check(this.#status === 'awaiting-pool', 'Cannot activate');
+      check(event.finalized === true && event.permanentlyLocked === true && event.authoritiesRevoked === true &&
+        event.lpQuote === this.#result.lpQuote && event.lpTokens === this.#result.lpTokens,
+        'Incomplete launch evidence');
+      this.#launch = at;
+      this.#status = 'launched';
+    } else if (kind === 'recover') {
+      check(this.#status === 'awaiting-pool' && event.finalized === true &&
+        event.recovered === this.#result.accepted && event.noPool === true, 'Unproved recovery');
+      this.#result = this.#preview(()=>false);
+      this.#status = 'refunding';
+    } else if (kind === 'claim' || kind === 'refund') {
+      // Refund excess only after confirmed launch or complete failure evidence.
+      check(this.#status === 'launched' || this.#status === 'refunding', 'Settlement pending');
+      const view = this.#balance(id(wallet),at);
+      const claims = kind === 'claim';
+      const ledger = claims ? this.#claimed : this.#refunds;
+      check(requireAmount(amount,true) <= (claims ? view.claimable : view.refundable), 'Insufficient entitlement');
+      ledger.set(wallet, (ledger.get(wallet) ?? 0n) + amount);
+      delta = amount;
+    } else throw Error('Unknown sale event');
+    const receipt = Object.freeze({saleId,eventId,kind,at,delta,status:this.#status,executable:false});
+    this.#events.set(eventId,{body, receipt});
+    this.#last = at;
+    return receipt;
+  }
+}

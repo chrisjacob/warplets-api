@@ -1,0 +1,97 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Sale} from './sale.mjs';
+import {SOL, DAY, RESERVES} from './economics.mjs';
+import {TOKEN_CAP} from './presale.mjs';
+
+const start = Date.parse('2028-02-29T15:00:00Z')/1000;
+const eligible=()=>true;
+const terms={saleId:'10X',opensAt:start,observedAt:start,usdMicrosPerSol:100_000_000n};
+const founding={...terms,founding:true,noticeAt:start+DAY};
+let counter=0;
+const event=(kind,at,fields={})=>({saleId:'10X',kind,at,eventId:'id'+counter++,...fields});
+function seed(count,config=terms,amount=SOL) {
+  const sale=new Sale(config);
+  for (let i=0;i<count;i++) sale.observe(event('deposit',start,{wallet:'w'+i,amount}),eligible);
+  return sale;
+}
+const pool={lpQuote:40n*SOL,lpTokens:RESERVES.liquidity,permanentlyLocked:true,finalized:true,authoritiesRevoked:true};
+const close=start+2*DAY;
+
+test('withdrawals are independent of risk changes. Peak, cumulative cap and version replay',()=>{
+  const sale=seed(0);
+  const e=event('deposit',start,{wallet:'w',amount:100n*SOL});
+  assert.throws(()=>sale.observe(e,()=>false));
+  const r=sale.observe(e,eligible);
+  assert.equal(sale.observe(e,()=>false),r);
+  assert.throws(()=>sale.observe({...e,amount:SOL},eligible),/replay/);
+  assert.throws(()=>sale.observe({...e,saleId:'new'},eligible),/Wrong sale/);
+  const change=(kind,amount,at=start)=>sale.observe(event(kind,at,{wallet:'w',amount}),()=>kind==='deposit');
+  assert.throws(()=>change('deposit',1n));
+  assert.throws(()=>change('withdraw',100n*SOL-1n));
+  change('withdraw',SOL);
+  assert.equal(sale.demand(eligible).current,99n*SOL);
+  assert.equal(sale.demand(eligible).peak,100n*SOL);
+  change('withdraw',99n*SOL,start+1);
+  assert.equal(sale.demand(eligible).current,0n);
+  assert.throws(()=>change('deposit',SOL,start));
+  assert.throws(()=>change('deposit',SOL,close));
+  assert.throws(()=>sale.observe(event('close',close-1),eligible));
+});
+
+test('founding target distinct from hard deadline, bounded early closure with fresh eligibility',()=>{
+  const sale=seed(40,founding);
+  assert.equal(sale.terms.target,start+3*DAY);
+  assert.equal(sale.terms.deadline,Date.parse('2029-02-28T15:00:00Z')/1000);
+  assert.throws(()=>sale.observe(event('close',start+1),eligible));
+  assert.throws(()=>sale.observe(event('close',start+DAY),()=>null),/eligibility/);
+  assert.throws(()=>sale.observe(event('close',start+DAY),w=>w!=='w0'),/success/);
+  sale.observe(event('close',start+DAY),eligible);
+  assert.throws(()=>sale.observe(event('withdraw',close,{wallet:'w0',amount:SOL})));
+  assert.throws(()=>sale.observe(event('close',close),eligible));
+  assert.equal(sale.demand().status,'awaiting-pool');
+  assert.equal(sale.balance('w0',close+DAY).claimable,0n);
+});
+
+test('regular failure with 39 valid wallets refunds every wallet, including lost eligibility',()=>{
+  const sale=seed(40);
+  sale.observe(event('close',close),w=>w!=='w0');
+  assert.equal(sale.demand().status,'refunding');
+  assert.throws(()=>sale.observe(event('activate',close,pool)));
+  for(let i=0;i<40;i++) {
+    const e=event('refund',close,{wallet:'w'+i,amount:SOL});
+    assert.equal(sale.observe(e),sale.observe(e));
+    assert.throws(()=>sale.observe({...e,eventId:'other'}));
+  }
+  assert.equal(sale.balance('w0',close).refundable,0n);
+});
+
+test('all SOL locked or no vesting. Late actual launch starts vesting and prevents duplicate claims',()=>{
+  const sale=seed(40);
+  sale.observe(event('close',close),eligible);
+  const at=close+DAY;
+  for(const bad of [{lpQuote:1n},{lpTokens:1n},{permanentlyLocked:false},{finalized:false},{authoritiesRevoked:false}])
+    assert.throws(()=>sale.observe(event('activate',at,{...pool,...bad})));
+  sale.observe(event('activate',at,pool));
+  assert.throws(()=>sale.observe(event('recover',at,{finalized:true,noPool:true,recovered:40n*SOL})));
+  assert.equal(sale.balance('w0',at).claimable,0n);
+  const claim=event('claim',at+15*DAY,{wallet:'w0',amount:TOKEN_CAP/2n});
+  sale.observe(claim);
+  assert.throws(()=>sale.observe({...claim,eventId:'new'}));
+  assert.equal(sale.balance('w0',at+30*DAY).claimable,TOKEN_CAP/2n);
+  assert.throws(()=>sale.balance('w0',at));
+});
+
+test('pending or ambiguous pool cannot release refunds. Recovery requires full capital',()=>{
+  const sale=seed(50,terms,100n*SOL);
+  assert.equal(sale.demand(eligible).demandBps,125000n);
+  assert.equal(sale.demand(eligible).excessBps,115000n);
+  sale.observe(event('close',close),eligible);
+  assert.throws(()=>sale.observe(event('refund',close,{wallet:'w0',amount:SOL})));
+  const proof={finalized:true,noPool:true,recovered:400n*SOL};
+  assert.throws(()=>sale.observe(event('recover',close,{...proof,recovered:1n})));
+  sale.observe(event('recover',close,proof));
+  assert.equal(sale.balance('w0',close).refundable,100n*SOL);
+  assert.equal(sale.demand().refund,5000n*SOL);
+  assert.throws(()=>sale.observe(event('activate',close,pool)));
+});
