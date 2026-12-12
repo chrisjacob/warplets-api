@@ -27,3 +27,7 @@ d8ddab92 verified remotely. [Versioned claims](../platform/studio/claims/batch/v
 ### Earn image evidence · 03:19
 
 41a2365b verified remotely. The [offline builder](../platform/studio/earn/README.md#private-image-evidence) now rejects a signature alone, metadata, animation, trailing data, overexpansion and malformed fixtures before dispatch. Targeted Earn, dispatch and integrity suites passed 55/55. Only synthetic bounded RGB8 PNG supported. Provider images, independent processing, privacy, moderation, permission and pricing remain open. Zero model calls. Weekly usage 29%. Next check paired histories and new funding across roster changes.
+
+### Pair histories · 03:20
+
+6445a72a verified remotely. [Two completed outcomes](http://127.0.0.1:4198/cards#pair-history) run on independent copies of the archive. The same 2X Level can be active or inactive at different launch ages. Both examples preserve existing amounts and settle two currencies to the buyer. Synthetic, read-only. `node --test platform/studio/history.test.mjs platform/studio/server.test.mjs` passed 14/14. Studio build and browser tests 4/4 passed, checked 390 and 1440 captures and rebuilt after a caption clarification. Next verify the private upgrade packet and new roster funding hold.

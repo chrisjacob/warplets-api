@@ -77,3 +77,40 @@ test('retirement preserves unpaid amounts and a late mint never earns old reward
   assert.equal(snapshot.collections[1].cards[0].weight,0);
   assert.ok(snapshot.collections[0].cards[2].rewards.length>1);
 });
+
+test('paired histories preserve the original clock, both balances and the current owner’s right to claim',()=>{
+  assert.equal(snapshot.pairs.length,2);
+  for (const pair of snapshot.pairs) {
+    const {id,current,age,assetId,rerollArtwork,paidUsd,stages}=pair;
+    const source=snapshot.collections.find(c=>c.id===id);
+    assert.equal(age,source.age);
+    assert.equal(paidUsd,rerollArtwork?'2':'1');
+    const [before,paired,accrued,transferred,paid]=stages;
+    const chosen=age===1?0:1;
+    assert.deepEqual(stages.map(s=>s.phase),['before','paired','accrued','transferred','paid']);
+    assert.deepEqual(stages.map(s=>s.at-snapshot.asOf),[0,0,DAY,DAY,DAY]);
+    assert.deepEqual(before.cards.map(c=>c.weight),[0,0]);
+    assert.equal(paired.cards[0].level,2);
+    assert.deepEqual(paired.cards.map(c=>c.weight),age===1?[2,0]:[0,4]);
+    assert.deepEqual(before.cards[0].attributes,paired.cards[0].attributes);
+    assert.equal(before.cards[1].attributes.symbol!==paired.cards[1].attributes.symbol,rerollArtwork);
+    for(const [i,c] of before.cards.entries()) {
+      const original=source.cards[i];
+      assert.equal(c.assetId,original.assetId);
+      assert.equal(c.original,original.rewards.find(r=>r.meme===id).claimable);
+      assert.equal(c.latest,original.rewards.find(r=>r.meme===current)?.claimable??'0');
+      assert.equal(paired.cards[i].original,c.original);
+      assert.equal(paired.cards[i].latest,c.latest);
+      assert.equal(BigInt(accrued.cards[i].latest)>BigInt(c.latest),i===chosen);
+    }
+    assert.deepEqual(accrued.cards[1-chosen],paid.cards[1-chosen]);
+    assert.equal(accrued.cards[chosen].assetId,assetId);
+    assert.deepEqual(transferred.cards[chosen],{...accrued.cards[chosen],ownerLabel:'Collector H'});
+    assert.equal(transferred.originalPaid,'0');
+    assert.equal(transferred.latestPaid,'0');
+    assert.equal(paid.originalPaid,transferred.cards[chosen].original);
+    assert.equal(paid.latestPaid,transferred.cards[chosen].latest);
+    assert.equal(paid.cards[chosen].original,'0');
+    assert.equal(paid.cards[chosen].latest,'0');
+  }
+});

@@ -1,0 +1,13 @@
+#pair-history .sequence{margin-top:4px}
+#pair-history .pair-caption{margin:10px 0 20px;line-height:1.45}
+.pair-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.pair-cards>div{border-top:1px solid var(--line);padding-top:18px}
+.pair-cards strong{display:block;font:italic 900 52px/1 var(--face);margin:10px 0}
+.pair-cards p,.pair-cards span{font-size:14px;margin:5px 0;color:var(--muted);line-height:1.5}
+.pair-cards p.kicker{color:var(--green);font-size:11px;letter-spacing:.06em;margin:0}
+#pair-history .pair-cards dl{margin-top:10px}
+#pair-history .pair-cards dl div{align-items:flex-start;flex-direction:column;gap:4px;padding:10px 0}
+#pair-history .pair-cards dd{font-size:15px;text-align:left;max-width:100%;font-variant-numeric:tabular-nums}
+#pair-history .pair-cards dt{font-size:13px}
+@media(max-width:1050px) and (min-width:851px){#pair-history .box{padding:16px}.pair-cards{gap:13px}}
+@media(max-width:480px){.pair-cards{grid-template-columns:1fr;gap:12px}.pair-cards strong{display:inline-block;margin-right:12px}}

@@ -1,5 +1,6 @@
 // Public, synthetic lifecycle read model. Generated once per local server.
 // This independent fixture selects edge cases on purpose. It is not a mint draw.
+import { completedPairs } from './cards/outcomes.mjs';
 import { RewardBook } from './rewards/book.mjs';
 import { cardStatus, cardWeight, SUPPLY as COLLECTION_SIZE } from './cards/cards.mjs';
 import { DAY, SOL, emissionEnd, sum } from './economics.mjs';
@@ -18,11 +19,14 @@ const sumFields=(items,name)=>sum(items.map(row=>row[name]));
 
 export function studioHistory() {
   const book=new RewardBook(), ids=new Map();
-  const sellerPaid=new Map();
+  const sellerPaid=new Map(),history=[];
   let slot=0;
   function record(kind,at,data) {
     slot++;
-    return book.apply({kind,at,...data,order:0,slot,eventId:'history'+slot}).result;
+    const event={kind,at,...data,order:0,slot,eventId:'history'+slot};
+    const {result}=book.apply(event);
+    history.push(event);
+    return result;
   }
   for(const [index,ticker] of series.entries()) {
     const founding=index===0, at=month(index), id=ticker??'SKIP';
@@ -91,5 +95,5 @@ export function studioHistory() {
       cards:{accrued,paid,claimable,toBurn,roundingReserve,future,reserve}};
   });
   return JSON.parse(JSON.stringify({simulation:true,executable:false,asOf,latestIndex:book.latestIndex,
-    launches:launches.reverse(),collections:collections.reverse()},(_,v)=>typeof v==='bigint'?String(v):v));
+    pairs:completedPairs(history,asOf),launches:launches.reverse(),collections:collections.reverse()},(_,v)=>typeof v==='bigint'?String(v):v));
 }

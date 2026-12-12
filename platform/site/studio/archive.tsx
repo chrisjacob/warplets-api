@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { quantity } from './examples';
 import { Facts } from './launch';
+import { PairHistory, type Pair } from './pair-history';
 
 type Reward={meme:string;claimable:string;paid:string;beforeTransfer:string};
 type Card={assetId:string;ownerLabel:string;level:number;version:number;mintedAt:number;
@@ -10,7 +11,7 @@ type Collection={id:string;age:number;opensAt:number;priceLamports:string;supply
   holders:number;active:number;cards:Card[]};
 type Reserve={reserve:string;accrued:string;paid:string;claimable:string;toBurn:string;roundingReserve:string;future:string};
 type Launch={id:null;status:'Refunded';at:number}|{id:string;status:string;at:number;end:number;cards:Reserve};
-type History={simulation:true;executable:false;asOf:number;latestIndex:number;collections:Collection[];launches:Launch[]};
+type History={simulation:true;executable:false;asOf:number;latestIndex:number;pairs:Pair[];collections:Collection[];launches:Launch[]};
 const stamp=(value:number)=>new Date(value*1000).toISOString().slice(0,16).replace('T',' ')+' UTC';
 const day=(value:number)=>stamp(value).slice(0,10);
 
@@ -23,18 +24,20 @@ function Archive({cards=false}:{cards?:boolean}) {
     fetch('/api/studio/history',{signal:controller.signal,credentials:'omit',redirect:'error'})
       .then(r=>{if(!r.ok)throw Error();return r.json();})
       .then(x=>{
-        if(x?.simulation!==true||x.executable!==false||!x.collections?.length||!x.launches?.length)throw Error();
+        if(x?.simulation!==true||x.executable!==false||!x.pairs?.length||!x.collections?.length||!x.launches?.length)throw Error();
         setHistory(x);
       }).catch(()=>{if(!controller.signal.aborted)setError(true);});
     return ()=>controller.abort();
   },[]);
   useEffect(()=>{
-    if(history&&location.hash==='#'+anchor) document.getElementById(anchor)?.scrollIntoView();
-  },[history,anchor]);
-  return <section className="split block archive" id={anchor}>
+    const target=cards&&location.hash==='#pair-history'?'pair-history':anchor;
+    if(history&&location.hash==='#'+target) document.getElementById(target)?.scrollIntoView();
+  },[history,anchor,cards]);
+  return <><section className="split block archive" id={anchor}>
     {!history?<p role="status">{error?'The sample history is unavailable.':'Loading sample history…'}</p>:
       cards?<CardBrowser history={history}/>:<TokenBrowser history={history}/>}
-  </section>;
+  </section>
+  {cards&&history&&<PairHistory pairs={history.pairs}/>}</>;
 }
 export { Archive };
 
