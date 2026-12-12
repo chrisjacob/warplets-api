@@ -5,7 +5,7 @@ import { mkdtempSync, rmdirSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openCombinedJournal, openJournal } from './journal.mjs';
-import { DAY, TOKEN } from '../economics.mjs';
+import { DAY, TOKEN, RESERVES } from '../economics.mjs';
 import { address, submission, stake, start, close, reviewPlan, qaAt, settleAt, evaluation } from '../earn/fixtures.mjs';
 
 const member=address(42), meme='10X', amount=100n*TOKEN;
@@ -141,4 +141,30 @@ test('oversized review packets fail before modifying the store',t=>{
   const {head}=j.checkpoint();
   assert.throws(()=>j.append([envelope('review',{at:start,text:'x'.repeat(1_048_576)})]),/large/);
   assert.equal(j.checkpoint().head,head);
+});
+
+test('unpaid presale or Earn releases do not expand the separate generic allowance',t=>{
+  const db=memory(t);
+  const head=openCombinedJournal(db).append(base.slice(0,3)).head;
+  const at=start+1;
+  const transfer={...base[3],amount:RESERVES.liquidity,at,slot:at};
+  assert.throws(()=>openCombinedJournal(db,{expectedHead:head}).append([
+    {...transfer,amount:transfer.amount+1n},
+  ]),/encroach/);
+  const j=openCombinedJournal(db,{expectedHead:head});
+  const {head:paid}=j.append([transfer,
+    {...transfer,order:5,evidence:'vest',eventId:'vest',source:'claimed-presale',amount:1n},
+  ]);
+  assert.equal(j.stakeBalance(meme,member,at).liquid,transfer.amount+1n);
+  assert.throws(()=>j.append([{...transfer,order:6,evidence:'late',eventId:'late',amount:1n}]),/encroach/);
+  assert.equal(openCombinedJournal(db,{expectedHead:paid}).stakeBalance(meme,member,at).liquid,transfer.amount+1n);
+});
+
+test('Earn-only writes advance the minimum permissible balance, audit and job time',t=>{
+  const {j}=prepare(memory(t));
+  assert.throws(()=>j.audit(meme,start+1),/Historical/);
+  assert.throws(()=>j.cardBalance(meme,'unminted',start+1),/Historical/);
+  assert.throws(()=>j.stakeBalance(meme,member,start+1),/Historical/);
+  assert.throws(()=>j.jobs({at:start+1}),/Historical/);
+  assert.equal(j.stakeBalance(meme,member,qaAt).weight,amount);
 });

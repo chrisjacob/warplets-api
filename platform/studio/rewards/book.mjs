@@ -70,7 +70,7 @@ export class RewardBook {
   collection(key) {return this.#ledger.collection(id(key));}
 
   #reserve(meme,at) {
-    check(requireTime(at)>=this.#at,'Historical cut requires replay');
+    check(requireTime(at)>=this.lastTime,'Historical cut requires replay');
     const r=this.#reserves.get(id(meme));
     check(r,'No successful launch');
     return r;
@@ -153,7 +153,11 @@ export class RewardBook {
           check(r.presalePaid+amount<=saleLimit,'Credit exceeds vested presale reserve');
         }
         if (e.source==='claimed-earn') check(r.earn+amount<=earnLimit,'Credit exceeds Earn reserve');
-        check(external<=RESERVES.liquidity+saleLimit+earnLimit,'Credits would encroach on reward reserves');
+        // This history has no wallet-to-wallet debit. An unattributed liquid
+        // credit can only draw from the initial pool. Vested but unclaimed
+        // presale or emitted but unpaid Earn units never expand that allowance.
+        if (e.source==='received') check(external-r.presalePaid-r.earn<=RESERVES.liquidity,
+          'Credits would encroach on reserved units');
         if (e.source==='claimed-presale') {
           r.presale.set(wallet,(r.presale.get(wallet)??0n)+amount);
           r.presalePaid+=amount;

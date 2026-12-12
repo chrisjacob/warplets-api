@@ -110,3 +110,7 @@ Operators a09e2a73 verified on origin. [Batch evidence](../platform/studio/claim
 ## Fee decision evidence · 01:25
 
 Batch 1f4ec16f verified on origin. [Fee comparison](../platform/studio/meteora/schedule/README.md). `node --no-addons --test platform/studio/meteora/schedule/schedules.probe.mjs` passed 3/3. Repeated `-I platform/studio/meteora/schedule/compare.py` using the isolated Python and pinned VM. 31 configurations and 1,752 local swaps with both directions, locked claims, compounding and dilution. The most frequent exact endpoint solution has ten nine-second intervals and still charges 9.9% at second 89. The closest tested one-second schedule ending at exactly 1% starts at 89.999992%. No change selected. No real trades. Account 10% used. Next make multi-collection reward history and Card choices inspectable in a local scenario.
+
+## Independent journal review · 01:25
+
+Fee evidence 95b90f52 verified on origin. A counterexample allowed a generic credit to consume units that had merely emitted. Split its ceiling from actual sale and Earn receipts. Earn-only events now advance the minimum query time for balance, audit and evaluator jobs. `node --test --test-reporter=spec platform/studio/rewards/*.test.mjs platform/studio/example.test.mjs platform/studio/claims/funded.test.mjs` passed 28/28. Earlier inadmissible synthetic inputs must be rebuilt. Independent presale review also found ambiguous release fields, misleading pending refund state and Card snapshot consistency gaps. Fix those before continuing the catalogue.

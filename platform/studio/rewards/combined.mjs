@@ -39,7 +39,11 @@ export class CombinedBook extends RewardBook {
   #slot=0;
   #order=0;
 
-  jobs(command) {return this.#earn.jobs(command);}
+  get lastTime() {return Math.max(super.lastTime,this.#time);}
+  jobs(command) {
+    check(requireTime(command.at)>=this.lastTime,'Historical job requires replay');
+    return this.#earn.jobs(command);
+  }
   report(start) {return this.#earn.report(start);}
   earnBalance(...args) {return this.#earn.balance(...args);}
 
