@@ -45,6 +45,9 @@ test('studio responsive routes, quote controls, eligibility and message-only aut
       assert.equal(await page.evaluate(()=>Array.from(document.images).every(im=>im.loading==='lazy'||im.naturalWidth>0)),true);
       if(out&&[390,1440].includes(width)) await page.screenshot({path:join(out,(route.slice(1)||'home')+'-'+width+'.png'),fullPage:route!=='/'});
       if(route==='/memes') {
+        await page.getByText('How the planned presale works').click();
+        await page.getByText(/reclaim their commitments and the associated Card drop is cancelled/).waitFor();
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,'presale disclosure');
         const archive=page.locator('#history');
         await page.locator('#history-launch').selectOption('8');
         await archive.getByRole('heading',{name:'Refunded'}).waitFor();
@@ -259,6 +262,9 @@ test('studio responsive routes, quote controls, eligibility and message-only aut
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,'review width');
       }
       if(route==='/cards') {
+        await page.getByText('Mint price, ownership and refunds').click();
+        await page.getByText(/transferable Card.*no discretionary refund.*Statutory rights are unaffected/).waitFor();
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,'mint terms');
         await page.getByText('Buyer claims',{exact:true}).waitFor();
         const deck=page.locator('#collection');
         await page.locator('#edition').waitFor();
@@ -324,6 +330,13 @@ test('studio responsive routes, quote controls, eligibility and message-only aut
         await page.getByLabel('Public wallet address').fill(wallet);
         await page.getByRole('button',{name:'Check address'}).click();
         await page.getByText(/Eligibility is unknown/).waitFor();
+        await page.getByText('How eligibility works').click();
+        await page.getByText(/cannot qualify a second wallet/).waitFor();
+        await page.getByText('How holder scores work').click();
+        await page.getByText(/10,000 tokens of one meme for 10 straight days/).waitFor();
+        await page.getByText('1.75×',{exact:true}).waitFor();
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,'eligibility criteria');
+        if(out&&[390,1440].includes(width))await page.locator('.box').screenshot({path:join(out,'criteria-'+width+'.png')});
         await page.getByLabel('Public wallet address').fill('invalid');
         await page.getByRole('button',{name:'Check address'}).click();
         await page.getByText(/Enter a valid Solana/).waitFor();

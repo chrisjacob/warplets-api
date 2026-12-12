@@ -18,7 +18,7 @@ function account() {
   return { wallet, privateKey, label: wallet.slice(0, 5) + '…' + wallet.slice(-5) };
 }
 
-async function fixture(t) {
+async function fixture(t, { paged = false, launchId = 'founding' } = {}) {
   const users = [account(), account()];
   const directory = mkdtempSync(join(tmpdir(), '10x-wallet-tabs-'));
   const accessFile = join(directory, 'list.sqlite');
@@ -26,15 +26,18 @@ async function fixture(t) {
   try {
     initWhitelist(db);
     const snapshotMs = 20 * 86_400_000;
-    const histories = users.map(({ wallet }, i) => ({ wallet, meme: 'demo', throughMs: snapshotMs,
+    const ranked = paged ? [users[0], ...Array.from({length:50},account)] : users;
+    const histories = ranked.map(({ wallet }, i) => ({ wallet, meme: 'demo', throughMs: snapshotMs,
       registeredAtMs: 0, complete: true, decimals: 0,
       events: [{ atMs: 0, walletUnits: i ? '100000' : '10000', stakedUnits: '0' }] }));
     applyWhitelist(db, { launchId: 'regular', kind: 'regular', action: 'snapshot', histories,
       operator: 'qa', requestId: 'cut', evidence: 'demo', expectedVersion: 0, snapshotMs });
     applyWhitelist(db, { launchId: 'founding', kind: 'founding', action: 'import',
       entries: [{ wallet: users[0].wallet, cohort: 'private' }], operator: 'qa', requestId: 'list', expectedVersion: 0 });
+    if (paged) applyWhitelist(db, { launchId: 'regular', kind: 'regular', action: 'import',
+      entries: [{ wallet: users[1].wallet, cohort: 'private' }], operator: 'qa', requestId: 'expand', expectedVersion: 1 });
   } finally { db.close(); }
-  const server = createStudio({ accessFile, rankingLaunchId: 'regular' });
+  const server = createStudio({ accessFile, launchId, rankingLaunchId: 'regular' });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const origin = 'http://127.0.0.1:' + server.address().port;
@@ -82,7 +85,7 @@ async function fixture(t) {
     }, user.wallet);
     await page.goto(origin + '/eligibility');
     await page.getByText('Holder ranking',{exact:true}).waitFor();
-    await page.getByRole('heading', { name: 'Founding list' }).waitFor();
+    await page.getByRole('heading', { name: launchId === 'founding' ? 'Founding list' : 'Presale list' }).waitFor();
     tabs.push({ page, user });
   }
   return tabs;
@@ -167,4 +170,59 @@ test('cancelling pending verification revokes only that sign-in before another t
     await walletButton(page, b.user).waitFor();
     assert.equal(await page.getByText('Use ' + a.user.label).count(), 0);
   }
+});
+
+test('public ranks survive a failed page, private ranks clear on failure and session mismatch', { timeout: 30_000 }, async t => {
+  const [a] = await fixture(t, { paged: true });
+  const { page } = a;
+  await page.setViewportSize({ width: 320, height: 780 });
+  const retry = page.getByRole('button', { name: 'Retry ranking' });
+  const ranking = page.getByText('Holder ranking', { exact: true });
+  const founding = page.getByRole('heading', { name: 'Founding list' });
+  await page.route('**/api/studio/holders', route => route.fulfill({status:503}), {times:1});
+  await page.reload();
+  await retry.waitFor();
+  await founding.waitFor();
+  await retry.click();
+  await ranking.waitFor();
+  await connect(a);
+  await walletButton(page, a.user).waitFor();
+  await ranking.click();
+  const own = page.getByText(/Your rank #51/);
+  await own.waitFor();
+  await page.route('**/api/studio/holders', route => route.fulfill({status:429}), {times:1});
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByText(/Too many requests/).waitFor();
+  await page.getByText(/^#50 ·/).waitFor();
+  assert.equal(await own.count(), 0);
+  await founding.waitFor();
+  await retry.click();
+  await page.getByText(/^#51 ·/).waitFor();
+  await own.waitFor();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+  // Revoke this synthetic session without notifying the tab. The next page
+  // must detect the changed cookie and forget its previous disclosure.
+  const origin = new URL(page.url()).origin;
+  const { revision } = await (await page.request.get(origin+'/api/v1/me')).json();
+  assert.equal((await page.request.post(origin+'/api/v1/auth/logout', {headers:{origin},data:{revision}})).status(),200);
+  const stale = page.waitForResponse('**/api/studio/holders');
+  await page.getByRole('button', {name:'Previous'}).click();
+  assert.equal((await stale).status(),409);
+  await walletButton(page).waitFor();
+  await ranking.waitFor();
+  assert.equal(await own.count(),0);
+  assert.equal(await retry.count(),0);
+});
+
+test('a connected wallet without a holder rank can independently qualify on a regular list', { timeout: 30_000 }, async t => {
+  const [, b] = await fixture(t, { paged: true, launchId: 'regular' });
+  const { page, user } = b;
+  await connect(b);
+  await walletButton(page,user).waitFor();
+  await page.getByText('Holder ranking',{exact:true}).click();
+  await page.getByText(/Your connected wallet has no rank/).waitFor();
+  await page.getByText('Use '+user.label).click();
+  await page.getByRole('button',{name:'Check address'}).click();
+  await page.getByText(/Eligible on the local presale list/).waitFor();
+  assert.doesNotMatch(await page.locator('main').innerText(),/private|cohort|risk|founding list/i);
 });

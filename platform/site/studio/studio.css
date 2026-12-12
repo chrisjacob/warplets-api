@@ -130,7 +130,7 @@ footer .link{margin:0 0 0 auto}
 }
 
 .sequence{justify-content:space-between;margin-top:12px}
-.allocation .kicker,.announcements{margin-top:28px}
+.allocation .kicker{margin-top:28px}
 .allocation dl{margin-top:0}
 .box>label:first-child{margin-top:0}
 .announcements .ack{font-size:14px}

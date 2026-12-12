@@ -59,3 +59,7 @@ c75631d6 verified remotely. Signed SPL transfer verification now independently c
 ### Repeatable VM verification · 03:38
 
 fb57e1cd verified remotely. [Offline runner](../platform/studio/VM_CHECKS.md) checks installed pins before executing a fixed list of local cases. Removed unrelated scenario execution at import. `node platform/studio/vm-check.mjs --check` passed, unrecognized flags rejected. `node platform/studio/vm-check.mjs --full` passed all 19 local exercises in 179.1 s, including the explicit original baseline, signed sale, award and burn cycles, both 1,000-Card paths, schedule and vesting depth 14. No RPC, funding or publishing. Weekly use 32%. Next connect the recovering Card journal to the VM receipts.
+
+### Holder access and onboarding · 03:42
+
+379a5f7d verified remotely. Added [eligibility](http://127.0.0.1:4198/eligibility) rules, score tiers and a manual retry with private rank clearing, plus separate proposed founding mint and failed regular sale disclosures. `pnpm --dir platform/site build:studio` passed. `pnpm --dir platform/site test:studio` passed 6/6 across five widths, including an unavailable first load, throttled next page, revoked session and unranked wallet. No quota changes, subscriber delivery, polling or real list. Weekly usage 32%. Next complete the journal verification and review remaining delivery gaps.

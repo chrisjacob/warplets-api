@@ -62,7 +62,8 @@ function Memes(){
       <details><summary>How the planned presale works</summary>
         <p>Commit US$10–10,000 in SOL at the opening conversion rate. Withdraw before close. A successful sale requires at least 40 qualifying funded wallets and US$4,000–40,000 accepted.</p>
         <p>All buyers share one final price. Excess commitments are refundable. Presale tokens vest continuously over 30 days from successful public launch, with no upfront unlock.</p>
-        <p>The founding sale targets three days with a one-year hard deadline. Closing early needs a published policy and verified settlement. Regular sales would run for 48 hours. No countdown has started.</p>
+        <p>The founding sale targets three days with a one-year hard deadline. Closing early needs a published policy and verified settlement. No countdown has started.</p>
+        <p>Regular presales would run for 48 hours. If one fails, participants can reclaim their commitments and the associated Card drop is cancelled.</p>
       </details>
     </div><Supply/></section>
     <LaunchExamples/><Archive/>
@@ -80,7 +81,8 @@ function Cards(){
       <p>The founding mint may open before $10X. Utility begins only if the token launches successfully, which may never happen. Buying a Card does not grant automatic entry to its own presale.</p>
       <div className="actions"><a className="link" href="#collection">Browse sample Cards →</a>
         <a className="link" href="#pair-history">Follow an upgrade ↓</a></div>
-      <details><summary>Mint price and ownership</summary>
+      <details><summary>Mint price, ownership and refunds</summary>
+        <p>The founding mint is a direct purchase of a transferable Card. The plan offers no discretionary refund, even if $10X never launches. Statutory rights are unaffected.</p>
         <p>Each collection will have one fixed SOL price plus buyer-paid network and mint costs. Price and marketplace links are pending. The planned primary limit is ten lifetime mints per wallet per collection. Secondary ownership is unrestricted.</p>
         <p>Regular mints are planned about 12 hours after a successful launch. Unsold Cards keep their original price. A late mint receives only the utility still remaining.</p>
       </details>
