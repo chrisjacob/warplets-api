@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {join,sep} from 'node:path';
 import {fixture,propose} from '../propose.mjs';
 import {encode,PRECISE_SOURCE} from '../format.mjs';
-import {reviewReceipt} from './review.mjs';
+import {reviewReceipt,reviewBatch,maxBatch} from './review.mjs';
 import {checkReceipt,maxBytes,schema} from './check.mjs';
 import {run} from './cli.mjs';
 
@@ -170,4 +170,56 @@ test('private CLI resumption, no overwrite, no wallet in output and independent 
   await assert.rejects(execute(check,'W40'));
   await writeFile(receipt,' '.repeat(maxBytes+1));
   await assert.rejects(execute(check,'W39'),/private input/);
+});
+
+test('one streamed batch returns the same individual receipts in private request order',async()=>{
+  const {file,issue,pins,summary,verify}=await prepare(fixture(257));
+  const wallets=Array.from({length:maxBatch},(_,i)=>'buyer'+String(256-2*i).padStart(6,'0'));
+  const input={...pins,root:summary.root};
+  let reads=0;
+  function* stream(){
+    assert.equal(++reads,1);
+    yield* chunks(file,17);
+  }
+  const rows=await reviewBatch(stream(),input,wallets);
+  assert.equal(rows.length,maxBatch);
+  for(const [i,raw] of rows.entries()){
+    assert.equal(verify(wallets[i],raw).wallet,wallets[i]);
+    assert.deepEqual(raw.match(/buyer\d+/g),[wallets[i]]);
+    if(i%16===0||i===rows.length-1)assert.equal(raw,await issue(wallets[i]));
+  }
+  assert.equal(reads,1);
+  for(const invalid of [[],[...wallets,'oneMore'],[wallets[1],wallets[1]],
+    ['unknown',wallets[0]],['',wallets[1]],['../path']])
+    await assert.rejects(reviewBatch(chunks(file),input,invalid));
+});
+
+test('batch CLI releases separate files only after checking every request, and never overwrites',async t=>{
+  const folder=await mkdtemp(join(tmpdir(),'10x-batch-'));
+  t.after(()=>rm(folder,{recursive:true,force:true}));
+  const dir=pathToFileURL(folder+sep);
+  const {file,pins}=await prepare(precise('1000000000'));
+  const path=join(folder,'sale.tsv');
+  await writeFile(path,file);
+  const args=['case',path,pins.ledgerSha256,pins.manifestSha256];
+  const {root}=await run(['begin',...args],[],dir);
+  const batch=(input,tag='first')=>run(['batch',...args,root,tag],chunks(input,2),dir);
+  for(const bad of ['W01\nW00\nmissing','W39\r\nW39','W01\n\nW03','x'.repeat(66*129)]){
+    await assert.rejects(batch(bad));
+    assert.deepEqual((await readdir(folder)).sort(),['blind-case.bin','sale.tsv']);
+  }
+  const requested=['W41','W00','W40','W39'];
+  const done=await batch(requested.join('\r\n')+'\r\n');
+  assert.equal(done.count,4);
+  const dest=join(folder,'batch-first');
+  assert.deepEqual(JSON.parse(await readFile(join(dest,'complete.json'),'utf8')),done);
+  await assert.rejects(batch('W03\nW04'),/EEXIST/);
+  await assert.rejects(batch('W03','../../outside'),/labels/);
+  let length=0;
+  for (const [i,wallet] of requested.entries()) {
+    const receipt=await readFile(join(dest,'receipt-00'+(i+1)+'.json'),'utf8');
+    checkReceipt(receipt,{root,sale:'trial',cut:'final',wallet});
+    length+=Buffer.byteLength(receipt);
+  }
+  assert.equal(done.receiptBytes,length);
 });

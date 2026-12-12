@@ -163,3 +163,7 @@ Verified `b5aa278b` against the remote. [Private receipt guide](../platform/stud
 ### Eligibility and ranking continuity · 09:01 AEDT
 
 Verified `20196f9f` remotely. A version change during ranking navigation now invalidates a stale address result without automatically submitting that wallet. Changed snapshots reject old cursors without returning personal ranks. Strict build, 15 asset and browser cases and 13 server tests passed, including a subsequent same-time reconnection control. The local checker only observes changes on an explicit request. Older clients without the optional snapshot key do not receive this protection. No ingestion, polling or hosted service. Next, finish batch and standalone receipt verification and the final integrated checks.
+
+### Independent receipt verification · 09:02 AEDT
+
+Verified `55139fb4` on the remote. The [batch and standalone checks](../platform/studio/settlement/receipts/README.md#batch-issuance) passed 7/7 Node cases and 4/4 Python interoperability cases in each of normal and optimized mode. On 100,000 rows, one review issued 128 individual receipts in 1.844 s. Python checked all 128 against the independent root and compared them to the original amounts. Inputs and outputs remain private. Next, cross-check receipt entitlements against the existing signed local cycle, failed-sale and rollback exercises and document release priorities.

@@ -43,3 +43,25 @@ The [reviewer](review.mjs) streams the same [independent allocation arithmetic](
 The [checker](check.mjs) verifies a bounded canonical JSON line, exact identity, position, integer amounts and the entire ordered proof. Keep the final LF. Do not reformat it. One altered amount or transplanted proof invalidates the receipt. There is no proof of absence when a label is missing. Retain the original deposit evidence for dispute resolution.
 
 Run `node --test platform/studio/settlement/receipts/review.test.mjs`. A separate materialized tree checks the streaming root. Tests include both price formats, a one-lamport shortfall, exclusions, full withdrawals, modified later rows, altered paths and checking a receipt after removing every other private input from the temporary test directory.
+
+## Independent Python check
+
+[check.py](check.py) is a second implementation using only the Python standard library. Copying that file to an isolated directory suffices. No Node installation, private seed, manifest or network is needed for checking. The same receipt must validate against the separately retained root and expected identity. The command prints the checked amounts. Protect terminal output.
+
+```powershell
+'buyer050000' | python -I -B "$lab/receipts/check.py" $receipt $review.root demo cut1
+```
+
+Run `python -I -B platform/studio/settlement/receipts/check_python.py` for the interoperability tests and repeat with `-O`. Only those tests also require Node. Python 3.14.10 passed four tests in each mode, including isolated standalone execution, malformed input and mismatched independent references.
+
+## Batch issuance
+
+One private review can serve 1–128 distinct requested labels. Supply one per line on standard input. The review uses the original manifest, seed, ledger pin and independent root. No directory is created if any request fails verification. Output numbers follow request order, starting at 001. Check the expected recipient separately before using each file. Never share the batch directory. A storage failure can leave a partial directory. Treat it as unusable if `complete.json` is missing, preserve it and use a fresh output label. The completion flag cannot authenticate any file.
+
+```powershell
+@('buyer099999','buyer000101','buyer050000') | node $tool batch $name $manifest $sourcePin $filePin $review.root $name
+if($LASTEXITCODE){throw 'Incomplete private batch'}
+'buyer099999' | node $tool check "platform/.local/receipts/batch-$name/receipt-001.json" $review.root demo cut1
+```
+
+Local scale check on Windows with Node 22.22.3, 32 MiB of V8 old space and the existing 100,000-row manifest ending in `d70db`. Singles measured 1.62–1.75 s each across four separate processes. One batch of 128 evenly spaced labels took 1.844 s including file writes after establishing the root. Total receipt size was 196,385 bytes. The standalone Python implementation verified all 128 and matched their amounts to the original rows in 39.42 ms in one process. These are observations from a single local drill, excluding manifest creation and root setup. The issuer rechecks every allocation once per batch.
