@@ -89,3 +89,12 @@ $python='platform/studio/cards/probes/.local/lab/Scripts/python.exe'
 ```
 
 Each run generates disposable blinding material, so the evidence digests change. The cycle now includes the receipt commitment in its v4 close and v2 completion records. The failed-close exercise uses a v2 completion record. The per-wallet check relies on the existing movement, timing and distribution reviews. Matching every receipt still cannot show that a program enforces these rules, that the original input list was complete, or that anyone received a live payment.
+
+## Check all eight synthetic books independently
+
+```powershell
+python -I -B platform/studio/settlement/receipts/check_examples.py
+python -I -O -B platform/studio/settlement/receipts/check_examples.py
+```
+
+The [cross-check](check_examples.py) requires Node 22 and Python. It generates private receipts for every row of the [eight comparison cases](../../../../docs/10X_SETTLEMENT_OPTIONS.md#reusable-arithmetic-checks-for-a-candidate) in memory. Python checks the pinned inputs, verifies all 379 proofs and calculates the expected amounts directly from the simple structures of these cases. It consumes no JavaScript reference output file. In particular, it checks exactly which 30 of 90 equally sized small bids get one extra token unit. The test uses the same process group for issuance and root delivery. Real participants would need an independently authenticated root. These calculations cover the named cases only.

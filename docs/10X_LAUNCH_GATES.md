@@ -11,6 +11,8 @@
 | 4 · Earn | **BLOCKED** | [Cohort scoring, QA and policy](10X_EARN_EVIDENCE.md), [signed Farcaster fixtures](10X_FARCASTER_EVIDENCE.md) and [pricing](10X_EARN_EVIDENCE.md#offline-corroboration-at-each-stake-checkpoint) work on controlled inputs. The 70,000-entry drill measured synthetic processing only. Keep X rewards disabled. Require written platform permission where necessary, authorized evidence, quality and rights checks, a reviewed price policy and a blinded model benchmark with a separate budget. No paid evaluation ran. |
 | 5 · Transition and launch | **BLOCKED** | [Local studio](../platform/studio/README.md), [Core minting and updates](10X_CORE_EVIDENCE.md), [launch safeguards](../platform/studio/launch-qa/README.md) and [market adapter](10X_MARKET_EVIDENCE.md) are rehearsals. No verifiable live draw and irreversible reveal path, external marketplace guarantees, enforceable buy expiry, full chain reconciliation, independent audit, Australian regulatory sign-off or owner launch approval. |
 
+See the [production decision](10X_PRODUCTION_READINESS.md) for the current priorities and owner decisions. Use the [eight synthetic cases](10X_SETTLEMENT_OPTIONS.md#reusable-arithmetic-checks-for-a-candidate) to compare a new candidate before a program replay.
+
 ## Gate 2 presale controls
 
 **Do not enable deposits.** All amounts below are simulated. A test passes when the observed native behavior matches its recorded expectation, including a known violation. A successful Studio review gives no signing authority.
@@ -34,6 +36,8 @@ The [handover](10X_OVERNIGHT_PROGRESS.md) identifies the exact base, branch and 
 - [Reproduction instructions](../platform/studio/README.md) cover the strict build, browser checks and offline suites. VM runs additionally require locally cached images matching the documented hashes. Do not treat a missing dependency, program mismatch or skipped check as a pass.
 
 ## Integrated local evidence
+
+The [latest comparison](../platform/studio/settlement/receipts/README.md#compare-private-receipts-with-signed-local-payments) checks individual amounts on the signed failed close, pool rollback and both successful sale types. All 341 wallet rows reconciled against 365 payment observations. The repeated Community run is excluded from those totals. A different token mint fails review even if the funding, ledger, allocations and amounts agree. No receipt can grant payment authority.
 
 The [hardening pass](10X_HARDENING.md) through `840d39c8c945074a41652af12758f87d1b803af1` passed the core, SDK and [VM](../platform/studio/VM_CHECKS.md) suites. See the [handover](10X_OVERNIGHT_PROGRESS.md) for counts and historical regressions. These cases use disposable identities. The transaction counts below describe separate runs and should not be added as independent coverage. The [successful distribution review](10X_SETTLEMENT_OPTIONS.md#successful-launch-excess-refunds-and-vesting) rechecks excess refunds and the timing of claims against the original reviewed close. Its summaries confer no authority.
 
