@@ -102,6 +102,29 @@ test('15 minute expiry, reissue, alias separation and pre-confirmation revocatio
   assert.equal(backend.inspectPreview('demo@example.net').state, 'confirmed');
 });
 
+test('the first unsubscribe still suppresses a replacement before and after confirmation', async t => {
+  for (const confirmed of [false, true]) {
+    const { backend, request, advance } = fixture(t);
+    await request('signup', signup);
+    const first = backend.takePreview(email);
+    advance(900_000);
+    await request('signup', { ...signup, source: 'fomo' });
+    const replacement = backend.takePreview(email);
+    assert.notEqual(first.confirmToken, replacement.confirmToken);
+    await request('confirm', { token: first.confirmToken });
+    assert.equal(backend.inspectPreview(email).state, 'pending');
+    if (confirmed) {
+      await request('confirm', { token: replacement.confirmToken });
+      assert.equal(backend.inspectPreview(email).state, 'confirmed');
+    }
+    assert.deepEqual(await (await request('unsubscribe', { token: first.unsubscribeToken })).json(), accepted);
+    await request('confirm', { token: replacement.confirmToken });
+    await request('signup', signup);
+    assert.deepEqual(backend.inspectPreview(email), { state: 'suppressed', revokedAt: 1_800_000_900_000 });
+    assert.equal(backend.takePreview(email), null);
+  }
+});
+
 test('same-origin bounded POST only and separate signup quota cannot prevent one-click unsubscribe', async t => {
   const { backend, request, advance } = fixture(t);
   assert.equal((await request('signup', signup, { method: 'GET' })).status, 405);

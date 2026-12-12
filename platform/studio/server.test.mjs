@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import {generateKeyPairSync, sign} from 'node:crypto';
 import {once} from 'node:events';
 import {DatabaseSync} from 'node:sqlite';
-import {mkdtempSync,unlinkSync,rmdirSync} from 'node:fs';
+import {mkdtempSync,readFileSync,unlinkSync,rmdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {createStudio} from './server.mjs';
+import {createStudio,identityCleanup} from './server.mjs';
 import {initWhitelist,applyWhitelist} from './access/whitelist.mjs';
 import {encode58} from '../server/base58.mjs';
 
@@ -15,11 +15,11 @@ function account() {
   return {wallet:encode58(publicKey.export({type:'spki',format:'der'}).subarray(-32)),privateKey};
 }
 
-async function fixture(t, launchId='founding') {
+async function fixture(t, rankingLaunchId='founding') {
   const dir=mkdtempSync(join(tmpdir(),'monthly-studio-'));
   const accessFile=join(dir,'test.sqlite');
   let time=Date.now();
-  const server=createStudio({accessFile,launchId,now:()=>time});
+  const server=createStudio({accessFile,rankingLaunchId,now:()=>time});
   server.listen(0,'127.0.0.1');
   await once(server,'listening');
   const origin='http://127.0.0.1:'+server.address().port;
@@ -38,6 +38,25 @@ const challenge='/api/v1/auth/challenges';
 const verify='/api/v1/auth/verify';
 const logout='/api/v1/auth/logout';
 const holders='/api/studio/holders';
+
+test('local cleanup is bounded by expiry, batch size and a minute between passes',t=>{
+  const db=new DatabaseSync(':memory:');
+  t.after(()=>db.close());
+  db.exec(readFileSync(new URL('../storage/001-identity.sql',import.meta.url),'utf8'));
+  const cleanup=identityCleanup(db);
+  const now=1_800_000_000_000;
+  for(let i=0;i<102;i++) {
+    const expiry=i===101 ? now+90_000 : now-i;
+    db.prepare('INSERT INTO sessions VALUES(?,?,?,?)').run('id'+i,'test','local',expiry);
+    db.prepare('INSERT INTO auth_challenges VALUES(?,?,?,?,?,NULL)').run('nonce'+i,'test','local','example',expiry);
+    db.prepare('INSERT INTO request_limits VALUES(?,?,1)').run('bucket'+i,expiry);
+  }
+  for(const [offset,count] of [[0,2],[59_999,2],[60_000,1],[120_000,0]]) {
+    cleanup(now+offset);
+    for(const name of ['sessions','auth_challenges','request_limits'])
+      assert.equal(db.prepare('SELECT count(*) n FROM '+name).get().n,count);
+  }
+});
 
 async function signIn(post, user) {
   const {wallet,privateKey}=user;
@@ -122,6 +141,42 @@ test('a late challenge cannot displace a current session. Logout binds to one re
   assert.equal(latest.wallet,user.wallet);
   assert.equal(latest.revision,next.revision);
   assert.equal((await get('/api/v1/me',first.cookie)).status,401);
+});
+
+test('a reviewed regular ranking has separate scope, validates cursors and never changes founding eligibility',async t=>{
+  const {post,accessFile}=await fixture(t,'regular');
+  async function invalidPages() {
+    for(const body of [{afterRank:-1},{afterRank:null},{afterRank:0.5},{afterRank:'0'},{rankingLaunchId:'other'}])
+      assert.equal((await post(holders,body)).status,400);
+  }
+  await invalidPages();
+  const db=new DatabaseSync(accessFile);
+  const snapshotMs=20*86_400_000;
+  const histories=Array.from({length:100},()=>({wallet:account().wallet,meme:'one',throughMs:snapshotMs,
+    decimals:0,registeredAtMs:0,complete:true,events:[{atMs:0,walletUnits:'10000',stakedUnits:'0'}]}));
+  try {
+    initWhitelist(db);
+    applyWhitelist(db,{launchId:'regular',kind:'regular',operator:'qa',expectedVersion:0,
+      requestId:'cut',action:'snapshot',snapshotMs,histories,evidence:'fixture'});
+    applyWhitelist(db,{launchId:'founding',kind:'founding',operator:'qa',expectedVersion:0,
+      requestId:'list',action:'import',entries:[{wallet:histories[0].wallet,cohort:'private'}]});
+  } finally {db.close();}
+  await invalidPages();
+  for(const afterRank of [0,50]) {
+    const page=await (await post(holders,{afterRank})).json();
+    assert.equal(page.eligibilityLaunchId,'founding');
+    assert.equal(page.snapshotMs,snapshotMs);
+    assert.equal(page.items.length,50);
+    assert.equal(page.items[0].rank,afterRank+1);
+    assert.equal(page.hasMore,afterRank===0);
+    assert.equal(page.own,null);
+    assert(!JSON.stringify(page).includes(histories[0].wallet));
+  }
+  for(const index of [0,1]) {
+    const profile=await (await post(check,{wallet:histories[index].wallet})).json();
+    assert.equal(profile.launchId,'founding');
+    assert.equal(profile.eligible,index===0);
+  }
 });
 
 test('private rank requires the matching expected wallet even during cross-tab identity changes',async t=>{

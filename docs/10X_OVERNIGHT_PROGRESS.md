@@ -80,3 +80,7 @@ ebdc7f99 verified on origin. [Resumable verifier](../platform/studio/settlement/
 ### Private review limits · 02:34
 
 070297f8 verified remotely. [Offline dispatch](../platform/studio/earn/dispatch/README.md) defaults to zero allowance and keeps uncertain outcomes pending. Reviewed the module and repeated `node --test platform/studio/earn/*.test.mjs platform/studio/earn/dispatch/*.test.mjs`, 40/40. A test initially tried to advance before reconciliation. Corrected the test. All costs and ceilings are illustrative, no provider or production queue. Next integrate the presale disclosure UI and check consent and lookup boundaries.
+
+### Auth, consent and holder scope · 02:39
+
+b1e28485 remotely verified. A reissued confirmation could disable the earlier unsubscribe. Revocation now covers all pending reissues for the alias. [Local operator guide](../platform/studio/README.md) separates the regular ranking from founding access. Indexed expired-auth cleanup runs only on local auth reads and writes. Server and consent tests 15/15. Two browser cases initially matched both a heading and new disclosure. Narrowed the selector and repeated the session suite 2/2, including first-ranked wallet without founding access. No live signup, outreach or scheduled work. Next commit the reviewed presale preview.

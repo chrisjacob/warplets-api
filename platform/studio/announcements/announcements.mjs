@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { consumeQuota } from '../../server/auth.mjs';
 import { failure, json } from '../../server/api.mjs';
 import { BodyInputError, boundedJson } from '../../server/body.mjs';
@@ -18,6 +18,11 @@ const invalid = () => failure(400, 'invalid_input', 'Use the studio example and 
 // Only the local test harness can read preview messages. Never route those methods.
 export function createAnnouncements() {
   const records = new Map(), inbox = new Map();
+  // A replacement confirmation must never strand an earlier unsubscribe.
+  // Scope revocation to this alias and this disposable in-memory rehearsal.
+  const revocationKey = randomBytes(32);
+  const revokeToken = alias => createHmac('sha256', revocationKey)
+    .update('studio-unsubscribe-v1:' + alias).digest('base64url');
 
   function signup(input, now) {
     const alias = aliases.get(input.email);
@@ -26,7 +31,7 @@ export function createAnnouncements() {
       (Object.hasOwn(input, 'source') && !sources.has(input.source))) return invalid();
     const prior = records.get(alias);
     if (!prior || (prior.state === 'pending' && now >= prior.expiresAt)) {
-      const confirmToken = issue(), unsubscribeToken = issue();
+      const confirmToken = issue(), unsubscribeToken = revokeToken(alias);
       records.set(alias, { state: 'pending', terms: input.terms, requestedAt: now,
         expiresAt: now + ttl, source: input.source ?? null,
         confirm: digest(confirmToken), unsubscribe: digest(unsubscribeToken) });

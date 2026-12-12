@@ -31,8 +31,10 @@ async function fixture(t) {
       events: [{ atMs: 0, walletUnits: i ? '100000' : '10000', stakedUnits: '0' }] }));
     applyWhitelist(db, { launchId: 'regular', kind: 'regular', action: 'snapshot', histories,
       operator: 'qa', requestId: 'cut', evidence: 'demo', expectedVersion: 0, snapshotMs });
+    applyWhitelist(db, { launchId: 'founding', kind: 'founding', action: 'import',
+      entries: [{ wallet: users[0].wallet, cohort: 'private' }], operator: 'qa', requestId: 'list', expectedVersion: 0 });
   } finally { db.close(); }
-  const server = createStudio({ accessFile, launchId: 'regular' });
+  const server = createStudio({ accessFile, rankingLaunchId: 'regular' });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const origin = 'http://127.0.0.1:' + server.address().port;
@@ -79,7 +81,8 @@ async function fixture(t) {
       window.disconnectFixture = () => listeners.get('disconnect')?.();
     }, user.wallet);
     await page.goto(origin + '/eligibility');
-    await page.getByText('Holder ranking').waitFor();
+    await page.getByText('Holder ranking',{exact:true}).waitFor();
+    await page.getByRole('heading', { name: 'Founding list' }).waitFor();
     tabs.push({ page, user });
   }
   return tabs;
@@ -101,7 +104,8 @@ test('cross-tab switching clears stale private state, late reads and old provide
   await connect(a);
   for (const { page } of [a, b]) {
     await walletButton(page, a.user).waitFor();
-    await page.getByText('Holder ranking').click();
+    await page.getByText('Holder ranking',{exact:true}).click();
+    await page.getByText(/Holder ranking does not grant founding access/).waitFor();
     await page.getByText(/Your rank #2/).waitFor();
     await page.getByText('Use ' + a.user.label).click();
     assert.equal(await page.locator('#address').inputValue(), a.user.wallet);
@@ -133,8 +137,11 @@ test('cross-tab switching clears stale private state, late reads and old provide
   release.resolve();
   await complete.promise;
   await a.page.evaluate(() => window.staleDisconnect());
-  await a.page.getByText('Holder ranking').click();
+  await a.page.getByText('Holder ranking',{exact:true}).click();
   await a.page.getByText(/Your rank #1/).waitFor();
+  await a.page.getByText('Use ' + b.user.label).click();
+  await a.page.getByRole('button', { name: 'Check address' }).click();
+  await a.page.getByText(/No access on the local founding list/).waitFor();
   await walletButton(a.page, b.user).waitFor();
   await b.page.evaluate(() => window.disconnectFixture());
   for (const { page } of [a, b]) await walletButton(page).waitFor();

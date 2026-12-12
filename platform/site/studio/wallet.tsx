@@ -186,22 +186,32 @@ export function Wallet({wallet, setWallet}:{wallet:string|null;setWallet:(s:stri
   </>;
 }
 
-type Eligibility={eligible:boolean|null;version:number};
-type Board={snapshotMs:number|null;items:{rank:number;addressLabel:string;score:number}[];own:{rank:number;score:number}|null};
+type Eligibility={launchId:string;eligible:boolean|null;version:number};
+type Board={eligibilityLaunchId:string;snapshotMs:number|null;hasMore:boolean;
+  items:{rank:number;addressLabel:string;score:number}[];own:{rank:number;score:number}|null};
 export function EligibilityPage({wallet}:{wallet:string|null}) {
   const [value,setValue]=useState('');
   const [result,setResult]=useState('');
   const [copy,setCopy]=useState('Copy checker link');
   const [busy,setBusy]=useState(false);
   const [board,setBoard]=useState<Board|null>(null);
+  const [loadingBoard,setLoadingBoard]=useState(false);
   const [page,setPage]=useState(0);
   const version=useRef(0);
+  const founding=board?.eligibilityLaunchId==='founding';
   useEffect(()=>{
     let current=true;
-    setBoard(null);
+    // The page is keyed by wallet. Keep this wallet's disclosure open while
+    // paging, and discard the entire component on a session change.
+    setLoadingBoard(true);
     api<Board>('studio/holders',{afterRank:page*50,expectedWallet:wallet??undefined})
       .then(data=>{if(current)setBoard(data);})
-      .catch(e=>{if(current && e.message==='409')window.dispatchEvent(new Event(sessionChanged));});
+      .catch(e=>{
+        if(!current)return;
+        setBoard(null);
+        if(e.message==='409')window.dispatchEvent(new Event(sessionChanged));
+      })
+      .finally(()=>{if(current)setLoadingBoard(false);});
     return ()=>{current=false;};
   },[wallet,page]);
   async function lookup(e:FormEvent) {
@@ -209,10 +219,11 @@ export function EligibilityPage({wallet}:{wallet:string|null}) {
     const ticket=++version.current;
     setResult('');setBusy(true);
     try {
-      const {eligible,version:v}=await api<Eligibility>('studio/eligibility',{wallet:value.trim()});
+      const {eligible,version:v,launchId}=await api<Eligibility>('studio/eligibility',{wallet:value.trim()});
       if(ticket!==version.current)return;
-      setResult(eligible===null?'No founding list has been loaded. Eligibility is unknown.':
-        (eligible?'Eligible on the local founding list.':'No access on the local founding list.')+' Version '+v+'.');
+      const list=launchId==='founding'?'founding':'presale';
+      setResult(eligible===null?'No '+list+' list has been loaded. Eligibility is unknown.':
+        (eligible?'Eligible on':'No access on')+' the local '+list+' list. Version '+v+'.');
     } catch (e) {
       if(ticket===version.current)setResult(e instanceof Error && e.message==='400'?'Enter a valid Solana wallet address.':
         e instanceof Error&&e.message==='429'?'Too many checks. Retry in a minute.':'Check unavailable. Try again later.');
@@ -224,11 +235,11 @@ export function EligibilityPage({wallet}:{wallet:string|null}) {
     try {await navigator.clipboard.writeText(link);setCopy('Link copied');} catch {setCopy(link);}
   }
   return <section className="split">
-    <div><p className="kicker">Founding presale · $10X</p><h1>Check<br/>eligibility<span>.</span></h1>
+    <div><p className="kicker">{founding?'Founding presale · $10X':'Presale · Local preview'}</p><h1>Check<br/>eligibility<span>.</span></h1>
       <p className="lead">Check one public Solana address. You can do this without signing in.</p>
       <button className="text address" onClick={share}>{copy} ↗</button></div>
     <div className="box">
-      <h2>Founding list</h2>
+      <h2>{founding?'Founding list':'Presale list'}</h2>
       <form onSubmit={lookup}>
         <label htmlFor="address">Public wallet address</label>
         <input id="address" value={value} onChange={e=>edit(e.target.value)} placeholder="Paste a Solana address" required maxLength={64} autoComplete="off" spellCheck={false}/>
@@ -238,11 +249,13 @@ export function EligibilityPage({wallet}:{wallet:string|null}) {
       </form>
       <p className="small">This preview reads a local test list. Eligibility gives no allocation or purchase commitment. A founding Card does not automatically grant access.</p>
       <AnnouncementDemo/>
-      {board?.snapshotMs&&<details><summary>Holder ranking</summary>
+      {board?.snapshotMs&&<details aria-busy={loadingBoard}><summary>Holder ranking</summary>
+        <p className="small">Regular presale snapshot · {new Date(board.snapshotMs).toLocaleString('en-AU',{timeZone:'UTC'})} UTC.
+          {founding?' Holder ranking does not grant founding access.':' Check list access separately above.'}</p>
         {wallet&&board.own&&<p>Your rank #{board.own.rank} · {board.own.score} points</p>}
         {board.items.map(row=><p key={row.rank}>#{row.rank} · {row.addressLabel} · {row.score} pts</p>)}
-        {page>0&&<button onClick={()=>setPage(page-1)}>Previous</button>}
-        {board.items.length===50&&<button onClick={()=>setPage(page+1)}>Next</button>}
+        {page>0&&<button className="text" disabled={loadingBoard} onClick={()=>setPage(page-1)}>Previous</button>}
+        {board.hasMore&&<button className="text" disabled={loadingBoard} onClick={()=>setPage(page+1)}>Next</button>}
       </details>}
     </div>
   </section>;

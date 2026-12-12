@@ -12,6 +12,7 @@ import {createLocalServer} from '../server/start.mjs';
 import {handleAuth, currentSession, consumeQuota} from '../server/auth.mjs';
 import {json, failure} from '../server/api.mjs';
 import {lookupEligibility, holderLeaderboard, ownHolderRank, initWhitelist} from './access/whitelist.mjs';
+import {id, integer} from './access/validation.mjs';
 
 const routes = new Set(['/','/memes','/cards','/stake','/earn','/eligibility']);
 const types = {js:'text/javascript',css:'text/css',webp:'image/webp',ttf:'font/ttf',svg:'image/svg+xml'};
@@ -55,9 +56,28 @@ function profile(db, request, time) {
   return {wallet:session.wallet,chain:'solana',expiresAt:session.expires_at,revision};
 }
 
-export function createStudio({accessFile=accessPath, launchId='founding', now=Date.now}={}) {
+// Mirror the indexed, bounded cleanup in server/application.mjs. No background
+// task. Authorization always checks expiry even if a batch leaves rows behind.
+export function identityCleanup(db) {
+  const limits=db.prepare('DELETE FROM request_limits WHERE bucket IN (SELECT bucket FROM request_limits WHERE resets_at<=? ORDER BY resets_at LIMIT 100)');
+  const sessions=db.prepare('DELETE FROM sessions WHERE token_hash IN (SELECT token_hash FROM sessions WHERE expires_at<=? ORDER BY expires_at LIMIT 100)');
+  const challenges=db.prepare('DELETE FROM auth_challenges WHERE nonce IN (SELECT nonce FROM auth_challenges WHERE expires_at<=? ORDER BY expires_at LIMIT 100)');
+  let next=0;
+  return time=>{
+    if (time<next) return;
+    for (const statement of [limits,sessions,challenges]) statement.run(time);
+    next=time+60_000;
+  };
+}
+
+// The operator may display a reviewed regular holder snapshot alongside the
+// founding eligibility checker. Neither launch is selectable by the caller.
+export function createStudio({accessFile=accessPath, launchId='founding', rankingLaunchId=launchId, now=Date.now}={}) {
+  id(launchId);
+  id(rankingLaunchId);
   const identity = new DatabaseSync(':memory:');
   identity.exec(readFileSync(new URL('../storage/001-identity.sql',import.meta.url),'utf8'));
+  const cleanup=identityCleanup(identity);
   const announcements=createAnnouncements();
   // No private lists, user input or per-request recalculation. Publish one
   // immutable synthetic walkthrough per process using fresh in-memory stores.
@@ -83,6 +103,7 @@ export function createStudio({accessFile=accessPath, launchId='founding', now=Da
     if (url.search) return missing();
     const request = scopedRequest(raw);
     const time = now();
+    if (path.startsWith('/api/v1/auth/') || path==='/api/v1/me' || path==='/api/v1/me/wallets') cleanup(time);
     const consent=await announcements.handle(identity,request,peer,time);
     if (consent) return consent;
     if (path==='/api/studio/history' && request.method==='GET') return json(history);
@@ -134,12 +155,14 @@ export function createStudio({accessFile=accessPath, launchId='founding', now=Da
         return json(lookupEligibility(reader(),launchId,Object.hasOwn(body,'wallet') ? body.wallet : session.wallet));
       }
       if (Object.keys(body).some(key=>!['afterRank','expectedWallet'].includes(key))) return invalid();
+      const afterRank=integer(Object.hasOwn(body,'afterRank') ? body.afterRank : 0);
       const own=Object.hasOwn(body,'expectedWallet');
       if (own && (!session || session.wallet!==body.expectedWallet)) return changed();
       const db=reader();
-      if (db===identity) return json({source:'local-preview',executable:false,snapshotMs:null,items:[],own:null});
-      return json({...holderLeaderboard(db,launchId,body.afterRank),
-        own:own ? ownHolderRank(db,launchId,session.wallet) : null});
+      const board=db===identity ? {source:'local-preview',executable:false,snapshotMs:null,items:[]}
+        : holderLeaderboard(db,rankingLaunchId,afterRank,51);
+      return json({...board,eligibilityLaunchId:launchId,items:board.items.slice(0,50),hasMore:board.items.length>50,
+        own:own && board.snapshotMs ? ownHolderRank(db,rankingLaunchId,session.wallet) : null});
     } catch (err) {
       return err instanceof TypeError ? invalid() : failure(503,'unavailable','Local evidence unavailable.');
     }
@@ -153,5 +176,6 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const port=Number(process.argv[2]??4198);
   if (!Number.isInteger(port)||port<1024||port>65535) throw Error('Invalid local port');
   if (!existsSync(new URL('index.html',build))) throw Error('Run pnpm --dir platform/site build:studio first.');
-  createStudio().listen(port,'127.0.0.1',()=>console.log('Local preview at http://127.0.0.1:'+port));
+  // node platform/studio/server.mjs [port] [reviewed regular ranking launch ID]
+  createStudio({rankingLaunchId:process.argv[3]}).listen(port,'127.0.0.1',()=>console.log('Local preview at http://127.0.0.1:'+port));
 }
