@@ -39,3 +39,7 @@ d8ddab92 verified remotely. [Versioned claims](../platform/studio/claims/batch/v
 ### Full-term book · 03:24
 
 ac518d73 verified remotely. [Founding campaign](../platform/studio/activation/community/README.md) recovers the combined journal and reconciles the entire issue including empty Card and Stake intervals and all Earn weeks. Three reference tests pass with a one-second settlement boundary and tampered history failures. No price, model or platform calls. Weekly usage 30%. Next project actual signed VM checks from the same issuer and verify the recovery and rollover changes.
+
+### Shared token verification · 03:27
+
+c75631d6 verified remotely. Signed SPL transfer verification now independently checks payer, program and account permissions, mint state and exact debit/credit. Stake tests 7/7. Existing stake VM reconciled 18 observations, with one rounding atom and interrupted-write recovery. Neither local verification nor successful signature validation establishes custody. Next validate the ten-collection funding reference and the full campaign.
