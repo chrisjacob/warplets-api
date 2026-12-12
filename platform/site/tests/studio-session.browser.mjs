@@ -1,0 +1,163 @@
+// Fresh loopback origin, in-memory signing fixtures and a disposable ranking.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { generateKeyPairSync, sign } from 'node:crypto';
+import { mkdtempSync, rmdirSync, unlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { chromium } from 'playwright-core';
+import { createStudio } from '../../studio/server.mjs';
+import { initWhitelist, applyWhitelist } from '../../studio/access/whitelist.mjs';
+import { encode58 } from '../../server/base58.mjs';
+
+function account() {
+  const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+  const wallet = encode58(publicKey.export({ type: 'spki', format: 'der' }).subarray(-32));
+  return { wallet, privateKey, label: wallet.slice(0, 5) + '…' + wallet.slice(-5) };
+}
+
+async function fixture(t) {
+  const users = [account(), account()];
+  const directory = mkdtempSync(join(tmpdir(), '10x-wallet-tabs-'));
+  const accessFile = join(directory, 'list.sqlite');
+  const db = new DatabaseSync(accessFile);
+  try {
+    initWhitelist(db);
+    const snapshotMs = 20 * 86_400_000;
+    const histories = users.map(({ wallet }, i) => ({ wallet, meme: 'demo', throughMs: snapshotMs,
+      registeredAtMs: 0, complete: true, decimals: 0,
+      events: [{ atMs: 0, walletUnits: i ? '100000' : '10000', stakedUnits: '0' }] }));
+    applyWhitelist(db, { launchId: 'regular', kind: 'regular', action: 'snapshot', histories,
+      operator: 'qa', requestId: 'cut', evidence: 'demo', expectedVersion: 0, snapshotMs });
+  } finally { db.close(); }
+  const server = createStudio({ accessFile, launchId: 'regular' });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const browser = await chromium.launch(process.env.BROWSER_EXE ?
+    { executablePath: process.env.BROWSER_EXE, headless: true } : { channel: 'chrome', headless: true });
+  const errors = [];
+  t.after(async () => {
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+    unlinkSync(accessFile);
+    rmdirSync(directory);
+    assert.deepEqual(errors, []);
+  });
+  const context = await browser.newContext();
+  context.setDefaultTimeout(5_000);
+  await context.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin === origin && !url.search) return route.continue();
+    errors.push('unexpected request');
+    return route.abort();
+  });
+  const tabs = [];
+  for (const user of users) {
+    const page = await context.newPage();
+    page.on('pageerror', e => errors.push(e.message));
+    await page.exposeFunction('signFixture', bytes => {
+      const data = Buffer.from(bytes);
+      assert.ok(data.toString().startsWith(origin + ' requests a 10X.MEME wallet signature.\nAction: Sign in to the local preview\n'));
+      return Array.from(sign(null, data, user.privateKey));
+    });
+    await page.addInitScript(address => {
+      const publicKey = { toString: () => address };
+      const listeners = new Map();
+      window.solana = {
+        publicKey, connect: async () => ({ publicKey }),
+        signMessage: async bytes => ({ signature: new Uint8Array(await window.signFixture([...bytes])) }),
+        on: (name, fn) => listeners.set(name, fn),
+        removeListener(name, fn) {
+          if (name === 'disconnect') window.staleDisconnect = fn;
+          if (listeners.get(name) === fn) listeners.delete(name);
+        },
+      };
+      window.observers = () => listeners.size;
+      window.disconnectFixture = () => listeners.get('disconnect')?.();
+    }, user.wallet);
+    await page.goto(origin + '/eligibility');
+    await page.getByText('Holder ranking').waitFor();
+    tabs.push({ page, user });
+  }
+  return tabs;
+}
+
+function walletButton(page, user) {
+  return page.getByRole('button', { name: user?.label ?? 'Connect wallet', exact: true });
+}
+
+async function connect({ page, user }) {
+  await walletButton(page).click();
+  await page.getByRole('button', { name: 'Solana wallet', exact: true }).click();
+  await page.getByText(user.wallet, { exact: true }).click();
+  await page.getByRole('button', { name: 'Sign message', exact: true }).click();
+}
+
+test('cross-tab switching clears stale private state, late reads and old provider callbacks', { timeout: 30_000 }, async t => {
+  const [a, b] = await fixture(t);
+  await connect(a);
+  for (const { page } of [a, b]) {
+    await walletButton(page, a.user).waitFor();
+    await page.getByText('Holder ranking').click();
+    await page.getByText(/Your rank #2/).waitFor();
+    await page.getByText('Use ' + a.user.label).click();
+    assert.equal(await page.locator('#address').inputValue(), a.user.wallet);
+  }
+  await walletButton(a.page, a.user).click();
+  const ready = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const complete = Promise.withResolvers();
+  await a.page.route('**/api/v1/me', async route => {
+    const response = await route.fetch({ maxRedirects: 0 });
+    ready.resolve(response.status());
+    await release.promise;
+    await route.fulfill({ response });
+    complete.resolve();
+  }, { times: 1 });
+  await a.page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  assert.equal(await ready.promise, 200);
+  await walletButton(b.page, a.user).click();
+  await b.page.getByRole('button', { name: 'Sign out' }).click();
+  for (const { page } of [a, b]) {
+    await walletButton(page).waitFor();
+    assert.equal(await page.locator('#address').inputValue(), '');
+    assert.equal(await page.locator('dialog[open]').count(), 0);
+    assert.equal(await page.getByText(/Your rank/).count(), 0);
+  }
+  assert.equal(await a.page.evaluate(() => window.observers()), 0);
+  await connect(b);
+  for (const { page } of [a, b]) await walletButton(page, b.user).waitFor();
+  release.resolve();
+  await complete.promise;
+  await a.page.evaluate(() => window.staleDisconnect());
+  await a.page.getByText('Holder ranking').click();
+  await a.page.getByText(/Your rank #1/).waitFor();
+  await walletButton(a.page, b.user).waitFor();
+  await b.page.evaluate(() => window.disconnectFixture());
+  for (const { page } of [a, b]) await walletButton(page).waitFor();
+});
+
+test('cancelling pending verification revokes only that sign-in before another tab continues', { timeout: 30_000 }, async t => {
+  const [a, b] = await fixture(t);
+  const ready = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  await a.page.route('**/api/v1/auth/verify', async route => {
+    ready.resolve();
+    await release.promise;
+    await route.continue();
+  }, { times: 1 });
+  await connect(a);
+  await ready.promise;
+  await a.page.keyboard.press('Escape');
+  const revoked = a.page.waitForResponse('**/api/v1/auth/logout');
+  release.resolve();
+  assert.equal((await revoked).status(), 200);
+  await connect(b);
+  for (const { page } of [a, b]) {
+    await walletButton(page, b.user).waitFor();
+    assert.equal(await page.getByText('Use ' + a.user.label).count(), 0);
+  }
+});

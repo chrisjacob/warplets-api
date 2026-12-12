@@ -78,3 +78,7 @@ Walkthroughs b3b6c272 verified remotely. [Options and reproduction](10X_SETTLEME
 ## Current-owner claim proof · 01:15
 
 Independent verifier 4298db66 verified on origin. [Claim evidence](10X_CLAIM_EVIDENCE.md) records the SDK and pinned Rewards/Core program results. `node --test platform/studio/claims/funded.test.mjs` 4/4 and a repeat with the isolated Python `-I -u platform/studio/claims/replay.py` passed. Seller's partial claim, buyer claiming two funded cuts in reverse order, old owner rejection and full rollback tested locally. Increment each fixed root by earned minus previously funded. One real leaf, ten siblings, 1,192 bytes. Simulator rent alone across ten cuts and 1,000 first claims per cut would tie up 10.1616 SOL. Neither cost, cross-collection scale, lifetime public proof availability nor custody is approved. No live signatures. Next check the isolated devnet boundary, wallet races and launch quote rounding.
+
+## Wallet safety · 01:17
+
+Claims 7520976e pushed. Signed login and revocation now handle stale tabs, user cancellation, expiry and rank lookup races. Cookie isolation and the original auth handler remain intact. `pnpm --dir platform/site build:studio` passed. `node --test platform/studio/server.test.mjs platform/server/auth.test.mjs` 14/14 and `pnpm --dir platform/site test:studio` 3/3 passed with two Chromium sessions. Without BroadcastChannel or Web Locks the UI relies on focus, expiry and server checks. Account 9% used. Next record the actual public devnet result and follow up on cross-week Earn QA findings.

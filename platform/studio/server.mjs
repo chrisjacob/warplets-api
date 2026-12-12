@@ -2,6 +2,7 @@ import {studioExample} from './example.mjs';
 import {earnDemo} from './earn/demo.mjs';
 import {createAnnouncements} from './announcements/announcements.mjs';
 import {DatabaseSync} from 'node:sqlite';
+import {createHash} from 'node:crypto';
 import {existsSync, readFileSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath, pathToFileURL} from 'node:url';
@@ -16,6 +17,7 @@ const build = new URL('../site/dist-studio/',import.meta.url);
 const accessPath = fileURLToPath(new URL('../.local/studio.sqlite',import.meta.url));
 const cookie = 'tenx_studio_session=';
 const denied = () => failure(403,'invalid_origin','Use the local studio origin.');
+const changed = () => failure(409,'session_changed','Refresh your wallet session.');
 const missing = () => failure(404,'not_found','Unavailable in the local studio.');
 
 function serveStatic(request, path) {
@@ -40,6 +42,15 @@ function scopedRequest(request) {
   headers.delete('cookie');
   if (token) headers.set('cookie','tenx_local_session='+token.slice(cookie.length));
   return new Request(request,{headers});
+}
+
+// A non-authenticating revision lets a tab revoke only the sign-in it observed.
+// The bearer stays in the HttpOnly cookie, including on an account change.
+function profile(db, request, time) {
+  const session=currentSession(db,request,time);
+  if (!session) return null;
+  const revision=createHash('sha256').update('studio-session-v1:').update(request.headers.get('cookie')).digest('hex');
+  return {wallet:session.wallet,chain:'solana',expiresAt:session.expires_at,revision};
 }
 
 export function createStudio({accessFile=accessPath, launchId='founding', now=Date.now}={}) {
@@ -72,10 +83,30 @@ export function createStudio({accessFile=accessPath, launchId='founding', now=Da
     const consent=await announcements.handle(identity,request,peer,time);
     if (consent) return consent;
     if (path==='/api/studio/example' && request.method==='GET') return json(demo);
+    if (request.method==='POST' && path.startsWith('/api/v1/auth/')) {
+      if (request.headers.get('origin')!==url.origin) return denied();
+      if (path==='/api/v1/auth/logout') {
+        if (request.headers.get('content-type')?.split(';')[0] !== 'application/json')
+          return failure(415,'json_only','Use JSON.');
+        let body;
+        try {body=await request.json();} catch {return failure(400,'invalid','Use a session revision.');}
+        const current=profile(identity,request,time);
+        if (!current || body?.revision!==current.revision) return changed();
+      } else if ((path==='/api/v1/auth/verify' || path==='/api/v1/auth/challenges') &&
+        currentSession(identity,request,time)) {
+        // The UI signs in only from a signed-out state. Another tab won.
+        return changed();
+      }
+    }
     const auth = await handleAuth(identity,request,peer,time);
     if (auth) {
       const set = auth.headers.get('set-cookie');
       if (set) auth.headers.set('set-cookie',set.replace(/^tenx_local_session=/,cookie));
+      if (auth.ok && (path==='/api/v1/auth/verify' || path==='/api/v1/me')) {
+        const owner=set ? new Request(request.url,{headers:{cookie:set.split(';')[0]}}) : request;
+        const active=profile(identity,owner,time);
+        return active ? json(active,200,set ? {'set-cookie':auth.headers.get('set-cookie')} : {}) : changed();
+      }
       return auth;
     }
     if (path==='/api/studio/status' && request.method==='GET')
@@ -87,22 +118,24 @@ export function createStudio({accessFile=accessPath, launchId='founding', now=Da
       return failure(415,'json_only','Use JSON.');
     const limited=consumeQuota(identity,'access:'+peer,time,30);
     if (limited) return limited;
-    const session=currentSession(identity,request,time);
     const invalid = () => failure(400,'invalid','Use a valid Solana wallet or page.');
     let body;
     try {body=await request.json();} catch {return invalid();}
     if (!body || typeof body !== 'object' || Array.isArray(body)) return invalid();
+    const session=currentSession(identity,request,time);
     try {
       if (path.endsWith('/eligibility')) {
         if (Object.keys(body).some(key=>key!=='wallet')) return invalid();
         if (!Object.hasOwn(body,'wallet') && !session) return failure(401,'sign_in','Connect your wallet.');
         return json(lookupEligibility(reader(),launchId,Object.hasOwn(body,'wallet') ? body.wallet : session.wallet));
       }
-      if (Object.keys(body).some(key=>key!=='afterRank')) return invalid();
+      if (Object.keys(body).some(key=>!['afterRank','expectedWallet'].includes(key))) return invalid();
+      const own=Object.hasOwn(body,'expectedWallet');
+      if (own && (!session || session.wallet!==body.expectedWallet)) return changed();
       const db=reader();
       if (db===identity) return json({source:'local-preview',executable:false,snapshotMs:null,items:[],own:null});
       return json({...holderLeaderboard(db,launchId,body.afterRank),
-        own:session ? ownHolderRank(db,launchId,session.wallet) : null});
+        own:own ? ownHolderRank(db,launchId,session.wallet) : null});
     } catch (err) {
       return err instanceof TypeError ? invalid() : failure(503,'unavailable','Local evidence unavailable.');
     }

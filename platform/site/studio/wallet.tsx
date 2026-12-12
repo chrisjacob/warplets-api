@@ -15,6 +15,8 @@ async function api<T>(path:string, data?:unknown):Promise<T> {
   return response.json();
 }
 type Review = { connection:Connection; challenge:Challenge };
+type Session = {wallet:string;revision:string;expiresAt:number};
+const sessionChanged='studio:session-changed';
 
 export function Wallet({wallet, setWallet}:{wallet:string|null;setWallet:(s:string|null)=>void}) {
   const dialog=useRef<HTMLDialogElement>(null);
@@ -24,33 +26,93 @@ export function Wallet({wallet, setWallet}:{wallet:string|null;setWallet:(s:stri
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const generation=useRef(0);
+  const reads=useRef(0);
+  const writes=useRef(0);
+  const active=useRef<Session|null>(null);
+  const channel=useRef<BroadcastChannel|null>(null);
+  const expiry=useRef<number|undefined>(undefined);
   const off=useRef<(()=>void)|undefined>(undefined);
   function reset() {
     generation.current++;
+    reads.current++;
     setAccounts([]);setReview(null);setBusy(false);setError('');
     off.current?.();off.current=undefined;
   }
+  function showSession(next:Session|null) {
+    reads.current++;
+    window.clearTimeout(expiry.current);
+    active.current=next;
+    setWallet(next?.wallet??null);
+    if(next) expiry.current=window.setTimeout(invalidate,Math.max(0,next.expiresAt-Date.now()));
+  }
+  async function refresh() {
+    if(writes.current) return;
+    const ticket=++reads.current;
+    let next:Session|null=null;
+    try {next=await api<Session>('v1/me');} catch { /* Hide stale private state on failure. */ }
+    if(ticket!==reads.current || next?.revision===active.current?.revision)return;
+    reset();dialog.current?.close();
+    showSession(next);
+  }
+  function invalidate() {
+    reset();dialog.current?.close();
+    showSession(null);
+    void refresh();
+  }
+  // Serialize cookie-changing requests across tabs. The server also checks
+  // the current session when a browser lacks Web Locks or a tab is stale.
+  async function write(action:()=>Promise<void>) {
+    writes.current++;
+    reads.current++;
+    try {
+      if(navigator.locks) await navigator.locks.request('10x-studio-session',action);
+      else await action();
+    } finally {
+      writes.current--;
+      void refresh();
+    }
+  }
+  async function revoke(session:Session) {
+    await api('v1/auth/logout',{revision:session.revision});
+    channel.current?.postMessage('changed');
+  }
   async function logout() {
+    const session=active.current;
     reset();
-    setWallet(null);
-    try {await api('v1/auth/logout',{});dialog.current?.close();}
-    catch {setError('Sign-out could not be confirmed. Retry before using another wallet.');dialog.current?.showModal();}
+    if(!session){dialog.current?.close();void refresh();return;}
+    const ticket=generation.current;
+    setBusy(true);
+    try {
+      await write(async()=>{
+        if(ticket!==generation.current)return;
+        await revoke(session);
+        if(ticket===generation.current){showSession(null);dialog.current?.close();}
+      });
+    } catch(e) {
+      if(ticket!==generation.current)return;
+      if(e instanceof Error && e.message==='409'){invalidate();return;}
+      setError('Sign-out could not be confirmed. Retry before using another wallet.');dialog.current?.showModal();
+    } finally {if(ticket===generation.current)setBusy(false);}
   }
   useEffect(()=>{
-    const refresh=async()=>{
-      if (dialog.current?.open) return;
-      const ticket=generation.current;
-      try {
-        const next=await api<{wallet:string}>('v1/me');
-        if (ticket===generation.current) setWallet(next.wallet);
-      } catch {if (ticket===generation.current) setWallet(null);}
-    };
+    const visible=()=>{if(!document.hidden)void refresh();};
+    try {
+      channel.current=new BroadcastChannel('10x-studio-session');
+      channel.current.onmessage=invalidate;
+    } catch { /* Focus and pageshow still revalidate the cookie. */ }
     void refresh();
     window.addEventListener('focus',refresh);
     window.addEventListener('pageshow',refresh);
+    window.addEventListener(sessionChanged,invalidate);
+    document.addEventListener('visibilitychange',visible);
     let stop:undefined|(()=>void);
     try {stop=onWalletsChanged(()=>setAdapters(discoverWallets()));} catch {setAdapters([]);}
-    return ()=>{stop?.();off.current?.();window.removeEventListener('focus',refresh);window.removeEventListener('pageshow',refresh);};
+    return ()=>{
+      reads.current++;generation.current++;
+      stop?.();off.current?.();window.clearTimeout(expiry.current);channel.current?.close();
+      window.removeEventListener('focus',refresh);window.removeEventListener('pageshow',refresh);
+      window.removeEventListener(sessionChanged,invalidate);document.removeEventListener('visibilitychange',visible);
+    };
   },[setWallet]);
   async function connect(adapter:Adapter) {
     reset();setBusy(true);
@@ -66,13 +128,15 @@ export function Wallet({wallet, setWallet}:{wallet:string|null;setWallet:(s:stri
     const ticket=generation.current;
     try {
       off.current=connection.watch(address=>{
-        if(address===connection.address)return;
+        if(ticket!==generation.current||address===connection.address)return;
         void logout();
       });
       const challenge=await api<Challenge>('v1/auth/challenges',{wallet:connection.address});
       checkChallenge(challenge,connection.address,location.origin);
       if(ticket===generation.current) setReview({connection,challenge});
-    } catch {if(ticket===generation.current)setError('Could not prepare a valid sign-in message. Reconnect to retry.');}
+    } catch {
+      if(ticket===generation.current){setError('Could not prepare a valid sign-in message. Reconnect to retry.');void refresh();}
+    }
     finally {if(ticket===generation.current)setBusy(false);}
   }
   async function sign({connection,challenge}:Review) {
@@ -82,10 +146,14 @@ export function Wallet({wallet, setWallet}:{wallet:string|null;setWallet:(s:stri
       checkChallenge(challenge,connection.address,location.origin);
       const bytes=await connection.sign(new TextEncoder().encode(challenge.message));
       if(ticket!==generation.current)return;
-      const result=await api<{wallet:string}>('v1/auth/verify',{nonce:challenge.nonce,signature:signature58(bytes)});
-      if(ticket!==generation.current||result.wallet!==connection.address){await api('v1/auth/logout',{});return;}
-      setWallet(result.wallet);
-      setReview(null);setBusy(false);dialog.current?.close();
+      await write(async()=>{
+        if(ticket!==generation.current)return;
+        const result=await api<Session>('v1/auth/verify',{nonce:challenge.nonce,signature:signature58(bytes)});
+        if(ticket!==generation.current||result.wallet!==connection.address){await revoke(result);return;}
+        showSession(result);
+        channel.current?.postMessage('changed');
+        setReview(null);setBusy(false);dialog.current?.close();
+      });
     } catch {if(ticket===generation.current){setError('Sign-in cancelled or expired. Reconnect to retry.');setBusy(false);setReview(null);}}
   }
   function open() {
@@ -98,13 +166,14 @@ export function Wallet({wallet, setWallet}:{wallet:string|null;setWallet:(s:stri
   function close() {
     if (!wallet) reset();
     dialog.current?.close();
+    void refresh();
   }
   return <>
     <button onClick={open} className="wallet"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="6" width="18" height="15" rx="3"/><path d="M4 7V5l12-3v4M21 11h-6v5h6"/></svg>{wallet?short(wallet):'Connect wallet'}</button>
     <dialog ref={dialog} onCancel={close} aria-labelledby="wallet-heading">
       <button className="close" aria-label="Close wallet" onClick={close}>×</button>
       <h2 id="wallet-heading">{wallet?'Signed in':'Connect wallet'}</h2>
-      {wallet?<><p className="address">{wallet}</p><button className="action" onClick={logout}>Sign out</button></>:<>
+      {wallet?<><p className="address">{wallet}</p><button className="action" disabled={busy} onClick={logout}>Sign out</button></>:<>
         <p>Sign a message with a Solana wallet for this local session. This cannot move funds.</p>
         {review?<><pre>{review.challenge.message}</pre><button className="action" disabled={busy} onClick={()=>sign(review)}>Sign message</button></>:
           accounts.length?accounts.map((a,i)=><button key={i} className="option address" disabled={busy} onClick={()=>choose(a)}>{a.address}</button>):
@@ -130,7 +199,9 @@ export function EligibilityPage({wallet}:{wallet:string|null}) {
   useEffect(()=>{
     let current=true;
     setBoard(null);
-    api<Board>('studio/holders',{afterRank:page*50}).then(data=>{if(current)setBoard(data);}).catch(()=>{});
+    api<Board>('studio/holders',{afterRank:page*50,expectedWallet:wallet??undefined})
+      .then(data=>{if(current)setBoard(data);})
+      .catch(e=>{if(current && e.message==='409')window.dispatchEvent(new Event(sessionChanged));});
     return ()=>{current=false;};
   },[wallet,page]);
   async function lookup(e:FormEvent) {

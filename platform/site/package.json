@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build:studio": "tsc --noEmit -p tsconfig.studio.json && vite build --config vite.studio.config.ts",
-    "test:studio": "node --test tests/studio.browser.mjs",
+    "test:studio": "node --test --test-concurrency=1 tests/studio.browser.mjs tests/studio-session.browser.mjs",
     "typecheck": "tsc --noEmit",
     "build": "pnpm run typecheck && vite build",
     "test": "node --test tests/*.spec.mjs"
