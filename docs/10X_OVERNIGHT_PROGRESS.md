@@ -27,3 +27,7 @@ e202eeab verified on origin. Private regular demonstrations now support genuinel
 ### Reward vault · 02:02
 
 901e87a1 remotely verified. [Local vault](../platform/studio/rewards/README.md) shows unpaid quantities and personal receipts separately. Prices default absent, stale marks disappear, full synthetic history enables the hypothetical high. No liquidation or real wallet valuation. Fixed a missing week in the transfer fixture and TS prop mismatch before final checks. Reward, server and example tests 34/34. `pnpm --dir platform/site build:studio` including strict TypeScript passed, `pnpm --dir platform/site test:studio` 3/3 at five widths. Inspected 390 and 1440 captures. Larger reference suite progressed to private preparation. Weekly usage 17%. Next integrate the founding notice and Card proof branches.
+
+### Card proof to rewards · 02:03
+
+6397490c verified remotely. [Card proof adapter](../platform/studio/cards/integration/README.md) requires the BLS-verified result before the shared journal posts a draw. Checks include in-flight transfer and inventory races, last quota after 999 trusted issues, delayed activation, paired upgrades, Earn eligibility and SQLite rollback. Optional `node platform/studio/check.mjs probes` passed 43/43. The historical round authenticates entropy only. Publication, ordering and payment are unverified. The adapter's pending handles remain volatile. A separate recovery experiment is underway. Next integrate the founding review.

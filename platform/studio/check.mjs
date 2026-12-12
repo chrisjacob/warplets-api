@@ -25,7 +25,7 @@ function units(dir) {
 // In particular, devnet.probe.mjs and capture scripts are never invoked.
 const probes=[
   'burn/sdk.probe.mjs','cards/probes/sdk.probe.mjs','cards/verified-draw.spec.mjs',
-  'claims/batch/batch.probe.mjs','farcaster/authorship.probe.mjs','meteora/sdk.probe.mjs',
+  'cards/integration/journal.spec.mjs','claims/batch/batch.probe.mjs','farcaster/authorship.probe.mjs','meteora/sdk.probe.mjs',
   'meteora/schedule/schedules.probe.mjs','oracle/addresses.probe.mjs',
 ];
 const files=mode==='core'?units(root).sort():probes;
