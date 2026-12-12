@@ -53,3 +53,18 @@ The [packet measurement](footprint.py) uses one fee payer, a sale, a writable cu
 | 100,000 | 6,250 | 185.136 | 72.906 |
 
 These amounts are modeled minimum balances from local `Rent.default()`. They are neither live rent quotes nor transaction fees. The packed estimate assumes one 44-byte header plus 16 slots of 94 bytes, without a uniqueness index. It understates the full requirement. Both exclude admission and Card-use records, cursor and sale accounts, token accounts, transactions, retries and operational costs. A withdrawal or spending authority cannot be justified by these estimates.
+
+## Signed wallet payments
+
+Run the [offline VM lab](../VM_CHECKS.md) or this single case after preparing the same pinned dependencies.
+
+```powershell
+& .\platform\studio\cards\probes\.local\lab\Scripts\python.exe -I -B platform/studio/escrow/vm/replay.py
+```
+
+The [bridge](vm/bridge.mjs) generates the eight synthetic plans. The [driver](vm/replay.py) binds the case, buyer label, gross deposit, withdrawal and eligibility fields to the published input hash, then assigns each ordinal a distinct disposable address. The tie order remains the published label order. Each fresh VM issues a separate mint with mint and freeze authorities revoked. It records signed transfers adjusted for the actual fee payer, checks decoded vault balances and compares measured wallet amounts to the pinned full result. No authorized wallet list or actual eligibility feed is involved.
+
+- Measured 379 deposits, two withdrawals, 248 refunds and 442 token transfers to 221 eligible recipients at days 15 and 30. The eight result sets matched all 379 rows with SHA-256 `630690ab2f172244dd86ad8181043167ee49398e084316a251b5b158d8aeef4e`. The earlier [native comparison](../meteora/eight/README.md) instead differs on 300.
+- Each success used **one 1,040-byte signed v0 transaction** with a frozen 20-address lookup table and 19 instructions. It carried the exact accepted principal into DAMM, locked initial liquidity, separated the four other reserves and completed a second party's 1 SOL test purchase. The [immediate-opening control](../meteora/atomic-open/README.md) uses the execution timestamp, a ten-step fee hypothesis and a separately funded trader. Neither the 1 SOL payment nor fees came out of buyer principal.
+- The four openings first required one additional token atom from the swap. Each failed and restored the writable state apart from the fee payer. The four failed books launched no pool and paid their net balances back. No unreturned quote remained.
+- **Custody remains unresolved.** The VM treasury can sign other instructions. The driver chooses which users to admit, when to open, which reserve accounts to fund and when the SPL authority pays. The model and observed payments agree for these actions. Neither can prevent a different authorized transaction or force an absent signer to act. The signed packet contains no new escrow program.

@@ -86,7 +86,9 @@ function exercise(name,rows) {
   const final=book.summary();
   assert.equal(final.paidToPool+final.returned,final.principal);
   assert.equal(final.distributed,success?RESERVES.presale:0n);
+  const eligibility=new Map(rows.map((_,i)=>book.position(i)).map(row=>[row.wallet,row.eligible]));
   const buyers=results.map(([,wallet,,refund,tokens],i)=>({wallet,deposit:rows[i][2],withdraw:rows[i][3],
+    eligible:eligibility.get(wallet),
     refund:String(refund),tokens:String(tokens),half:String(half[i])}));
   const bookPlan={name,open:opensAt,close:deadline,at:deadline+1,buyers,accepted:String(final.paidToPool)};
   return {results,bookPlan,summary:{name,phase:start.phase,positions:start.positions,qualified:start.qualified,
