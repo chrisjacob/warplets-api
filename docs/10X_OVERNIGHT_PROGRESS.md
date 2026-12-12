@@ -70,3 +70,7 @@ Meteora replay b1131d80 pushed. `node platform/studio/example.mjs` carries one d
 ## Walkthroughs · 01:14
 
 Integration a90b52e3 verified on origin. [Local runbook](../platform/studio/README.md) links the public examples and opt-in. `pnpm --dir platform/site build:studio` and `test:studio` passed with all three examples, five viewport widths and consent gating. Broader regression via `pnpm --dir app exec vitest run functions/_lib/stonkletRefreshPause.test.ts functions/_lib/network/cache.test.ts functions/_lib/network/source.test.ts` passed 7/7. `node --test platform/server/api.test.mjs platform/server/auth.test.mjs platform/server/start.test.mjs platform/security/canonical.test.mjs platform/compatibility/compatibility.test.mjs platform/transactions/recovery-reads.test.mjs` passed 29/29. Weekly usage 8%. Next checkpoint independent settlement verification and current-owner proof.
+
+## Independent settlement review · 01:14
+
+Walkthroughs b3b6c272 verified remotely. [Options and reproduction](10X_SETTLEMENT_OPTIONS.md) covers native, fixed allocation, audited extension and $100 fallback. `node --test platform/studio/settlement/review.test.mjs` passed 12/12 including 550 generated cases, exhaustive small raises, altered balanced results, digest mismatch and 12,000 wallets. The verifier requires independently authenticated input and cannot enforce on-chain custody. No fallback selected. Next current-owner claims.
