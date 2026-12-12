@@ -13,6 +13,7 @@ import {propose} from './propose.mjs';
 import {sha} from './fixture.mjs';
 
 export const opensAt=terms.opensAt;
+const base=500_000_000;
 export async function failedSale({founding=false,wallets=Array.from({length:founding?40:41},(_,i)=>label(100+i)),
   mint=label(3000),successor=label(4000),asset=card.asset}={}) {
   assert.equal(wallets.length,founding?40:41);
@@ -36,27 +37,27 @@ export async function failedSale({founding=false,wallets=Array.from({length:foun
     const {deadline,noticeDigest}=operator.terms;
     if (founding) record('import','admit',opensAt-DAY,{entries:wallets.map(entry)});
     else {
-      record('observe','cards',opensAt,cut(10,[{...card,asset,wallet:owner}]));
-      record('snapshot','eligible',opensAt,{slot:10,histories:[...holders,exit].map(history),evidence:'fixture'});
+      record('observe','cards',opensAt,cut(base+10,[{...card,asset,wallet:owner}]));
+      record('snapshot','eligible',opensAt,{slot:base+10,histories:[...holders,exit].map(history),evidence:'fixture'});
     }
     for (const [i,wallet] of wallets.entries()) {
       const bid=wallet===owner?{asset,amount:SOL+1n}:{amount:SOL};
-      record('deposit','bid'+i,opensAt,{slot:10,wallet,...bid});
+      record('deposit','bid'+i,opensAt,{slot:base+10,wallet,...bid});
     }
-    record('withdraw','exit',opensAt+1,{slot:11,wallet:exit,amount:SOL});
+    record('withdraw','exit',opensAt+1,{slot:base+11,wallet:exit,amount:SOL});
     if (!founding) {
       assert.equal(operator.demand().qualifying,40);
       const moved={...card,asset,wallet:successor};
-      record('observe','moved',opensAt+2,cut(12,[moved]));
+      record('observe','moved',opensAt+2,cut(base+12,[moved]));
       for (const wallet of [owner,successor]) {
         assert.equal(operator.admission(wallet).eligible,false);
         assert.throws(()=>operator.observe({saleId,eventId:'denied',kind:'deposit',at:opensAt+2,
-          expectedVersion:operator.version,slot:12,wallet,amount:SOL}),/eligibility/);
+          expectedVersion:operator.version,slot:base+12,wallet,amount:SOL}),/eligibility/);
       }
-      record('withdraw','part',opensAt+2,{slot:12,wallet:owner,amount:1n});
-      record('observe','last',deadline,cut(13,[moved]));
+      record('withdraw','part',opensAt+2,{slot:base+12,wallet:owner,amount:1n});
+      record('observe','last',deadline,cut(base+13,[moved]));
     }
-    const {accessDigest}=record('close',closeId,deadline,{slot:13});
+    const {accessDigest}=record('close',closeId,deadline,{slot:base+13});
     // Construct the expected rows without reading operator balances or payouts.
     const source=encode([PRECISE_SOURCE,saleId,closeId,price.observedAt,price.mantissa])+
       [...wallets].sort(compare).map(wallet=>encode([wallet,wallet===exit?0n:SOL,

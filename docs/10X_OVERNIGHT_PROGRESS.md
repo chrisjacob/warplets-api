@@ -72,3 +72,7 @@ The [offline timing check](../platform/studio/meteora/early/README.md) passed bo
 ### Failed and recovered books · 06:50 AEDT
 
 Timing checkpoint `51af0b86` verified remotely. [Refund review](10X_SETTLEMENT_OPTIONS.md#failed-sales-and-complete-recovery) preserves the original close on rollback and checks payment order, prior withdrawals, per-wallet totals, partial payments and all remaining obligations. A payment during review invalidates the result. Found and fixed an additional chronology gap between Card cuts and withdrawals. Exits still work after lost eligibility. Targeted Node suites passed 96/96. Weekly usage 36%. Next, validate signed movements and complete rollback against these reviews, keeping chain and custody flags false.
+
+### Signed withdrawals and refunds · 06:53 AEDT
+
+Verified `0a1e900d` remotely. In the [failed-sale replay](../platform/studio/settlement/transfers/README.md), 41 deposits and two withdrawals left 40 simulated SOL, 39 qualifiers and 40 creditors. The 41 refund payments returned all principal, including the lost-Card wallet's partial and final refunds. All fees reconciled separately. Initial slot 10 preceded the fresh VM's clock. Moved both fixtures to a later range and verified two clean runs. Passed 96 targeted tests, four signed transfer probes and preflight for 22 offline exercises. These prove local reconciliation only. Next, apply the same ordered signature evidence to the existing launch and rollback cycle, then run broad regression checks.

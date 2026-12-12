@@ -2,8 +2,8 @@
 // The VM establishes landing. Signature checks alone cannot establish finality.
 import assert from 'node:assert/strict';
 import {createInterface} from 'node:readline';
-import {createRequire} from 'node:module';
-import {encode58} from '../../server/base58.mjs';
+import {movement} from './movement.mjs';
+export {movement} from './movement.mjs';
 import {digest,fields,walletKey} from '../access/validation.mjs';
 import {closedSale,launch} from '../settlement/fixture.mjs';
 import {reviewClose} from '../settlement/clearance.mjs';
@@ -15,32 +15,7 @@ import {rehearseRelease} from './rehearse.mjs';
 import {checkVestingClock} from './vesting-clock.mjs';
 import {vestedPin} from './community/scenario.mjs';
 
-const web3=createRequire(new URL('../meteora/package.json',import.meta.url))('@solana/web3.js');
-const {SystemInstruction,Transaction}=web3;
 const total=1090n*SOL;
-
-export function movement(packet,from,to,payer,amount,seen) {
-  assert.ok(typeof packet==='string' && packet.length<=1644);
-  const wire=Buffer.from(packet,'base64');
-  assert.ok(wire.length<=1232 && wire.toString('base64')===packet,'Invalid wire');
-  const tx=Transaction.from(wire);
-  assert.ok(tx.serialize().equals(wire) && tx.verifySignatures(),'Invalid signature');
-  assert.equal(tx.instructions.length,1,'Unexpected transaction contents');
-  assert.equal(tx.feePayer.toBase58(),payer,'Wrong payer');
-  const signed=tx.signatures.map(s=>s.publicKey.toBase58()).sort();
-  assert.deepEqual(signed,[...new Set([payer,from])].sort(),'Unexpected signers');
-  const instruction=tx.instructions[0];
-  assert.equal(instruction.keys.length,2);
-  assert.equal(instruction.data.length,12);
-  const transfer=SystemInstruction.decodeTransfer(instruction);
-  assert.equal(transfer.fromPubkey.toBase58(),from,'Wrong source');
-  assert.equal(transfer.toPubkey.toBase58(),to,'Wrong destination');
-  assert.equal(transfer.lamports,amount,'Wrong amount');
-  const signature=encode58(tx.signature);
-  assert.ok(!seen.has(signature),'Duplicate transfer');
-  seen.add(signature);
-  return signature;
-}
 
 async function exercise(receive,send) {
   const {mint,creator,escrow,saleId,deposits,reserveOwners}=await receive();
