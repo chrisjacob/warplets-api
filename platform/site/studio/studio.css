@@ -155,7 +155,7 @@ footer .link{margin:0 0 0 auto}
 .print:hover{filter:brightness(1.08)}
 @media(min-width:620px) and (max-width:900px){.print strong{font-size:72px}}
 @media(max-width:400px){.deck{grid-template-columns:repeat(2,minmax(0,1fr))}.print strong{font-size:56px}}
-@media(max-width:520px){.archive dl div{flex-direction:column;gap:5px}.archive dd{text-align:left}.archive .box h3{font-size:38px}}
+@media(max-width:520px){.archive dl div{flex-direction:column;gap:5px}.archive dd{text-align:left;max-width:100%}.archive .box h3{font-size:38px}}
 
 .edition-stats{margin-top:18px}
 .archive .jump{display:none}
@@ -173,4 +173,15 @@ footer .link{margin:0 0 0 auto}
 
 .vault-totals strong{display:block;font:italic 900 clamp(28px,3.6vw,62px)/1.1 var(--face);color:var(--green);overflow-wrap:anywhere}
 .vault-totals summary{margin-top:14px}
-@media(max-width:440px){#vault dl div{flex-direction:column;gap:6px}#vault dd{text-align:left}}
+@media(max-width:440px){#vault dl div{flex-direction:column;gap:6px}#vault dd{text-align:left;max-width:100%}}
+
+.slider-summary{display:none}
+@media(max-width:850px){
+ .slider-summary{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;margin:0 0 16px;color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
+ .slider-summary strong{color:var(--green);font-size:16px}
+}
+@media(max-width:440px){
+ .fee-box dl div{flex-direction:column;gap:6px}
+ .fee-box dd{text-align:left;max-width:100%}
+ #schedule,#latency{padding:0 8px;font-size:15px}
+}

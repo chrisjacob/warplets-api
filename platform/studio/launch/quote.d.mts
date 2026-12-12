@@ -24,4 +24,7 @@ export type PreviewBuy = Readonly<Required<PreviewInput> & {
   entryFdvLamports: bigint;
   impactPercent: number;
 }>;
+export function launchRate(second?:number,schedule?:LaunchSchedule):
+  Pick<PreviewBuy,'feeNumerator'|'feeDenominator'|'feePercent'|'remainingSeconds'|'nextStepSeconds'>;
+export function entryFdv(spendLamports:bigint,expectedUnits:bigint):bigint;
 export function previewBuy(input: PreviewInput): PreviewBuy;

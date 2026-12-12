@@ -57,12 +57,40 @@ test('studio responsive routes, quote controls, eligibility and message-only aut
         const slider=page.locator('#elapsed');
         assert.equal(await slider.isDisabled(),true);
         await page.getByText('1% fee',{exact:true}).waitFor();
+        const panel=page.locator('#trading');
+        const input=panel.locator('#spend');
+        await panel.getByText('305.530303031 SOL',{exact:true}).waitFor();
+        await input.fill('0.000000001');
+        await panel.getByText(/entire spend/).waitFor();
+        assert.equal(await input.getAttribute('aria-invalid'),'true');
+        await panel.getByText('100% fee',{exact:true}).waitFor();
+        await input.fill('1');
         const ack=page.getByRole('checkbox');
         await ack.check();
         await slider.focus();
         await slider.press('Home');
         await page.getByText('90% fee',{exact:true}).waitFor();
         const change=page.locator('#schedule'), latency=page.locator('#latency');
+        await input.fill('0.000000009');
+        await panel.getByText('100% fee',{exact:true}).waitFor();
+        await panel.getByText('90s',{exact:true}).waitFor();
+        await input.fill('1000');
+        await page.locator('#slippage').selectOption('200');
+        await latency.selectOption('competition');
+        await panel.getByText('178,672,091.151354021',{exact:true}).waitFor();
+        await panel.getByText('5,596.845000001 SOL',{exact:true}).waitFor();
+        assert.equal(await panel.locator('.slider-summary').isVisible(),width<=850);
+        if(width===320){
+          await input.fill('999999.999999999');
+          assert.equal(await panel.locator('.fee-box dd').evaluateAll(rows=>rows.every(
+            row=>row.scrollHeight<=parseFloat(getComputedStyle(row).fontSize)*2)),true);
+          await change.selectOption('nine-second');
+          if(out)await panel.screenshot({path:join(out,'controls-320.png')});
+          await change.selectOption('target');
+        }
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,'rechecked quote width');
+        await page.locator('#slippage').selectOption('100');
+        await input.fill('1');
         await latency.selectOption('wallet');
         await page.getByText(/quote expired/).waitFor();
         await change.selectOption('nine-second');
@@ -77,6 +105,10 @@ test('studio responsive routes, quote controls, eligibility and message-only aut
         assert.equal(await slider.inputValue(),'90');
         await change.selectOption('sdk');
         await page.getByText(/scheduled rate is above the 1%/).waitFor();
+        await latency.selectOption('congestion');
+        const age=panel.locator('dl div').filter({hasText:'Example quote age'});
+        assert.equal(await age.locator('dd').innerText(),'Unavailable');
+        await panel.getByText('16s',{exact:true}).waitFor();
         await change.selectOption('exact-finish');
         await page.getByText('1% fee',{exact:true}).waitFor();
         await latency.selectOption('competition');
@@ -209,5 +241,63 @@ test('studio responsive routes, quote controls, eligibility and message-only aut
     }
     await context.close();
   }
+  assert.deepEqual(errors,[]);
+});
+
+test('90-second clock survives timer suspension, stops at the boundary and cancels safely',async t=>{
+  const server=createStudio({accessFile:null});
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>server.close());
+  const browser=await chromium.launch(process.env.BROWSER_EXE?
+    {executablePath:process.env.BROWSER_EXE,headless:true}:{channel:'chrome',headless:true});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  page.setDefaultTimeout(3000);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.clock.install({time:new Date('2026-12-01T00:00:00Z')});
+  await page.goto('http://127.0.0.1:'+server.address().port+'/memes#trading');
+  const panel=page.locator('#trading'),ack=panel.getByRole('checkbox');
+  const elapsed=panel.locator('#elapsed');
+  const start=panel.getByRole('button',{name:'Play 90-second simulation'});
+  const stop=panel.getByRole('button',{name:'Stop simulation'});
+  await ack.check();
+  await panel.locator('#schedule').selectOption('nine-second');
+  await page.clock.pauseAt(new Date('2026-12-01T00:00:30Z'));
+  await start.click();
+  await panel.getByText('90% fee',{exact:true}).waitFor();
+  const observe=async (seconds,active)=>{
+    await panel.getByText('Seconds after activation · '+seconds+'s',{exact:true}).waitFor();
+    assert.equal(await elapsed.inputValue(),String(seconds));
+    assert.equal(await stop.count(),Number(active));
+    assert.equal(await panel.locator('.fee-box').getAttribute('aria-live'),active?'off':'polite');
+  };
+  await observe(0,true);
+  await page.clock.fastForward(2500);
+  await observe(2,true);
+  await page.clock.fastForward(6500);
+  await observe(9,true);
+  await panel.getByText('81.1% fee',{exact:true}).waitFor();
+  // A suspended tab must catch up in one callback, without replaying 80 ticks.
+  await page.clock.fastForward(80_999);
+  await observe(89,true);
+  await panel.getByText('9.9% fee',{exact:true}).waitFor();
+  await page.clock.fastForward(1);
+  await observe(90,false);
+  await panel.getByText('1% fee',{exact:true}).waitFor();
+  await start.click();
+  await observe(0,true);
+  await page.clock.fastForward(1000);
+  await observe(1,true);
+  await stop.click();
+  await page.clock.fastForward(15000);
+  await observe(1,false);
+  await start.click();
+  await observe(0,true);
+  await ack.uncheck();
+  await page.clock.fastForward(2000);
+  await observe(90,false);
+  assert.equal(await elapsed.isDisabled(),true);
   assert.deepEqual(errors,[]);
 });

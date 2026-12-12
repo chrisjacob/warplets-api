@@ -10,6 +10,27 @@ function positive(value) {
   return typeof value === 'bigint' && value > 0n && value <= U64;
 }
 
+export function launchRate(elapsedSeconds=90,schedule='target') {
+  if (!Number.isSafeInteger(elapsedSeconds) || elapsedSeconds < 0 || !schedules.includes(schedule))
+    throw RangeError('Invalid launch time or schedule');
+  const second = BigInt(Math.min(elapsedSeconds, 90));
+  // Exact target rate (8100 - 89t) / 9000. The SDK truncates the reduction
+  // factor first, leaving 1.000008% after 90 steps. Never compare rounded UI rates.
+  const feeNumerator = schedule === 'target' ? 8100n - 89n * second
+    : schedule === 'nine-second' ? 900_000_000n - 89_000_000n * (second/9n)
+    : (schedule === 'exact-finish' ? 899_999_920n : 900_000_000n) - 9_888_888n * second;
+  const interval=schedule==='nine-second'?9:1;
+  const feeDenominator = schedule === 'target' ? 9000n : 1_000_000_000n;
+  return Object.freeze({feeNumerator,feeDenominator,feePercent:Number(feeNumerator*100n)/Number(feeDenominator),
+    nextStepSeconds:elapsedSeconds>=90?null:interval-elapsedSeconds%interval,
+    remainingSeconds:Math.max(0,90-elapsedSeconds)});
+}
+
+export function entryFdv(spendLamports,expectedUnits) {
+  if (!positive(spendLamports)||!positive(expectedUnits)||expectedUnits>SUPPLY) throw RangeError('Invalid FDV input');
+  return ceil(SUPPLY*spendLamports,expectedUnits);
+}
+
 export function previewBuy({
   spendLamports, quoteReserveLamports, tokenReserveUnits = RESERVES.liquidity,
   elapsedSeconds = 90, slippageBps = 100, schedule = 'target',
@@ -19,20 +40,10 @@ export function previewBuy({
       !positive(tokenReserveUnits) || tokenReserveUnits > SUPPLY) {
     throw RangeError('Invalid spend or reserves');
   }
-  if (!Number.isSafeInteger(elapsedSeconds) || elapsedSeconds < 0 ||
-      !Number.isInteger(slippageBps) || slippageBps < 0 || slippageBps >= 10_000 ||
-      !schedules.includes(schedule)) {
-    throw RangeError('Invalid launch time, slippage or schedule');
-  }
-  const second = BigInt(Math.min(elapsedSeconds, 90));
-  // Exact target rate (8100 - 89t) / 9000. The SDK truncates the reduction
-  // factor first, leaving 1.000008% after 90 steps. Never compare rounded UI rates.
-  const feeNumerator = schedule === 'target' ? 8100n - 89n * second
-    : schedule === 'nine-second' ? 900_000_000n - 89_000_000n * (second/9n)
-    : (schedule === 'exact-finish' ? 899_999_920n : 900_000_000n) - 9_888_888n * second;
-  const interval=schedule==='nine-second'?9:1;
-  const nextStepSeconds=elapsedSeconds>=90?null:interval-elapsedSeconds%interval;
-  const feeDenominator = schedule === 'target' ? 9000n : 1_000_000_000n;
+  if (!Number.isInteger(slippageBps) || slippageBps < 0 || slippageBps >= 10_000)
+    throw RangeError('Invalid slippage');
+  const rate=launchRate(elapsedSeconds,schedule);
+  const {feeNumerator,feeDenominator}=rate;
   const feeLamports = ceil(spendLamports * feeNumerator, feeDenominator);
   const netLamports = spendLamports - feeLamports;
   const idealNumerator = tokenReserveUnits * netLamports;
@@ -44,13 +55,12 @@ export function previewBuy({
   const shortfall = idealNumerator - expectedUnits * quoteReserveLamports;
   return Object.freeze({
     executable:false, schedule, spendLamports, quoteReserveLamports, tokenReserveUnits,
-    elapsedSeconds, nextStepSeconds, remainingSeconds:Math.max(0, 90 - elapsedSeconds), slippageBps,
-    feeNumerator, feeDenominator, feePercent:Number(feeNumerator * 100n) / Number(feeDenominator),
+    elapsedSeconds, slippageBps, ...rate,
     // Round display upwards. The ceiling check uses the exact lamport ratio.
     effectiveFeePercent:Number(ceil(feeLamports * 100_000_000n,spendLamports)) / 1_000_000,
     feeLamports, netLamports, expectedUnits, minimumUnits,
     marketFdvLamports:ceil(SUPPLY * quoteReserveLamports, tokenReserveUnits),
-    entryFdvLamports:ceil(SUPPLY * spendLamports, expectedUnits),
+    entryFdvLamports:entryFdv(spendLamports,expectedUnits),
     impactPercent:Number(ceil(shortfall * 100_000_000n, idealNumerator)) / 1_000_000,
   });
 }

@@ -60,3 +60,7 @@ e3dfa58b verified remotely. [Founding operator](../platform/studio/operators/fou
 ### Large Earn cohorts · 02:16
 
 7d3db897 verified on origin, no push workflow runs or status entries for that head. A 2,400-entry review exceeded the prior 1 MiB event limit. [Paged local storage](../platform/studio/rewards/README.md) keeps a single atomic review/settlement decision. Malformed oversized inputs still fail before a journal write. Corrected a duplicate synthetic order in the first volume fixture. Three page tests, default 4,200 and STUDIO_VOLUME=10000 runs of `node --test platform/studio/rewards/cohort-capacity.spec.mjs` passed with interruption, recovery, rejection of altered evidence and 100 winners each. Largest run 30,007 events. Full replay uses memory, production scale remains unverified. Next close the QA-to-report gap.
+
+### Public launch experience · 02:21
+
+69c0ad78 verified remotely. A browser regression first reproduced the 90-second player stopping on its first callback. Corrected time units, verified delayed tick catch-up and full deadline, early cancellation, zero net spends, no age before a valid quote, original and refreshed FDV and output, mobile summary and exact decimal wrapping. The first large-number check exposed a 59% CSS cap at 320 px. Removed it for stacked rows. `pnpm --dir platform/site build:studio` and `test:studio` passed 4/4 at the new cut. [Launch checks](../platform/studio/launch/README.md) 18/18. Usage 20%. Next exercise full founder review, factual correction and aggregate reporting.
