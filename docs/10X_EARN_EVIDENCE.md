@@ -49,3 +49,7 @@ Run `node platform/studio/earn/qa.mjs` or open [Earn](http://127.0.0.1:4198/earn
 ### Capacity before review
 
 [Fixture-only dispatch rehearsal](../platform/studio/earn/dispatch/README.md) consumes the same blinded jobs, request schema and capture reader. It refuses to begin unless a synthetic allowance covers bounded attempts and one complete rerun, including currently excluded entries. A recorded response can be counted once. An unknown outcome holds the queue for reconciliation. The rehearsal cannot call a model, authorize payments or change a ledger. Token counts, rates, provenance and unsent declarations are assumptions. There is no paid benchmark, live account enforcement or queue durability.
+
+### Similarity screening before evaluation
+
+[Private local screen](../platform/studio/earn/integrity/README.md) binds short synthetic text and precomputed image fingerprints to the original admission, source table and exact 48-hour observations. It bounds candidate lists and refers crowded cases for review. It does not infer authorship or issue automatic exclusions. The 4,096-entry fixture limit is separate from the larger storage drill. Never silently split a real cohort into subsets that cannot see each other, rely on unverified fingerprints or bypass moderation.

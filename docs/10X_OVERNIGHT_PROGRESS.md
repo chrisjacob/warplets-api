@@ -96,3 +96,7 @@ af260d1b remotely verified. [Presale disclosure](../platform/studio/launch/READM
 ### Reviewed Earn arithmetic · 02:45
 
 fa2f9115 verified on origin. [Ranked examples](../platform/studio/earn/README.md) show only numeric winners, final policy and per-token awards. Aggregate draft rejects this extra detail. Earn, dispatch, example, server and reward tests 82/82. Strict studio build, Chromium 4/4, inspected 390 px. Repeated the 70,000-post drill with breakdown validation and restoration of every displayed award, 176 seconds and peak 2,413,160 KiB. Usage 23%. Next commit private review and connect the VM rehearsals on one mint.
+
+### Pre-scoring evidence · 02:46
+
+46745562 remotely verified. [Integrity exercise](../platform/studio/earn/integrity/README.md) requires explicit review of flagged items. Six cases passed with the 29 access and screening checks, including 512 shared templates with zero pair enumerations. Bounded synthetic evidence only. It does not automatically exclude a wallet. Next use a single isolated mint and synthetic escrow signer to measure whether approved payout amounts, initial liquidity and signed claims can reconcile on one VM. The signer remains a custody counterexample, never a production design.
