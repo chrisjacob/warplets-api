@@ -41,6 +41,7 @@ export function rehearseEscrow(config) {
   const byWallet=new Map(),byCard=new Map(),positions=[];
   let now=opensAt,phase='open',closedAt=null,launchAt=null,proof=null;
   let capacity={count:0,low:0n,high:0n},unresolved=0;
+  let pendingCards=0;
   let principal=0n,held=0n,paidToPool=0n,returned=0n,distributed=0n;
   const clears=()=>!unresolved&&clearsMinimum(capacity,terms);
   const expires=()=>Math.max(closedAt??deadline,policy.earliestActivation)+graceSeconds;
@@ -59,6 +60,7 @@ export function rehearseEscrow(config) {
     capacity={count:capacity.count+after.count-before.count,low:capacity.low+after.low-before.low,
       high:capacity.high+after.high-before.high};
     unresolved+=Number(ambiguous&&balance>0n)-Number(p.ambiguous&&p.committed>0n);
+    if(p.asset!==null)pendingCards+=Number(balance>0n)-Number(p.committed>0n);
     p.committed=balance;
     p.eligible=eligible;
     p.ambiguous=ambiguous;
@@ -74,7 +76,7 @@ export function rehearseEscrow(config) {
       const prior=byCard.get(identifier(asset));
       check(!policy.founding&&(!prior||(!prior.p&&prior.owner===wallet)),'Unavailable Card');
     }
-    const p={wallet,asset,committed:0n,eligible:true,ambiguous:false,sequence:0,paid:0n,claimed:0n};
+    const p={wallet,asset,changes:0,checked:false,committed:0n,eligible:true,ambiguous:false,sequence:0,paid:0n,claimed:0n};
     byWallet.set(wallet,p);
     if(asset!==null)byCard.set(asset,{p,owner:wallet});
     function change(sequence,amount,deposit) {
@@ -103,13 +105,15 @@ export function rehearseEscrow(config) {
 
   // This is a hypothesis of complete ordered Card notifications, not a Core
   // integration. Reacquisition is unresolved. Never infer a replacement right.
-  function transfer(asset,from,to) {
+  function ownershipChange(asset,from,to) {
     ensureOpen();
     const binding=byCard.get(identifier(asset));
-    check(binding&&binding.owner===identifier(from)&&from!==identifier(to),'Wrong Card transfer');
+    check(binding&&binding.owner===identifier(from)&&from!==to,'Wrong Card transfer');
     const {p}=binding;
     if(p) {
+      const changes=integer(p.changes+1,1);
       update(p,p.committed,false,to===p.wallet);
+      p.changes=changes;
       if(p.index===undefined) {
         // Transfer before first use releases the route for the new owner.
         // The old capability remains ineligible, even after a later return.
@@ -117,7 +121,30 @@ export function rehearseEscrow(config) {
         binding.p=null;
       }
     }
+    // A burn leaves a tombstone. No future owner can match it or reuse the route.
     binding.owner=to;
+  }
+  const transfer=(asset,from,to)=>ownershipChange(asset,from,identifier(to));
+  const burn=(asset,owner)=>ownershipChange(asset,owner,null);
+
+  // The lab supplies a hypothetical authenticated observation for one funded
+  // Card at the exact cutoff. No public caller can assert that evidence.
+  // Changes since funding catch an omitted round trip even when the owner
+  // matches. The counter itself is not a proof of complete chain history.
+  function confirmCardCut(observation) {
+    check(phase==='awaiting-cards','Card cutoff not pending');
+    const record=structuredClone(observation);
+    fields(record,['saleId','closedAt','asset','wallet','owner','changes']);
+    const binding=byCard.get(identifier(record.asset)),p=binding?.p;
+    check(record.saleId===policy.saleId&&record.closedAt===closedAt&&p&&p.committed>0n&&
+      !p.checked&&p.wallet===record.wallet&&binding.owner===record.owner&&p.changes===record.changes,
+      'Invalid Card cutoff');
+    p.checked=true;
+    pendingCards--;
+    if(!pendingCards)phase=settledPhase();
+  }
+  function settledPhase() {
+    return unresolved?'hold':clears()?'frozen':'refunding';
   }
   function seal(early) {
     check(phase==='open','Sale already sealed');
@@ -125,7 +152,7 @@ export function rehearseEscrow(config) {
       check(noticeAt!==null&&now>=noticeAt&&now<deadline&&clears(),'Early close unavailable');
     } else check(now>=deadline,'Deadline not reached');
     closedAt=early?now:deadline;
-    phase=now>=expires()?'refunding':unresolved?'hold':clears()?'frozen':'refunding';
+    phase=now>=expires()?'refunding':pendingCards?'awaiting-cards':settledPhase();
     return summary();
   }
 
@@ -135,7 +162,7 @@ export function rehearseEscrow(config) {
     check(requireTime(at)>=now,'Time regression');
     now=at;
     if(phase==='open'&&now>=deadline)seal(false);
-    if((phase==='frozen'||phase==='ready'||phase==='hold')&&now>=expires()) {
+    if((phase==='awaiting-cards'||phase==='frozen'||phase==='ready'||phase==='hold')&&now>=expires()) {
       phase='refunding';
       proof=null;
     }
@@ -213,13 +240,13 @@ export function rehearseEscrow(config) {
   }
   function summary() {
     return Object.freeze({phase,now,closedAt,launchAt,expiresAt:expires(),positions:positions.length,
-      qualified:capacity.count,unresolved,canClear:phase==='open'&&clears(),principal,held,paidToPool,returned,distributed,
+      qualified:capacity.count,unresolved,pendingCards,canClear:phase==='open'&&clears(),principal,held,paidToPool,returned,distributed,
       accepted:proof?.accepted??0n,...scope});
   }
   return Object.freeze({
     public:Object.freeze({policy,summary,position,proposeCheck,collect,
       allocation:wallet=>amounts(lookup(wallet))}),
     // Distinct, trusted roles in the local lab. No external callbacks.
-    advance,admit,transfer,earlyClose:()=>seal(true),atomicOpen,
+    advance,admit,transfer,burn,confirmCardCut,earlyClose:()=>seal(true),atomicOpen,
   });
 }

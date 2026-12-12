@@ -50,6 +50,10 @@ function exercise(name,rows) {
     if(eligible==='0')lab.transfer('boundCard',wallet,'newHolder');
   }
   lab.advance(deadline);
+  for(const [,wallet,,,eligible] of rows)if(eligible==='0') {
+    assert.equal(book.summary().phase,'awaiting-cards');
+    lab.confirmCardCut({saleId:name,closedAt:deadline,asset:'boundCard',wallet,owner:'newHolder',changes:1});
+  }
   const success=book.summary().phase==='frozen';
   let pages=0;
   if(success) {

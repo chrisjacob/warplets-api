@@ -41,6 +41,8 @@ const extended = [
   ['meteora/versioned/reserves.py'],
   ['vesting/replay.py'],
   ['vesting/replay.py', '--depth-14'],
+  ['escrow/vm/card-cut.py'],
+  ['escrow/vm/core-listener.py'],
 ];
 const args = process.argv.slice(2);
 if (args.length && (args.length !== 1 || !['--check', '--full'].includes(args[0]))) {

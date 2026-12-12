@@ -95,3 +95,29 @@ A recipient should never need to approve an incoming transfer in this push model
 This [separate timing control](vm/card-cut.py) reuses the [pinned Core mint setup](../meteora/eligibility/compare.py). A single buyer signs a single transfer. The VM simulates the transaction one second before the deadline, verifies that the original account remains untouched, then actually executes the same signed transaction one second after the deadline. The earlier simulated post-account equals the later executed post-account byte for byte. These are alternate histories. The transfer executed only once.
 
 The [model](vm/card-cut.mjs) uses the two different timings with 39 other funded wallets and one Card-dependent buyer. Moving before the close triggers a full 40 SOL refund. Moving after preserves a conditional 40 SOL acceptance. The late branch releases no funds. A verifier that reads only the later account would have the same input for two different correct answers. The signed transfer alone also lacks its execution order. A real program needs an authenticated cutoff and a complete record of relevant ownership changes. This experiment does not resolve ordering within the same slot.
+
+### Core listener availability
+
+```powershell
+& .\platform\studio\cards\probes\.local\lab\Scripts\python.exe -I -B platform/studio/escrow/vm/core-listener.py
+```
+
+The [SDK check](vm/core-listener.mjs) uses `@metaplex-foundation/mpl-core` 1.10.0 with Umi 0.8.10. The [local VM](vm/core-listener.py) uses solders 0.29.0 and [pinned images](../cards/probes/pins.json). Core program `CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d` had SHA-256 `7e033fd24ce189d9e7dc2600152c6c88ce80d662deeeb7ecc64f0c8437867cf7`. No live cluster identity was inferred.
+
+After minting a disposable Card, the collection update authority requested Transfer and Burn events together. The SDK round-tripped each instruction and decoded the controls. Each rejected registration left the Card and collection unchanged. Only the payer fee was charged.
+
+| Adapter | On the Card | On the collection |
+| --- | --- | --- |
+| LifecycleHook with CAN_LISTEN | NotAvailable, 0x17 | NotAvailable, 0x17 |
+| LinkedLifecycleHook with CAN_LISTEN | InvalidPluginAdapterTarget, 0x2e | NotAvailable, 0x17 |
+| Oracle with CAN_REJECT | Registered | Registered |
+
+The [published initializer](https://github.com/metaplex-foundation/mpl-core/blob/0d53d79286f8e179707ac1f0bcdd9db94a186c2e/programs/mpl-core/src/plugins/utils.rs#L307-L315) also rejects both hook types. The registration used an existing executable as a placeholder. No callback was installed or executed.
+
+Both [Oracle](https://www.metaplex.com/docs/smart-contracts/core/external-plugins/oracle) configurations reference the same mock account with an SDK-encoded V1 Pass result. Low-level transfer and burn without the extra account each failed with 0x22. The higher-level SDK builders added exactly one read-only, non-signing account. Both operations succeeded, first the original holder's transfer and then the new holder's burn. The Oracle account remained byte-identical throughout. That configuration supplies no ownership journal. An external writer, delegated transfers and marketplace integrations were outside this test.
+
+### Missing cutoff evidence
+
+The [local model](model.mjs) makes its dependency explicit. At close each Card-backed position with positive net funding needs one observation of the sale, cutoff, Card, original wallet, owner or burn and change count since first funding. Every observation must match the recorded timeline. Duplicate or inconsistent evidence cannot advance the book. A current owner alone cannot distinguish a round trip. One pending observation blocks certification and opening. At expiry the buyer can recover the full remaining balance even if all evidence providers disappear. No Card evidence is required from an unfunded position or a curated founding wallet.
+
+A burn permanently ends that Card route in the experiment. The buyer can still withdraw before close. Reacquisition remains unresolved. The lab supplies observations as a privileged test fixture. Neither the fields nor the counter can authenticate themselves. There is no public endpoint or signed owner override. Funding stays disabled until the evidence source and program enforcement are independently proved.

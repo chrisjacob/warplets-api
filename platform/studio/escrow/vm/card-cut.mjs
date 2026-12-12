@@ -16,16 +16,24 @@ function outcome(owner,when) {
   assert.equal(book.policy.deadline,deadline);
   for(let i=0;i<39;i++)lab.admit('holder'+i).deposit(0,SOL);
   lab.admit(entered,'bound').deposit(0,SOL);
+  const cut={saleId:book.policy.saleId,closedAt:deadline,asset:'bound',wallet:entered};
   lab.advance(when);
   if(when<deadline) {
     lab.transfer('bound',entered,owner);
     lab.advance(deadline);
+    assert.equal(book.summary().phase,'awaiting-cards');
+    lab.confirmCardCut({...cut,owner,changes:1});
     assert.equal(book.summary().phase,'refunding');
     assert.equal(book.collect(entered).quote,SOL);
     for(let i=0;i<39;i++)assert.equal(book.collect('holder'+i).quote,SOL);
     assert.equal(book.summary().held,0n);
   } else {
     assert.throws(()=>lab.transfer('bound',entered,owner),/closed/);
+    // A current account is insufficient. Only the synthetic historical
+    // observation represents the state at close in this alternate timeline.
+    assert.throws(()=>lab.confirmCardCut({...cut,owner,changes:1}),/Invalid Card cutoff/);
+    assert.equal(book.summary().phase,'awaiting-cards');
+    lab.confirmCardCut({...cut,owner:entered,changes:0});
     verifyAll(book);
     assert.equal(book.summary().phase,'ready');
     assert.equal(book.summary().held,40n*SOL);
