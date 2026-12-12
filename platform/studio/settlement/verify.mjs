@@ -19,10 +19,10 @@ function terms({mantissa,usdMicrosPerSol}) {
 
 // For a fixed denominator every row receives floor or ceiling. Conservation
 // fixes how many extras are needed. Two frontier rows certify their ordering.
-function rounding(label) {
-  let weakestWinner, strongestLoser;
+function rounding(label,frontier) {
   const ahead = (a,b) => a.rem > b.rem || (a.rem === b.rem && a.wallet < b.wallet);
   return (wallet,numerator,denominator,received) => {
+    let {weakestWinner,strongestLoser}=frontier;
     const floor = numerator / denominator;
     const row = {wallet, rem:numerator % denominator};
     if (received === floor) {
@@ -33,6 +33,8 @@ function rounding(label) {
     }
     check(!weakestWinner || !strongestLoser || ahead(weakestWinner,strongestLoser),
       label + ' remainder order');
+    frontier.weakestWinner=weakestWinner;
+    frontier.strongestLoser=strongestLoser;
   };
 }
 
@@ -51,28 +53,47 @@ function start(fields) {
   return {metadata,bounds,feasible,accepted,saturated,weight,cap,remaining};
 }
 
-export async function verify(buffers, expectedLedgerSha256) {
+// Shared streaming projection. The callback is synchronous. Matching these
+// hashes alone says nothing about whether the allocations are valid.
+export async function projectManifest(buffers, expectedLedgerSha256, visit) {
   check(typeof expectedLedgerSha256 === 'string' && /^[a-fA-F0-9]{64}$/.test(expectedLedgerSha256),
     'Supply an independent ledger SHA-256 digest');
   const ledger = createHash('sha256'), manifest = createHash('sha256');
   const allocationRows = createHash('sha256');
-  const quoteQuota = rounding('Quote'), tokenQuota = rounding('Token');
-  let spec, prior = '', count = 0, qualifying = 0;
-  let capacity = 0n, nextCapacity = 0n, saturatedCount = 0n, remainingWeight = 0n;
-  let funded = 0n, refunds = 0n, proceeds = 0n, distributed = 0n;
+  let first=true;
   for await (const fields of lines(buffers)) {
-    manifest.update(encode(fields));
-    if (!spec) {
-      spec = start(fields);
-      ledger.update(encode([spec.metadata.mantissa?PRECISE_SOURCE:SOURCE,...fields.slice(1,5)]));
-      continue;
+    // Reconstruct the exact original bytes, even for invalid non-ASCII rows.
+    const line=encode(fields);
+    manifest.update(line,'latin1');
+    if (first) {
+      const metadata=header(fields,RESULT);
+      ledger.update(encode([metadata.mantissa?PRECISE_SOURCE:SOURCE,...fields.slice(1,5)]));
+    } else {
+      check(fields.length === 6, 'Invalid allocation row');
+      allocationRows.update(line,'latin1');
+      ledger.update(encode(fields.slice(0,3)),'latin1');
     }
+    visit(fields,first,line);
+    first=false;
+  }
+  const snapshot = ledger.digest('hex');
+  check(snapshot === expectedLedgerSha256.toLowerCase(), 'Ledger digest mismatch');
+  return {ledgerSha256:snapshot,manifestSha256:manifest.digest('hex'),allocationSha256:allocationRows.digest('hex')};
+}
+
+// Internal arithmetic only. Saved state must come from a previously verified
+// checkpoint pinned outside the submitted data. Discard the object on error.
+export function allocationWitness(headerFields, saved={}) {
+  const spec=start(headerFields);
+  const quote=structuredClone(saved.quote??{}),token=structuredClone(saved.token??{});
+  const quoteQuota = rounding('Quote',quote), tokenQuota = rounding('Token',token);
+  let {prior='',count=0,qualifying=0,capacity=0n,nextCapacity=0n,saturatedCount=0n,remainingWeight=0n,
+    funded=0n,refunds=0n,proceeds=0n,distributed=0n}=saved;
+  function add(fields) {
     check(fields.length === 6, 'Invalid allocation row');
-    allocationRows.update(encode(fields));
     const {wallet,committed,eligible} = entry(fields, prior);
     prior = wallet;
-    count++;
-    ledger.update(encode(fields.slice(0,3)));
+    check(++count<=MAX_ROWS,'Too many rows');
     const {bounds,accepted,cap,weight,remaining} = spec;
     check(!committed || (committed >= bounds.low && committed <= bounds.high), 'Commitment outside terms');
     const amount = natural(fields[3]), refund = natural(fields[4]), tokens = natural(fields[5]);
@@ -89,7 +110,7 @@ export async function verify(buffers, expectedLedgerSha256) {
     }
     if (!accepted || !eligible || !committed) {
       check(!amount && !tokens, 'Unfunded allocation');
-      continue;
+      return;
     }
     const product = committed * remaining;
     if (product > cap * weight) {
@@ -101,8 +122,15 @@ export async function verify(buffers, expectedLedgerSha256) {
     }
     tokenQuota(wallet,amount * SALE,accepted,tokens);
   }
-  const snapshot = ledger.digest('hex');
-  check(snapshot === expectedLedgerSha256.toLowerCase(), 'Ledger digest mismatch');
+  function checkpoint() {
+    return {prior,count,qualifying,capacity,nextCapacity,saturatedCount,remainingWeight,
+      funded,refunds,proceeds,distributed,quote:structuredClone(quote),token:structuredClone(token)};
+  }
+  return {add,checkpoint,finish:()=>finish(spec,checkpoint())};
+}
+
+function finish(spec,{count,qualifying,capacity,nextCapacity,saturatedCount,remainingWeight,
+  funded,refunds,proceeds,distributed}) {
   const {metadata,bounds,feasible,accepted,saturated,weight,cap} = spec;
   // Within one cap bucket capacity is constant. In later buckets capacity(q)/q
   // is non-increasing, so ruling out the next bucket rules out every later one.
@@ -114,6 +142,14 @@ export async function verify(buffers, expectedLedgerSha256) {
   check(proceeds === accepted && funded === refunds + accepted, 'Quote conservation failure');
   check(distributed === (accepted ? SALE : 0n), 'Token conservation failure');
   return {...metadata, count, qualifying, feasible, accepted, funded, refunds, tokens:distributed,
-    success:accepted > 0n, ledgerSha256:snapshot, manifestSha256:manifest.digest('hex'),
-    allocationSha256:allocationRows.digest('hex'), executable:false};
+    success:accepted > 0n};
+}
+
+export async function verify(buffers, expectedLedgerSha256) {
+  let witness;
+  const digests=await projectManifest(buffers,expectedLedgerSha256,(fields,first)=>{
+    if (first) witness=allocationWitness(fields);
+    else witness.add(fields);
+  });
+  return {...witness.finish(),...digests,executable:false};
 }

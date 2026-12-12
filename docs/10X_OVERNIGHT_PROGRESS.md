@@ -72,3 +72,7 @@ e3dfa58b verified remotely. [Founding operator](../platform/studio/operators/fou
 ### Seven days of Earn load · 02:32
 
 91f692f3 verified on origin. Repeated [cohort-capacity.spec.mjs](../platform/studio/rewards/README.md) at 4,200 entries and STUDIO_VOLUME=70000 with a 3,456 MiB Node heap limit. Both passed interruption, complete replay and tamper checks. The full week had 10,000 repeat wallets, 90,007 events and 100 winners, 159 seconds and peak 2,586,852 KiB RSS. Local in-memory synthetic data only. Keep this off request paths. Usage 21%. Next exercise withdrawals, pending activation and claim timing in the local launch preview.
+
+### Interrupted private presale review · 02:33
+
+ebdc7f99 verified on origin. [Resumable verifier](../platform/studio/settlement/resume/README.md) independently pins source, proposal, page sequence and trusted checkpoint. Reviewed changes to the shared arithmetic and repeated both sets of settlement tests, 25/25. The 100,000-wallet synthetic run retained original digests through 782 pages, largest checkpoint 1,324 bytes. Requires a trusted tip across processes. This makes no claim about contract feasibility. Next connect the same sale model to the local UI.
