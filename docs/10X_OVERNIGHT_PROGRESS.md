@@ -47,3 +47,7 @@ e3dfa58b verified remotely. [Founding operator](../platform/studio/operators/fou
 ### Principal and reward custody · 02:08
 
 18d9b474 verified remotely. [Stake rehearsal](10X_STAKE_EVIDENCE.md). `node --test platform/studio/stake-lab/scenario.test.mjs` 2/2. Repeated isolated `python -I -u platform/studio/stake-lab/replay.py`. Reconciled 18 signed local movements, 49,506,578.947368420 tokens paid, 493,421.052631579 burned and one atom retained. Four negative transactions, exact duplicate rejection and recovery without resend. In noncommitting simulations an authorized account owner could exceed a participant's principal and send a second signed payout. The model rejected both. No safe custody or independent exit proved. Next verify execution-time launch protections and actual slippage boundaries.
+
+### Signed purchase controls · 02:10
+
+4d591731 verified remotely. Ran the isolated VM `-I -u platform/studio/meteora/buy/replay.py` twice with [expanded final controls](../platform/studio/meteora/buy/README.md). One-atom minimum, competing purchase, expired blockhash and exact replay failed safely. The VM also filled two expired app reviews, two purchases above the approved fee cap and a newly signed repeat. No production execution allowed. The legacy reference run has passed the first large recovery scenario. Weekly usage 18%. Next fix a journal limit that can prevent large Earn reviews, plus independent price and identity checks.
