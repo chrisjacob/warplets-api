@@ -60,3 +60,7 @@ pnpm --dir platform/studio/meteora install --frozen-lockfile --ignore-scripts
 node --no-addons platform/studio/claims/capture.mjs
 .\platform\studio\cards\probes\.local\lab\Scripts\python.exe -I -u platform/studio/claims/replay.py
 ```
+
+### Independent rent check
+
+The LiteSVM rent schedule above differs materially from public devnet. On 12 December 2026 around 14:17 UTC with genesis verified and finalized slot 532290067 just before the reads, [getMinimumBalanceForRentExemption](https://solana.com/docs/rpc/http/getminimumbalanceforrentexemption) returned 375,950, 540,750, 746,750 and 754,475 lamports for 18, 82, 162 and 165 bytes respectively. At the 18-byte value, 10,000 claim accounts would require 3.7595 test SOL, before other accounts and fees. Neither the simulator nor devnet is a mainnet quote. See the [manual Devnet funding attempt](10X_BURN_EVIDENCE.md).

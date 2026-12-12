@@ -82,3 +82,7 @@ Independent verifier 4298db66 verified on origin. [Claim evidence](10X_CLAIM_EVI
 ## Wallet safety · 01:17
 
 Claims 7520976e pushed. Signed login and revocation now handle stale tabs, user cancellation, expiry and rank lookup races. Cookie isolation and the original auth handler remain intact. `pnpm --dir platform/site build:studio` passed. `node --test platform/studio/server.test.mjs platform/server/auth.test.mjs` 14/14 and `pnpm --dir platform/site test:studio` 3/3 passed with two Chromium sessions. Without BroadcastChannel or Web Locks the UI relies on focus, expiry and server checks. Account 9% used. Next record the actual public devnet result and follow up on cross-week Earn QA findings.
+
+## Devnet attempt · 01:18
+
+Wallet 0821a752 verified on origin. [Probe and evidence](10X_BURN_EVIDENCE.md) includes the initial unexpected empty-payer error and fail-closed adjustment. `node --no-addons platform/studio/burn/devnet.probe.mjs --offline` passed, `node --test platform/studio/burn/verify.test.mjs` 5/5. With the explicit manual flag on verified Devnet the signed empty-payer simulation was rejected at slot 532289919, then the single requestAirdrop returned HTTP 410. No funded simulation, landed transaction or signature. Do not retry automatically. At [Devnet rent](10X_CLAIM_EVIDENCE.md) 10,000 claim accounts would require 3.7595 test SOL. Different schedule from local, neither is a mainnet quote. Next fix QA binding and multi-week recovery.
