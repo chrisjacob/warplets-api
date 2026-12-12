@@ -38,3 +38,19 @@ test('the adjacent exponential factors miss the exact endpoint in every period c
     assert.ok(above>10_000_000 && below<10_000_000);
   }
 });
+
+test('the three native options in the browser match every SDK sample',async()=>{
+  const {previewBuy}=await import('../../launch/quote.mjs');
+  const mapping={'exact-10':'nine-second','sdk-90':'sdk','exact-end':'exact-finish'};
+  const rows=candidates().filter(c=>mapping[c.name]);
+  assert.equal(rows.length,3);
+  for(const row of rows) {
+    for(const [time,rate] of Object.entries(row.rates)) {
+      const q=previewBuy({spendLamports:1_000_000_000n,quoteReserveLamports:120_000_000_000n,
+        elapsedSeconds:Number(time),schedule:mapping[row.name]});
+      assert.equal(q.feeNumerator,BigInt(rate));
+      assert.equal(q.feeDenominator,1_000_000_000n);
+      assert.equal(q.feeLamports,BigInt(rate));
+    }
+  }
+});

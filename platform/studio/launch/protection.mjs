@@ -1,6 +1,6 @@
 // Synthetic evidence only. The caller supplies trusted, timestamped snapshots of
 // a single active, full-range pool. This file cannot approve, sign or send a swap.
-import {previewBuy} from './quote.mjs';
+import {previewBuy, schedules} from './quote.mjs';
 
 function check(ok, reason) {
   if (!ok) throw RangeError(reason);
@@ -17,7 +17,7 @@ function snapshot(market, nowMs) {
     time(observedMs) && time(nowMs) && observedMs <= nowMs, 'invalid-observation');
   check(observedMs >= activationMs, 'preactivation');
   check(market.active === true && market.dynamicFee === false && market.compoundingFeeBps === 5000 &&
-    ['target', 'sdk'].includes(schedule) && typeof tokenReserveUnits === 'bigint', 'unsupported-pool');
+    schedules.includes(schedule) && typeof tokenReserveUnits === 'bigint', 'unsupported-pool');
   return Object.freeze({poolId, activationMs, observedMs, contextSlot, blockHeight, schedule,
     quoteReserveLamports, tokenReserveUnits});
 }
@@ -43,8 +43,8 @@ export function reviewBuy(market, {
   check(typeof acknowledged === 'boolean' && (maxFeeBps === 100 || acknowledged), 'acknowledgement-required');
   check(height(lastValidBlockHeight) && source.blockHeight <= lastValidBlockHeight, 'expired-blockhash');
   const quote = price(source, spendLamports, slippageBps, maxFeeBps);
-  const expiresMs = quote.remainingSeconds
-    ? source.activationMs + 1000 * (quote.elapsedSeconds + 1)
+  const expiresMs = quote.nextStepSeconds!==null
+    ? source.activationMs + 1000 * (quote.elapsedSeconds + quote.nextStepSeconds)
     : source.observedMs + 15_000;
   check(nowMs < expiresMs, 'stale-quote');
   const limits = Object.freeze({source, spendLamports, slippageBps, maxFeeBps, acknowledged,

@@ -1,6 +1,8 @@
 // Browser-safe illustration. This module does not authorize or prepare trades.
+// Native schedules are explicit alternatives for comparison, never defaults.
 import {RESERVES, SUPPLY} from '../economics.mjs';
 
+export const schedules=Object.freeze(['target','sdk','nine-second','exact-finish']);
 const U64 = (1n << 64n) - 1n;
 const ceil = (n,d) => (n + d - 1n) / d;
 
@@ -19,13 +21,17 @@ export function previewBuy({
   }
   if (!Number.isSafeInteger(elapsedSeconds) || elapsedSeconds < 0 ||
       !Number.isInteger(slippageBps) || slippageBps < 0 || slippageBps >= 10_000 ||
-      !['target', 'sdk'].includes(schedule)) {
+      !schedules.includes(schedule)) {
     throw RangeError('Invalid launch time, slippage or schedule');
   }
   const second = BigInt(Math.min(elapsedSeconds, 90));
   // Exact target rate (8100 - 89t) / 9000. The SDK truncates the reduction
   // factor first, leaving 1.000008% after 90 steps. Never compare rounded UI rates.
-  const feeNumerator = schedule === 'target' ? 8100n - 89n * second : 900_000_000n - 9_888_888n * second;
+  const feeNumerator = schedule === 'target' ? 8100n - 89n * second
+    : schedule === 'nine-second' ? 900_000_000n - 89_000_000n * (second/9n)
+    : (schedule === 'exact-finish' ? 899_999_920n : 900_000_000n) - 9_888_888n * second;
+  const interval=schedule==='nine-second'?9:1;
+  const nextStepSeconds=elapsedSeconds>=90?null:interval-elapsedSeconds%interval;
   const feeDenominator = schedule === 'target' ? 9000n : 1_000_000_000n;
   const feeLamports = ceil(spendLamports * feeNumerator, feeDenominator);
   const netLamports = spendLamports - feeLamports;
@@ -38,7 +44,7 @@ export function previewBuy({
   const shortfall = idealNumerator - expectedUnits * quoteReserveLamports;
   return Object.freeze({
     executable:false, schedule, spendLamports, quoteReserveLamports, tokenReserveUnits,
-    elapsedSeconds, remainingSeconds:Math.max(0, 90 - elapsedSeconds), slippageBps,
+    elapsedSeconds, nextStepSeconds, remainingSeconds:Math.max(0, 90 - elapsedSeconds), slippageBps,
     feeNumerator, feeDenominator, feePercent:Number(feeNumerator * 100n) / Number(feeDenominator),
     // Round display upwards. The ceiling check uses the exact lamport ratio.
     effectiveFeePercent:Number(ceil(feeLamports * 100_000_000n,spendLamports)) / 1_000_000,

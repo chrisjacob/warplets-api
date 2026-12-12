@@ -37,3 +37,11 @@ The deterministic [stress run](stress.mjs) simulated 100 overlapping 0.2 SOL req
 | Simulated transaction failure | 62 |
 
 Of 9,100 attempts, 42 filled attempts reconciled after delayed responses and 66 duplicate fill observations were ignored. Virtual wallet p50/p95/p99 delays were 421/1896/2018 ms, RPC delays 106/1186/1231 ms and total scheduled delays 813/2310/3080 ms. These are chosen fixtures. One local run measured 15,540 synchronous checks at 12.1/18.8/30.0 µs p50/p95/p99, 228 ms overall. Timings vary by host. No chain latency, market demand, validator concurrency, execution reliability or devnet performance can be inferred from these samples.
+
+## Interactive decision rehearsal
+
+The [local simulator](http://127.0.0.1:4198/memes#trading) keeps the original target as the example default. In addition to the SDK endpoint mismatch, it can compare nine-second steps with exact endpoints and a one-second candidate starting at 89.999992%. See the [pinned program comparison](../meteora/schedule/README.md). No candidate is approved for deployment. The optional 90-second playback uses monotonic elapsed time, has no network dependency and stops when the user withdraws acknowledgement. It never prompts a wallet.
+
+[Rehearsal](rehearse.mjs) exercises the same non-executable protection checks as the stress suite. A 500 ms observation, 3 s wallet delay, competing 6 SOL buy, declined prompt, blockhash expiry, 16 s delay and lost response are synthetic scenarios. No actual user approval or network simulation is inferred. Expiry uses the next fee step, or 15 seconds after the end. A delayed response cannot grant permission to reissue the order.
+
+Run `node --test platform/studio/launch/*.test.mjs platform/studio/launch-qa/*.test.mjs` and optionally `node --no-addons --test platform/studio/meteora/schedule/schedules.probe.mjs`. Each sample from all three native comparisons is cross-checked against the SDK, including the late time points.

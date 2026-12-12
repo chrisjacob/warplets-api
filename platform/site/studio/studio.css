@@ -163,3 +163,10 @@ footer .link{margin:0 0 0 auto}
 .print[aria-pressed=true]:after{content:"✓";position:absolute;bottom:9%;right:8%;font:900 16px/1 system-ui}
 @media(max-width:850px){.archive .jump{display:inline-flex}.archive .edition-stats{margin-top:8px}.archive .box .jump{margin-top:0}}
 @media(max-width:420px){.archive dl div{padding:10px 0}.archive .deck{gap:11px}}
+
+.fee-box{font-variant-numeric:tabular-nums}
+.fee-compare{margin-top:18px}
+.fee-compare dl{margin:8px 0 0}
+.fee-compare dt,.fee-compare dd{font-size:15px}
+.box .simulation-outcome{border-left:2px solid var(--green);padding-left:14px;line-height:1.45}
+@media(min-width:851px) and (max-width:1080px){.fee-box{padding:20px}.fee-box dl div{gap:6px}.fee-box dd,.fee-box dt{font-size:14px}}

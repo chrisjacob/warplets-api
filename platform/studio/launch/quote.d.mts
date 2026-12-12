@@ -1,4 +1,5 @@
-export type LaunchSchedule = 'target' | 'sdk';
+export type LaunchSchedule = 'target' | 'sdk' | 'nine-second' | 'exact-finish';
+export const schedules: ReadonlyArray<LaunchSchedule>;
 export interface PreviewInput {
   spendLamports: bigint;
   quoteReserveLamports: bigint;
@@ -14,6 +15,7 @@ export type PreviewBuy = Readonly<Required<PreviewInput> & {
   feeNumerator: bigint;
   feeDenominator: bigint;
   remainingSeconds: number;
+  nextStepSeconds: number | null;
   feeLamports: bigint;
   netLamports: bigint;
   expectedUnits: bigint;

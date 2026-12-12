@@ -130,3 +130,7 @@ Archive ef7563db verified remotely. [Preview links](../platform/studio/README.md
 ## Secondary data · 01:31
 
 Browse UI 276f88f4 pushed. [Provider evidence](10X_MARKET_EVIDENCE.md) covers Solana Core indexing, program identity, optional Launchpad, conditionally supported collection paths and royalties. `node --test --test-reporter=spec platform/studio/market/*.test.mjs` 7/7 passed. `pnpm --dir platform/site build:studio` and `node --test platform/site/tests/studio.browser.mjs` passed with fresh, stale and absent market evidence. No fixture link, listing, royalties, partnership or live provider access. Market samples are separate from the launch history. Next broad legacy integration checks, protection and protocol register.
+
+## Interactive protection · 01:36
+
+Marketplace ec074b4e verified on origin. Local monotonic playback, fee comparison, expiry, input and stale-output controls in [launch](../platform/studio/launch/README.md). Protected examples use the same guards as stress checks. `node --no-addons --test platform/studio/meteora/schedule/schedules.probe.mjs platform/studio/launch/*.test.mjs platform/studio/launch-qa/*.test.mjs` 22/22 passed, including cross-check of every SDK sample for three candidates. Studio strict build and responsive browser suite passed. Broad reference suite in progress. Account usage 13%. Next verify opening precision and signed evidence.
