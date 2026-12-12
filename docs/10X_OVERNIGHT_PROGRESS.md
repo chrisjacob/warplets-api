@@ -39,3 +39,7 @@ e3dfa58b verified remotely. [Founding operator](../platform/studio/operators/fou
 ### Founding integration · 02:05
 
 78c34784 verified remotely. `node --test platform/studio/settlement/*.test.mjs platform/studio/activation/*.test.mjs` passed 22/22. Fresh private VM `activation/replay.py --founding --example` and both [review CLIs](10X_ACTIVATION_EVIDENCE.md) passed. The captures have separate mint, pool and proof pins. A regular receipt or missing notice cannot release the founding simulation. The model trusts synthetic publication. Production approval remains blocked. Weekly usage 18%. Next verify principal custody, replay safety and launch protection.
+
+### Draw recovery · 02:07
+
+17b88d09 remotely verified. [Recovery notes](../platform/studio/cards/recovery/README.md). Persist one canonical intent before the reveal, retain independent digests, simulate the sole permitted journal successor and reconcile interrupted commits. Proof, ownership and prefix conflicts fail closed. `node platform/studio/check.mjs probes` passed 50/50 including seven new cases. Other writer, late history, payment authority and fair publication remain outside this offline proof. Next checkpoint Stake and test execution-time purchase limits.
