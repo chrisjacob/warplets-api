@@ -42,3 +42,7 @@ Launch rehearsal 3e61e264 pushed. See [runbook](../platform/studio/README.md). S
 ## Core local program rehearsal · 00:59
 
 UI checkpoint 0c11b68b pushed. [Core register](10X_CORE_EVIDENCE.md) records exact versions, hashes and reproduction. `pnpm --dir platform/studio/cards/probes test` passed 3/3. Independent repeat of `.local/lab/Scripts/python.exe -I replay.py` from probes passed with pinned program images. 1,000 synthetic mints from 100 signers, 1,001st rejected, unchanged ten lifetime limit across groups and transfer, direct payment and two metadata writes rolled back together on error. Metered costs, live marketplace, immutable authority, fair ordering and production claims unverified. No devnet signatures. Next work on Card and Stake reserve replay and Earn integration.
+
+## Card and Stake accounting · 01:03
+
+Core checkpoint 87732c1f verified remotely. `node --test platform/studio/rewards/book.test.mjs` 8/8 passed, including 500 deterministic weight changes compared to exact rational accrual, transfers and retirement, failed index changes, first 12h, founder, partial/full unstake, empty pools, credit replay and reactivation. RewardBook uses checked fixture observations and Q128 accounting per reserve, recording idle amounts owed for burn separately from rounding. It does not authenticate external liquid balances or sign payouts. Latest account 6% used. Next persist and recover events atomically in fresh local SQLite and connect synthetic read models.

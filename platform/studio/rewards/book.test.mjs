@@ -1,0 +1,226 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { RewardBook, encodeEvent, decodeEvent } from './book.mjs';
+import { Pool } from './pool.mjs';
+import { DAY, RESERVES, TOKEN, SUPPLY, budget, emissionEnd, emitted } from '../economics.mjs';
+
+const start=Date.parse('2026-12-13T15:00:00Z')/1000;
+const second=start+31*DAY;
+const end=emissionEnd(start);
+const price=10_000_000n;
+const founder='J';
+const hash=s=>createHash('sha256').update(s).digest('hex');
+const traits={model:'A',backdrop:'B',symbol:'C'};
+const fields=(wallet,amount,meme='one')=>({wallet,amount,meme});
+function fixture() {
+  let slot=1;
+  const book=new RewardBook({founder});
+  const events=[];
+  const make=(kind,at,value={})=>({kind,at,eventId:'event'+slot,slot:slot++,order:0,...value});
+  function run(kind,at,value) {
+    const event=make(kind,at,value);
+    const receipt=book.apply(event);
+    events.push(event);
+    return receipt;
+  }
+  const open=(id,at,founding=false)=>run('open',at,{id,founding,priceLamports:price,...(founding?{opensAt:at}:{})});
+  const launch=(id,at,successful=true)=>run('launch',at,{id,successful});
+  const mint=(id,assetId,at,ticket=0,owner='Alice')=>run('mint',at,{id,assetId,owner,paidLamports:price,
+    draw:{proofId:hash(assetId),ticket,attributes:traits}});
+  const credit=(wallet,amount,at=start)=>run('credit',at,{...fields(wallet,amount),evidence:'tx'+slot,source:'claimed-presale'});
+  const claim=(assetId,amount,at,version=1,wallet='Alice')=>run('claimCard',at,{...fields(wallet,amount),assetId,version});
+  open('one',start-1,true);
+  return {book,run,open,launch,mint,credit,claim,events,make};
+}
+function conserved(pool) {
+  assert.equal(pool.reserve,pool.future+pool.paid+pool.claimable+pool.roundingReserve+pool.toBurn);
+  assert.equal(pool.accrued,pool.earned+pool.roundingReserve+pool.toBurn);
+  assert.equal(pool.paid+pool.claimable,pool.earned);
+}
+test('pending founding mint, failed attempt, then prospective accrual after actual launch',()=>{
+  const {book,launch,mint}=fixture();
+  mint('one','A',start-1);
+  launch('one',start,false);
+  assert.equal(book.latestIndex,0);
+  assert.throws(()=>book.audit('one',start),/No successful/);
+  launch('one',second);
+  assert.equal(book.cardBalance('one','A',second).claimable,0n);
+  assert.equal(book.cardBalance('one','A',second+1).claimable,emitted('cards',second,second+1));
+  assert.equal(book.audit('one',emissionEnd(second)).cards.earned,RESERVES.cards);
+  assert.equal(book.audit('one',emissionEnd(second)).stake.toBurn,RESERVES.stake);
+});
+
+test('zero-weight burn before mint, all active memes during 12h gap, independent token denominators',()=>{
+  const {book,launch,mint,open}=fixture();
+  launch('one',start);
+  mint('one','A',start+DAY,500); // 2X
+  const idle=budget('cards',start,start,start+DAY);
+  assert.equal(book.audit('one',second).cards.toBurn,idle);
+  open('two',second);
+  launch('two',second);
+  const delayed=second+DAY/2;
+  assert.throws(()=>mint('two','B',delayed-1),/unavailable/);
+  mint('two','B',delayed,500);
+  for(const [meme,activation,empty] of [['one',start,idle],['two',second,0n]]) {
+    const gap=emitted('cards',activation,delayed)-empty;
+    assert.equal(book.cardBalance(meme,'A',delayed).earned,gap);
+    assert.equal(book.cardBalance(meme,'B',delayed).earned,0n);
+    const later=delayed+DAY;
+    const after=budget('cards',activation,delayed,later);
+    assert.equal(book.cardBalance(meme,'A',later).earned,gap+after/2n);
+    assert.equal(book.cardBalance(meme,'B',later).earned,after/2n);
+    conserved(book.audit(meme,later).cards);
+  }
+  open('failed',second+DAY);
+  launch('failed',second+DAY,false);
+  assert.equal(book.latestIndex,2);
+  open('three',second+2*DAY);
+  launch('three',second+2*DAY);
+  assert.equal(book.cardBalance('two','A',second+3*DAY).weight,0n);
+  assert.equal(book.cardBalance('three','B',second+3*DAY).earned,emitted('cards',second+2*DAY,second+3*DAY));
+});
+
+test('NFT claim before and after transfer and retirement uses current owner, version and lifetime paid',()=>{
+  const {book,run,launch,mint,open,claim}=fixture();
+  launch('one',start);
+  mint('one','A',start);
+  const due=book.cardBalance('one','A',second).claimable;
+  claim('A',due/3n,second);
+  open('two',second);
+  launch('two',second);
+  run('transfer',second,{assetId:'A',from:'Alice',to:'Bob',version:1});
+  assert.throws(()=>claim('A',1n,second,1),/Owner/);
+  assert.throws(()=>claim('A',1n,second,1,'Bob'),/version/);
+  assert.equal(book.cardBalance('one','A',end).earned,due);
+  const remaining=due-due/3n;
+  const receipt=claim('A',remaining,end,2,'Bob');
+  assert.equal(book.stakeBalance('one','Bob',end).liquid,remaining);
+  assert.throws(()=>claim('A',1n,end,2,'Bob'),/Insufficient/);
+  assert.equal(book.cardBalance('one','A',end).claimable,0n);
+  assert.equal(receipt.latestIndex,2);
+  const audit=book.audit('one',end);
+  assert.equal(audit.cards.toBurn,RESERVES.cards-due);
+  conserved(audit.cards);
+});
+
+test('inactive pair upgrade reactivates primary only, without retroactive or pre-mint accrual',()=>{
+  const {book,launch,mint,run,open}=fixture();
+  launch('one',start);
+  mint('one','A',start);
+  mint('one','B',start);
+  open('two',second);launch('two',second);
+  const at=second+DAY;
+  const before=book.cardBalance('one','A',at);
+  assert.equal(before.weight,0n);
+  const pair={primary:'A',secondary:'B',owner:'Alice',primaryVersion:1,secondaryVersion:1,
+    paidUsd:1n,draw:{proofId:hash('upgrade'),ticket:0}};
+  assert.throws(()=>run('upgrade',at,{...pair,paidUsd:2n}),/fee/);
+  assert.deepEqual(book.cardBalance('one','A',at),before);
+  run('upgrade',at,pair);
+  assert.equal(book.cardBalance('two','A',at).weight,2n);
+  assert.equal(book.cardBalance('two','B',at).weight,0n);
+  assert.equal(book.audit('two',at).cards.toBurn,emitted('cards',second,at));
+  assert.equal(book.cardBalance('one','A',at+DAY).earned,before.earned+budget('cards',start,at,at+DAY));
+  assert.equal(book.cardBalance('one','B',at+DAY).earned,before.earned);
+  conserved(book.audit('one',end).cards);
+});
+
+test('claimed principal only, founder disclosure, partial and full unstake, empty intervals and reward restake',()=>{
+  const {book,run,launch,mint,credit}=fixture();
+  launch('one',start);
+  mint('one','A',start,999,founder); // 10X has no influence on Stake
+  assert.throws(()=>run('stake',start,fields('A',1n)));
+  assert.throws(()=>run('credit',start,{...fields('A',1n),source:'unvested',evidence:'p'}));
+  const at=start+DAY;
+  credit(founder,2n*TOKEN,at);
+  credit('A',6n*TOKEN,at);
+  run('stake',at,fields(founder,2n*TOKEN));
+  run('stake',at,fields('A',6n*TOKEN));
+  assert.throws(()=>run('stake',at,fields('A',1n)));
+  const checkpoint=at+DAY;
+  const interim=book.audit('one',checkpoint);
+  const gross=budget('stake',start,at,checkpoint);
+  assert.ok(interim.founder.founder);
+  assert.ok(gross/4n-interim.founder.earned<=1n);
+  assert.ok(gross*3n/4n-book.stakeBalance('one','A',checkpoint).earned<=1n);
+  run('unstake',checkpoint,fields('A',4n*TOKEN));
+  const later=checkpoint+DAY;
+  const amount=book.stakeBalance('one','A',later).claimable;
+  run('claimStake',later,fields('A',amount));
+  assert.throws(()=>run('claimStake',later,fields('A',1n)));
+  run('stake',later,fields('A',amount));
+  run('unstake',later,fields('A',2n*TOKEN+amount));
+  assert.throws(()=>run('unstake',later,fields('A',1n)));
+  run('unstake',later,fields(founder,2n*TOKEN));
+  const final=book.audit('one',end);
+  assert.equal(final.stake.weight,0n);
+  assert.equal(final.stake.toBurn,emitted('stake',start,at)+budget('stake',start,later,end));
+  assert.equal(final.liquid,8n*TOKEN+amount);
+  assert.throws(()=>run('stake',end,fields('A',1n)));
+  run('claimStake',end,fields(founder,final.founder.claimable));
+  conserved(book.audit('one',end).stake);
+});
+
+test('monotone replay, immutable receipts, no repeated funding evidence or retroactive balance',()=>{
+  const {book,run,make,events,credit,launch}=fixture();
+  launch('one',start);
+  const first=credit('A',TOKEN);
+  const entry=events.at(-1);
+  assert.equal(book.apply(entry),first);
+  assert.throws(()=>book.apply({...entry,amount:9n}),/Conflicting/);
+  assert.throws(()=>run('credit',start,{...fields('A',1n),source:'received',evidence:entry.evidence}),/already/);
+  assert.throws(()=>book.apply({...entry,eventId:'later'}),/ambiguous/);
+  assert.throws(()=>book.apply(make('stake',start,{...fields('A',1n),extra:'X'})),/fields/);
+  const stake=make('stake',start+DAY,fields('A',TOKEN));
+  book.apply(stake);
+  assert.throws(()=>book.stakeBalance('one','A',start));
+  const other=new RewardBook({founder});
+  for(const event of [...events,stake])other.apply(decodeEvent(JSON.parse(JSON.stringify(encodeEvent(event)))));
+  assert.deepEqual(other.audit('one',end),book.audit('one',end));
+});
+
+test('fixed-point accumulator matches exact rational reference within one atom, reads cannot harvest dust',()=>{
+  const pool=new Pool('stake',start);
+  const weights=new Map();
+  const claimed=new Map();
+  const exact=new Map();
+  let seed=251;
+  for(let step=0;step<500;step++) {
+    seed=(seed*48271)%2147483647;
+    const at=start+step*79;
+    const wallet=String(seed%7);
+    const weight=BigInt((seed%11))*TOKEN;
+    pool.setWeight(wallet,weight,at);
+    weights.set(wallet,weight);
+    const total=[...weights.values()].reduce((s,w)=>s+w,0n);
+    const delta=budget('stake',start,at,at+79);
+    for(const [key,balance] of weights) {
+      if (!total) continue;
+      const [numerator,denom]=exact.get(key)??[0n,1n];
+      const n=numerator*total + balance*delta*denom;
+      const d=total*denom;
+      let a=n,b=d;
+      while(b)[a,b]=[b,a%b];
+      exact.set(key,[n/a,d/a]);
+      const position=pool.position(key,at+79);
+      assert.ok(n/d>=position.earned && n/d-position.earned<=1n);
+      const paid=position.claimable/2n;
+      if (paid) pool.pay(key,paid,at+79);
+      claimed.set(key,paid+(claimed.get(key)??0n));
+      assert.equal(pool.position(key,at+79).paid,claimed.get(key));
+    }
+    conserved(pool.audit(at+79));
+  }
+  assert.throws(()=>pool.setWeight('over',SUPPLY+1n,end));
+  conserved(pool.audit(end));
+});
+
+test('external credit evidence cannot fund principal from ring-fenced reserves',()=>{
+  const {book,run,credit,launch}=fixture();
+  launch('one',start);
+  assert.throws(()=>credit('A',SUPPLY/100n+1n),/presale allocation/);
+  assert.throws(()=>run('credit',start,{...fields('A',RESERVES.earn+1n),source:'claimed-earn',evidence:'E'}),/Earn reserve/);
+  assert.throws(()=>run('credit',start,{...fields('A',SUPPLY),source:'received',evidence:'T'}),/encroach/);
+  assert.equal(book.audit('one',start).credited,0n);
+});
