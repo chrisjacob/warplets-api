@@ -351,3 +351,17 @@ fb57e1cd verified remotely. [Offline runner](../platform/studio/VM_CHECKS.md) ch
 ## Beneficiary consent · 03:46
 
 f864f2f3 verified remotely. Full VM suite with lost acknowledgement recovery passed 19/19 (215.5 s). [Stake](10X_STAKE_EVIDENCE.md) and the [founding continuation](../platform/studio/activation/community/README.md) now require both signatures on local principal and reward exits. Twelve targeted tests passed. Repeated both affected VMs, ten 375-byte exits and claims plus four on the original founding mint. Unilateral excess transfers and both unilateral and cosigned duplicate payouts still simulated successfully outside the book. Consent alone cannot provide custody or business replay protection. Weekly use 32%. Next verify all integrated suites and review the evidence for remaining safe work.
+
+## Next price verification · 03:49
+
+The presale arithmetic review found no discrepancy at one-lamport boundaries. The six canonical blobs match their pin. The only whitespace findings in the full base diff are three lines in the preserved DECISIONS and FUTURE_IDEAS originals. The current Earn fixtures trust a corroboration flag. Next calculate that check using signed synthetic SOL/USD, pinned pool observations and current or outage-only Jupiter inputs. Keep limits local and prices unauthorised for real use. No jobs or provider calls.
+
+Consolidated recent milestones into the log without removing earlier verification evidence. The next entry will record the private price checks and their limitations.
+
+## Earn price evidence · 03:53
+
+45ee1a92 verified remotely. [Corroboration](10X_EARN_EVIDENCE.md#offline-corroboration-at-each-stake-checkpoint) checks a pinned synthetic SOL/USD signature, pool history, two-way depth, original Jupiter decimals and cache age. Independent review found a prior valid block could reopen a later quality hold and fractional metadata could round to an integer. Both fixed. Targeted commands in the evidence document passed 26/26. The five-minute window and 100/200 bps depth and price limits are local assumptions. No network or refresh jobs. Next bind these checks to the original founding pool during the signed campaign.
+
+## Same-pool price windows · 03:56
+
+a49233f3 verified remotely. The [campaign](../platform/studio/activation/community/README.md#two-checked-price-windows) now binds the active reserves after the buy and rechecks the original VM market and vaults at 11 positions per checkpoint. Targeted activation, community and reference tests passed 19/19. `cycle.py --community` passed with the independently calculated Q128 ratio at both stake checks, same rewards and supply. The standard sale rollback and both successful vesting cycles also passed. All SOL and Jupiter source data remain synthetic. Weekly use 33%. Next finish the full checks and handover review.
