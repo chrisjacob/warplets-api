@@ -141,3 +141,27 @@ Run `node platform/studio/settlement/genesis-comparison.mjs` and `node --test pl
 | 39 × 1 SOL | 0 | 0 | Full refund control matches. |
 
 For a new candidate, first demonstrate the differing cases and both matching controls, then the one-lamport withdrawal, transfer, founding date, locked pool, trading-clock and recovery cases. Require the identified program revision, configured rules, exact wallet deltas and independently verified outcomes. No fixed cap or protocol migration has been approved.
+
+### Reusable arithmetic checks for a candidate
+
+Use the [offline comparison](../platform/studio/settlement/cases.mjs) to screen a proposed settlement route before spending time on integration. It uses only synthetic labels and the six examples above plus [two one-lamport boundaries](../platform/studio/meteora/boundary/README.md). Start from the transition checkout. The tool creates new files only.
+
+```powershell
+$tool='platform/studio/settlement/cases.mjs'
+$folder=New-Item -ItemType Directory -Path ('platform/.local/cases-'+[guid]::NewGuid().ToString('N'))
+$inputs=Join-Path $folder.FullName 'inputs.tsv'
+$expected=Join-Path $folder.FullName 'expected.tsv'
+node $tool inputs $inputs
+node $tool expected $expected
+node $tool check $expected
+```
+
+The last line is a positive control. A real comparison needs independently generated output in a **different** file. Use `node $tool check $candidate` with that file path. An exact reference match returns 0. Differences return 1 with their wallet-row count and the first differing case, synthetic wallet and column. Malformed or incomplete files return 2. Inspect the exit code after each command.
+
+- Each case starts from zero. Use a 48-hour regular sale, a synthetic US$100/SOL opening rate, no fees or bonuses and a 400M sale reserve. Apply each deposit at opening, then each nonzero withdrawal one second before close. All wallets qualify on entry. A final eligibility of 0 means the qualifying Card transferred away before close. Use the labels as the ASCII tie-break order.
+- Output the same 379 case and wallet rows in order. Use the exact tab-separated header from the reference, unsigned decimal integers, LF or CRLF and a final newline. Accepted amounts are net principal retained for the pool. Report the excess or full refund due after earlier withdrawals. Tokens use nine decimals and remain conditional on activation. A failed sale has zero accepted and zero tokens. Separately account for any retained dust. Changing a refund to hide dust invalidates the comparison.
+- The reference is checked with the independent streaming verifier. The [tests](../platform/studio/settlement/cases.test.mjs) pin both files, reject a one-lamport redistribution despite equal totals, and substitute the two recorded native outcomes into the otherwise matching reference. All 80 substituted rows differ. This does not test the other six cases against a running native program.
+
+The reference SHA-256 values for the LF files are `e57d69281bad90da08f1c77eda223427a6e61d635737c0e234031086f10aa55b` for inputs and `630690ab2f172244dd86ad8181043167ee49398e084316a251b5b158d8aeef4e` for expected results.
+
+A match establishes only the supplied arithmetic. Require the deployed version, configuration, authority model, signed state changes, complete independent observations and failure recovery before relying on a candidate. Early founding close, tradability, vesting, permanent liquidity and actual payments remain separate tests.

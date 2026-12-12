@@ -24,7 +24,7 @@ function compare(entries) {
   const refund=sum(allocations.map(row=>row.refund));
   // Ceiling dust stays in the bucket, separate from routed sale proceeds.
   const quoteDust=total-proceeds-refund;
-  return {basis:'documentation-only',executable:false,studio,
+  return {basis:'documentation-only',executable:false,entries,studio,
     genesis:{success,proceeds,refund,quoteDust,allocations,tokenDenominator:success?total:1n}};
 }
 
