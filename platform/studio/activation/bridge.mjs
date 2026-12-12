@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {createInterface} from 'node:readline';
 import {createRequire} from 'node:module';
 import {encode58} from '../../server/base58.mjs';
-import {digest,walletKey} from '../access/validation.mjs';
+import {digest,fields,walletKey} from '../access/validation.mjs';
 import {closedSale,launch} from '../settlement/fixture.mjs';
 import {reviewClose} from '../settlement/clearance.mjs';
 import {allocations} from '../vesting/allocations.mjs';
@@ -43,10 +43,12 @@ export function movement(packet,from,to,payer,amount,seen) {
 }
 
 async function exercise(receive,send) {
-  const {mint,creator,escrow,saleId,deposits}=await receive();
+  const {mint,creator,escrow,saleId,deposits,reserveOwners}=await receive();
+  fields(reserveOwners,['cards','stake','earn']);
+  const authorities=Object.values(reserveOwners).map(walletKey);
   assert.equal(deposits.length,100);
   const wallets=deposits.map(d=>walletKey(d.wallet));
-  assert.equal(new Set([walletKey(mint),walletKey(creator),walletKey(escrow),...wallets]).size,103);
+  assert.equal(new Set([walletKey(mint),walletKey(creator),walletKey(escrow),...wallets,...authorities]).size,106);
   const signatures=new Set();
   for(const [i,{wallet,packet}] of deposits.entries())
     movement(packet,wallet,escrow,wallet,(i<10?100n:1n)*SOL,signatures);
@@ -58,7 +60,7 @@ async function exercise(receive,send) {
     assert.equal(accepted,120n*SOL);
     assert.equal(operator.demand().current,total);
     assert.equal(BigInt(review.refunds)+accepted,total);
-    const closePin=digest(['10x.cycle.v1',mint,creator,escrow,review.reviewDigest,[...signatures]]);
+    const closePin=digest(['10x.cycle.v2',mint,creator,escrow,reserveOwners,review.reviewDigest,[...signatures]]);
     send({closePin,accepted:String(accepted),closedAt:review.closedAt});
     const result=await receive();
     assert.equal(result.closePin,closePin);
@@ -131,7 +133,7 @@ async function exercise(receive,send) {
     }
     send({saleId,outcome:result.outcome,deposits:deposits.length,refunds:refunds.length,
       returned:String(returned),claims:paid.claims.length,distributed:String(distributed),
-      ...(plan && saleId==='founding'?{vestedPin:vestedPin({mint,releasePin,claims:paid.claims})}:{}),
+      ...(plan && saleId==='founding'?{vestedPin:vestedPin({mint,releasePin,reserveOwners,claims:paid.claims})}:{}),
       simulated:true,executable:false,custodyVerified:false});
   } finally {operator.dispose();}
 }

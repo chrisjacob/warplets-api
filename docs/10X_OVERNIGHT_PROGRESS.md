@@ -51,3 +51,7 @@ c75631d6 verified remotely. Signed SPL transfer verification now independently c
 ### Signed full-term campaign · 03:29
 
 7fbaac29 verified remotely. [Same mint](../platform/studio/activation/community/README.md) passed `activation/cycle.py --community` and all three ordinary cases. 44 weeks, 100 paid wallets, Stake and Earn transfers, two exits and three aggregate burns. Final supply 802,152,473,057,073,466 atoms. Independently computed exact awards and early exit values pinned. Campaign and activation tests 10/10. Empty Card pool, synthetic price and score, ordinary signers and no real finality. Weekly usage 31%. Next isolate the repeated VM setup and run integrated offline verification.
+
+### Individual vested balances and named reserves · 03:36
+
+66352922 verified remotely. Independent arithmetic confirmed both early and late Earn outcomes. Bound the three distinct authorities in both the initial close and vested history. Reject relabeling equal Stake and Earn accounts. The signed campaign checks all other 99 wallets individually against the latest vesting receipt before and after each step. Activation and community tests passed 11/11. Both ordinary `cycle.py` sale types, rollback and `cycle.py --community` passed locally with the same final totals. Weekly usage 31%. Next complete the unified offline verification, improve holder recovery and preserve Card funding through interrupted local sessions.

@@ -51,20 +51,18 @@ def funding(source, destination, amount):
                                     isWritable=k.is_writable) for k in ix.accounts]))
 
 
-def separate_reserves(market, distribution):
+def separate_reserves(market, distribution, owners):
     # Three disposable test owners illustrate segregation, not safe custody.
     mint, admin = market.mint, market.admin
-    reserves = []
-    for allocation in (100_000_000, 50_000_000, 50_000_000):
-        key = Keypair()
-        owner = key.pubkey()
-        market.signers[owner] = key
+    reserves = {}
+    for role, allocation in {"cards": 100_000_000, "stake": 50_000_000, "earn": 50_000_000}.items():
+        owner = owners[role]
         amount = allocation * 10**9
         split = Instruction(TOKEN, pack("<BQB", 12, amount, 9), [
             meta(ata(mint, admin), True), meta(mint), meta(ata(mint, owner), True), meta(admin, False, True)])
         send(market.vm, [account(admin, mint, owner), split], admin, market.signers)
         assert distribution.amount(owner) == amount
-        reserves.append((owner, amount))
+        reserves[role] = owner, amount
     assert distribution.amount(admin) == 0
     return reserves
 
@@ -78,7 +76,9 @@ def exercise(codec, pipe, sale, failure=False, community=False):
     treasury = Keypair()
     escrow = treasury.pubkey()
     keys = [Keypair() for _ in range(100)]
-    market.signers.update({key.pubkey(): key for key in [treasury, *keys]})
+    reserve_keys = {name: Keypair() for name in ("cards", "stake", "earn")}
+    owners = {name: key.pubkey() for name, key in reserve_keys.items()}
+    market.signers.update({key.pubkey(): key for key in [treasury, *keys, *reserve_keys.values()]})
     deposits = []
     for i, key in enumerate(keys):
         owner = key.pubkey()
@@ -89,7 +89,7 @@ def exercise(codec, pipe, sale, failure=False, community=False):
     assert market.vm.get_balance(escrow) == 1090 * SOL
     market.time(START - 60)
     close = request(pipe, dict(mint=str(mint), creator=str(admin), escrow=str(escrow),
-                               saleId=sale, deposits=deposits))
+                               saleId=sale, deposits=deposits, reserveOwners={k: str(v) for k, v in owners.items()}))
     assert close["closedAt"] == START - 60 and int(close["accepted"]) == 120 * SOL
     print("reviewed", sale, "100 deposits, 1090 SOL in custody")
     result = activate(lab, market, sale, funding(escrow, admin, int(close["accepted"])), failure)
@@ -120,7 +120,7 @@ def exercise(codec, pipe, sale, failure=False, community=False):
         d.create_accounts()
         d.fund(ALLOCATION - 1, failure="InstructionErrorCustom(5)")
         d.fund(ALLOCATION)
-        reserves = separate_reserves(market, d)
+        reserves = separate_reserves(market, d, owners)
         alice, bob = keys[0].pubkey(), keys[10].pubkey()
         d.attempt(alice, START, 1, "InstructionErrorCustom(6)")
         d.attempt(alice, START + 1, 1, "InstructionErrorCustom(12)", when=close["closedAt"])
@@ -140,11 +140,11 @@ def exercise(codec, pipe, sale, failure=False, community=False):
         d.attempt(late, final, 1, "InstructionErrorCustom(6)")
         claims = d.claims
         assert d.amount(d.dist) == 0 and sum(map(d.amount, d.wallets)) == ALLOCATION
-        assert all(d.amount(owner) == value for owner, value in reserves)
+        assert all(d.amount(owner) == value for owner, value in reserves.values())
         remaining_pool = market.balance(result["receipt"]["tokenAVault"])
         purchased = d.amount(market.buyers[0])
         assert purchased == int(result["receipt"]["buyTokens"])
-        assert remaining_pool + purchased + ALLOCATION + sum(v for _, v in reserves) == 10**18
+        assert remaining_pool + purchased + ALLOCATION + sum(v for _, v in reserves.values()) == 10**18
         print("100 claimants, packet", max(d.sizes), "CU", min(d.costs), max(d.costs),
               "reserve accounts 100M/50M/50M, issuer 0")
     verified = request(pipe, dict(releasePin=release["releasePin"], refunds=refunds, claims=claims))

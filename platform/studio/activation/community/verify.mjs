@@ -20,6 +20,9 @@ function review({source,expectedPin,owners,records,planPin}) {
   const plan=campaign(source,expectedPin);
   const {mint,member,steps}=plan;
   assert.equal(owners.member,member);
+  const {cards,stake,earn}=owners;
+  assert.deepEqual({cards,stake,earn},source.reserveOwners,'Reserve authority changed');
+  assert.ok(!source.claims.some(c=>c.wallet===owners.principal));
   assert.equal(new Set([mint,...roles.map(k=>walletKey(owners[k]))]).size,6);
   const addresses=Object.fromEntries(roles.map(role=>[role,
     getAssociatedTokenAddressSync(new PublicKey(mint),new PublicKey(owners[role])).toBase58()]));
@@ -96,6 +99,8 @@ function review({source,expectedPin,owners,records,planPin}) {
 
 const input=JSON.parse(readFileSync(0,'utf8'));
 const result=review(input);
+const {stake,earn}=input.owners;
+assert.throws(()=>review({...input,owners:{...input.owners,stake:earn,earn:stake}}),/Reserve authority changed/);
 if(input.records) {
   // Retained observations suffice to recover. Never execute a second transfer.
   assert.deepEqual(review(input),result);

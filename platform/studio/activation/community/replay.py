@@ -25,14 +25,15 @@ def campaign(market, vesting, d, reserves, expected_pin, release_pin, pool):
     custodian = Keypair()
     principal = custodian.pubkey()
     market.signers[principal] = custodian
-    roles = dict(zip(("cards", "stake", "earn"), [k for k, _ in reserves], strict=True))
+    roles = {name: owner for name, (owner, _) in reserves.items()}
+    pinned = {name: str(owner) for name, owner in roles.items()}
     roles.update(member=member, principal=principal)
-    for owner in [principal, *(k for k, _ in reserves)]:
+    for owner in [principal, *(k for k, _ in reserves.values())]:
         vm.airdrop(owner, 10_000_000)  # Local fee lamports only.
     send(vm, [account(admin, mint, principal)], admin, market.signers)
     assert d.amount(principal) == 0 and d.amount(member) == 10_000_000 * 10**9
     owners = {name: str(key) for name, key in roles.items()}
-    source = dict(mint=str(mint), releasePin=release_pin, claims=d.claims)
+    source = dict(mint=str(mint), releasePin=release_pin, reserveOwners=pinned, claims=d.claims)
     evidence = dict(source=source, expectedPin=expected_pin, owners=owners)
     plan = review(evidence)
     routes = dict(stake=("member", "principal"), unstake=("principal", "member"),
@@ -49,7 +50,10 @@ def campaign(market, vesting, d, reserves, expected_pin, release_pin, pool):
     liquidity = market.balance(pool)
     buyer_amount = d.amount(market.buyers[0])
     assert liquidity + buyer_amount == 400_000_000 * 10**9
-    initial = sum(d.amount(owner) for owner in d.wallets if owner != member)
+    bystanders = {Pubkey.from_string(c["wallet"]): int(c["claimed"]) for c in d.claims}
+    assert bystanders.pop(member) == d.amount(member)
+    assert len(bystanders) == 99 and set(bystanders) == set(d.wallets) - {member}
+    initial = sum(bystanders.values())
     assert initial == 390_000_000 * 10**9
 
     def reconcile():
@@ -57,10 +61,11 @@ def campaign(market, vesting, d, reserves, expected_pin, release_pin, pool):
         assert supply.mint_authority is None and supply.freeze_authority is None and supply.decimals == 9
         assert d.amount(d.dist) == d.amount(admin) == 0
         assert market.balance(pool) == liquidity and d.amount(market.buyers[0]) == buyer_amount
-        assert sum(d.amount(owner) for owner in d.wallets if owner != member) == initial
+        assert all(d.amount(owner) == amount for owner, amount in bystanders.items())
         assert liquidity + buyer_amount + initial + sum(map(d.amount, roles.values())) == supply.supply
         return supply.supply
 
+    reconcile()
     records = []
     for step in plan["steps"]:
         at, units, kind = step["at"], int(step["amount"]), step["kind"]

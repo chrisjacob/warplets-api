@@ -4,13 +4,13 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {DAY,RESERVES,SOL,SUPPLY,TOKEN,emissionEnd,sum} from '../../economics.mjs';
 import {openCombinedJournal} from '../../rewards/journal.mjs';
-import {digest,walletKey} from '../../access/validation.mjs';
+import {digest,fields,walletKey} from '../../access/validation.mjs';
 import {mondayUtc,schedule,WEEK} from '../../earn/awards.mjs';
 import {submission,evaluation,reviewPlan,stake} from '../../earn/fixtures.mjs';
 import {launch} from '../../settlement/fixture.mjs';
 
-export const vestedPin=({mint,releasePin,claims})=>
-  digest(['10x.offline.founding.vested.v1',mint,launch,releasePin,claims]);
+export const vestedPin=({mint,releasePin,reserveOwners,claims})=>
+  digest(['10x.offline.founding.vested.v2',mint,launch,releasePin,reserveOwners,claims]);
 const meme='10X', principal=1_000_000n*TOKEN;
 const depositAt=launch+31*DAY;
 const activeWeek=mondayUtc(depositAt)+WEEK;
@@ -20,10 +20,13 @@ const first=mondayUtc(launch);
 
 export function campaign(source,expectedPin,{exitEarly=false}={}) {
   assert.equal(vestedPin(source),expectedPin,'Unreviewed vested history');
-  const {mint,claims}=source;
+  const {mint,claims,reserveOwners}=source;
+  fields(reserveOwners,['cards','stake','earn']);
   walletKey(mint);
   assert.equal(claims.length,102);
-  assert.equal(new Set(claims.map(c=>c.wallet)).size,100);
+  const wallets=new Set(claims.map(c=>walletKey(c.wallet)));
+  assert.equal(wallets.size,100);
+  assert.equal(new Set([mint,...wallets,...Object.values(reserveOwners).map(walletKey)]).size,104);
   const member=walletKey(claims[0].wallet);
   const db=new DatabaseSync(':memory:');
   try {

@@ -17,7 +17,7 @@ function example() {
   paid(1,1,1n,1n);
   paid(1,15*DAY,allocation/2n-1n,allocation/2n);
   for(let i=1;i<=100;i++) paid(i,30*DAY,i===1?allocation/2n:allocation,allocation);
-  return {mint,releasePin,claims};
+  return {mint,releasePin,claims,reserveOwners:{cards:label(201),stake:label(202),earn:label(203)}};
 }
 
 test('full emission term uses only paid vested balances and preserves rounding after all three burns',()=>{
@@ -56,6 +56,16 @@ test('exiting one second before settlement invalidates Earn while principal and 
   assert.equal(result.steps.find(s=>s.category==='earn').amount,String(RESERVES.earn));
   assert.equal(result.steps.find(s=>s.kind==='claimStake').principal,'0');
   assert.equal(result.steps.some(s=>s.kind==='claimEarn'),false);
+});
+
+test('pinned named reserve owners cannot be swapped, reused or assigned to a depositor',()=>{
+  const source=example(),pin=vestedPin(source);
+  const {cards,stake,earn}=source.reserveOwners;
+  assert.throws(()=>campaign({...source,reserveOwners:{cards,stake:earn,earn:stake}},pin),/Unreviewed/);
+  for(const patch of [{cards:stake},{stake:label(1)},{earn:source.mint},{other:label(204)}]) {
+    const bad={...source,reserveOwners:{...source.reserveOwners,...patch}};
+    assert.throws(()=>campaign(bad,vestedPin(bad)));
+  }
 });
 
 test('another sale, missing, repeated, inconsistent or out-of-order vesting observations cannot authorize the plan',()=>{
