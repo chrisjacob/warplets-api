@@ -19,3 +19,7 @@ node --test platform/studio/activation/evidence.test.mjs platform/studio/activat
 & './platform/studio/cards/probes/.local/lab/Scripts/python.exe' -I -u platform/studio/activation/cycle.py
 & './platform/studio/cards/probes/.local/lab/Scripts/python.exe' -I -u platform/studio/meteora/versioned/reserves.py
 ```
+
+### Allocation integrity
+
+The private transition also verifies the number, order, wallets, token quantities and encoded payloads of a supplied forecast against the reviewed sale before activation. The forecast cannot select a payout root. [Tree construction](../vesting/tree.mjs) independently re-encodes the beneficiary, amount and interval from each row before hashing. Run `node --no-addons --test platform/studio/vesting/tree.probe.mjs platform/studio/activation/rehearse.test.mjs platform/studio/vesting/allocations.test.mjs` with the optional SDKs installed. An independently retained source digest and full verification of the proposed on-chain tree and distributor remain necessary.

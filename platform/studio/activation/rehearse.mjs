@@ -2,9 +2,9 @@
 // A trusted inspector pin is mandatory even in this local-only bridge.
 import {reviewedBeneficiaries} from '../settlement/clearance.mjs';
 import {digest,requireInput as check} from '../access/validation.mjs';
-import {DAY,RESERVES,requireTime} from '../economics.mjs';
+import {DAY,RESERVES,requireTime,compare} from '../economics.mjs';
 import {TOKEN_CAP} from '../presale.mjs';
-import {allocations} from '../vesting/allocations.mjs';
+import {allocations,vestingPayload} from '../vesting/allocations.mjs';
 import {checkActivation} from './evidence.mjs';
 import {checkVestingClock} from './vesting-clock.mjs';
 
@@ -17,12 +17,23 @@ export function rehearseRelease({operator,review,reviewDigest,activation,receipt
   check(receipt.createdAt>=closedAt,'Pool created before close');
   // A conflicting forecast vetoes the transition. Never use it to select
   // beneficiaries, amounts, or the root. Rebuild from the reviewed book.
-  if (forecast!==undefined) checkVestingClock(forecast,proof.at);
-  requireTime(at+30*DAY);
+  const proposed=structuredClone(forecast);
+  if (proposed!==undefined) {
+    checkVestingClock(proposed,proof.at);
+    check(proposed.leaves.length===beneficiaries.length,'Wrong beneficiary count');
+  }
+  const finish=requireTime(at+30*DAY);
   let expected=0n;
-  for (const wallet of beneficiaries) {
+  for (const [index,wallet] of [...beneficiaries].sort(compare).entries()) {
     const {tokens,claimed,released}=operator.balance(wallet,at);
     check(tokens>0n && tokens<=TOKEN_CAP && claimed===0n && released===0n,'Unexpected pending allocation');
+    if (proposed) {
+      const leaf=proposed.leaves[index];
+      const exact=Object.hasOwn(leaf,'tokens')?
+        !Object.hasOwn(leaf,'amount') && leaf.tokens===tokens:leaf.amount===String(tokens);
+      check(leaf.wallet===wallet && exact &&
+        leaf.payload===vestingPayload(wallet,tokens,at,finish),'Vesting leaf differs from reviewed beneficiary');
+    }
     expected+=tokens;
   }
   check(beneficiaries.length>=40 && expected===RESERVES.presale,'Incomplete beneficiary set');

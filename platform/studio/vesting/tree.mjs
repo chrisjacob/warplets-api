@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { REWARDS_PROGRAM } from '../../claims/recorded-codecs.mjs';
 import { DAY, RESERVES, requireTime } from '../economics.mjs';
-import { TOKEN_CAP } from '../presale.mjs';
+import { vestingPayload } from './allocations.mjs';
 
 const { keccak_256 } = createRequire(new URL('../cards/probes/package.json', import.meta.url))('@noble/hashes/sha3');
 const hash = (...parts) => Buffer.from(keccak_256(Buffer.concat(parts)));
@@ -17,7 +17,7 @@ export function buildPlan({ start, end, total, rows }, close, depth) {
   assert.equal(rows.reduce((sum, row) => sum + row.tokens, 0n), total);
   const leaves = rows.map(({ wallet, tokens, payload }, i) => {
     assert.ok(!i || rows[i - 1].wallet < wallet, 'Use the sorted, unique allocation snapshot');
-    assert.ok(tokens > 0n && tokens <= TOKEN_CAP && /^[a-f0-9]{114}$/.test(payload));
+    assert.equal(payload, vestingPayload(wallet, tokens, start, end), 'Mismatched vesting leaf bytes');
     return { wallet, amount: String(tokens), payload, proof: [] };
   });
   let layer = leaves.map(leaf => hash(Buffer.of(0), hash(Buffer.from(leaf.payload, 'hex'))));

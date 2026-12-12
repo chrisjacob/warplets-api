@@ -136,3 +136,7 @@ fe2f5997 verified remotely. [Interactive Stake](http://127.0.0.1:4198/stake#stak
 ### Activation timestamp · 03:08
 
 22c62ef4 verified remotely. [Clock review](../platform/studio/activation/VESTING_CLOCK.md) includes commands and results. Activation tests 7/7. Signed local VM passed both 102-claim lifecycles and the full refund branch. Versioned VM stopped one-second and sixty-second discrepancies before signing, then reproduced the early payout in its negative control. A client cannot enforce public activation. Weekly usage 26%. Next cross-check encoded beneficiaries and funding amounts in the private tree, then consolidate this log.
+
+### Vesting payload integrity · 03:10
+
+c4247831 verified remotely. Tree construction now checks payload bytes against the exact sorted wallet, amount and interval. The private rehearsal also rejects incomplete or substituted forecasts before activation. Allocation, tree and rehearsal tests 7/7, including isolated single-byte changes. Reran `activation/cycle.py` offline. Full failed-lock recovery and both signed 400M distributions passed. Next update launch latency and retry guidance, then register the signed batch evidence.

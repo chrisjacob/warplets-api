@@ -80,6 +80,14 @@ test('a delayed witness or one shifted leaf blocks the forecast before the sale 
     last.payload=payload.toString('hex');
     reject(changed,launch,/leaf differs/);
   }
+  reject({...forecast,leaves:leaves.slice(1)},launch,/beneficiary count/);
+  for (const changed of [
+    {...leaves[0],wallet:leaves[1].wallet},
+    {...leaves[0],tokens:leaves[0].tokens-1n},
+    {...leaves[0],amount:String(leaves[0].tokens+1n)},
+    {...leaves[0],payload:leaves[1].payload},
+    leaves[1],
+  ]) reject({...forecast,leaves:[changed,...leaves.slice(1)]},launch,/reviewed beneficiary/);
   const result=rehearseRelease({...context,forecast});
   assert.equal(result.startsAt,launch);
   assert.equal(result.endsAt,launch+30*DAY);
