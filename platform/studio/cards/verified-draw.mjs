@@ -10,6 +10,7 @@ import { uniformDraw } from '../../randomness/portable-draw.mjs';
 import { traitFields, validateTraitChoices, pickTrait } from '../../randomness/draw-protocol.mjs';
 import { SUPPLY, LEVEL_QUOTAS } from './cards.mjs';
 import { checkId } from '../../domain/collections/policy.mjs';
+import { requireTime } from '../economics.mjs';
 
 const crypto = createNodeCrypto();
 const hash = value => sha256Sync(utf8(canonicalJson(value)));
@@ -20,13 +21,14 @@ export function commitCardDraw(ledger, { kind, event, committedAt, traitChoices 
   if (!Number.isSafeInteger(committedAt) || !Number.isSafeInteger(committedAt * 1000)
     || !['mint', 'upgrade'].includes(kind) || 'draw' in event || 'at' in event) throw Error('Invalid request');
   const targetRound = futureRound(committedAt * 1000);
-  const { eventId, owner } = event;
+  const earliestReveal = requireTime(roundTime(targetRound) / 1000);
+  const { eventId, owner, minter = owner, rerollArtwork = false } = event;
   const minting = kind === 'mint';
   checkId(eventId);
   const body = minting
-    ? { id: event.id, assetId: event.assetId, minter: event.minter ?? owner, paidLamports: event.paidLamports }
+    ? { id: event.id, assetId: event.assetId, minter, paidLamports: event.paidLamports }
     : { primary: event.primary, secondary: event.secondary, primaryVersion: event.primaryVersion,
-      secondaryVersion: event.secondaryVersion, rerollArtwork: event.rerollArtwork ?? false, paidUsd: event.paidUsd };
+      secondaryVersion: event.secondaryVersion, rerollArtwork, paidUsd: event.paidUsd };
   const operation = { eventId, owner, ...body };
   const amountKey = minting ? 'paidLamports' : 'paidUsd';
   const intent = { ...operation, at: committedAt };
@@ -34,6 +36,11 @@ export function commitCardDraw(ledger, { kind, event, committedAt, traitChoices 
   const collectionId = minting ? body.id : ledger.checkUpgrade(intent)[0].collectionId;
   const collection = ledger.collection(collectionId);
   const traits = minting || body.rerollArtwork ? validateTraitChoices(traitChoices) : null;
+  // The Card ledger checks each revealed attribute with checkId. Reject the
+  // entire catalog before commitment if even one possible result would fail.
+  if (traits) {
+    for (const field of traitFields) for (const option of traits[field]) checkId(option.name);
+  }
   const remaining = minting ? collection.remaining : LEVEL_QUOTAS;
   const requestDigest = hash([
     '10x.studio.draw.v1', CHAIN, targetRound, committedAt, collectionId, kind,
@@ -43,7 +50,7 @@ export function commitCardDraw(ledger, { kind, event, committedAt, traitChoices 
   return Object.freeze({
     targetRound, requestDigest,
     async settle(proof, at) {
-      if (!Number.isSafeInteger(at) || at < roundTime(targetRound) / 1000) throw Error('Round unavailable');
+      if (requireTime(at) < earliestReveal) throw Error('Round unavailable');
       const randomness = await verifyPinnedBeacon(proof, targetRound, crypto, createNobleBeaconVerifier());
       const proofId = hash([requestDigest, randomness]);
       const size = minting ? SUPPLY - collection.minted : SUPPLY;

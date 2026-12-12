@@ -62,6 +62,27 @@ async function staged(t) {
   return { db, log, prefix, pin, reveal };
 }
 
+test('invalid requests leave no pending event or recovery entry', async t => {
+  const { db, log, prefix } = fixture(t);
+  const j = openDrawJournal(db, { expectedHead: prefix.head });
+  const broken = mint();
+  broken.traitChoices.symbol.push({ name: ' Unusable ', weight: 1 });
+  for (const input of [broken, { ...mint(), committedAt: 253370764799 }]) {
+    assert.throws(() => j.commit(input), /invalid_id|UTC second/);
+    assert.throws(() => recordIntent(db, log, prefix, input), /invalid_id|UTC second/);
+    assert.deepEqual(j.checkpoint(), prefix);
+    if (log.prepare("SELECT 1 FROM sqlite_schema WHERE name='card_recovery'").get())
+      assert.equal(log.prepare('SELECT 1 FROM card_recovery LIMIT 1').get(), undefined);
+  }
+  const valid = j.commit(mint());
+  const intent = recordIntent(db, log, prefix, mint());
+  assert.equal(intent.requestDigest, valid.requestDigest);
+  const pin = await bindReveal(db, log, intent.pin, proof, cut);
+  const done = await reconcileDraw(db, log, pin);
+  assert.equal(done.checkpoint.count, prefix.count + 1);
+  assert.equal(done.result.receipt.eventId, broken.event.eventId);
+});
+
 test('file restart after commitment and before posting preserves the exact request, proof and cut', async t => {
   const { prefix, restart, ...handles } = fixture(t, { disk: true });
   let { db, log } = handles;

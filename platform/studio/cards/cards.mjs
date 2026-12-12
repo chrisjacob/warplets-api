@@ -172,7 +172,8 @@ export class CardLedger {
     return drawLevel(inventory, draw.ticket);
   }
 
-  checkMint({ id, assetId, owner, minter = owner, at, paidLamports }) {
+  checkMint({ eventId, id, assetId, owner, minter = owner, at, paidLamports }) {
+    requireCard(!this.#events.has(eventId), 'Event already recorded');
     const c = this.#find(id);
     const count = this.mintCount(id, minter);
     checkId(owner);
@@ -223,8 +224,9 @@ export class CardLedger {
     });
   }
 
-  checkUpgrade({ primary, secondary, primaryVersion, secondaryVersion, owner, at,
+  checkUpgrade({ eventId, primary, secondary, primaryVersion, secondaryVersion, owner, at,
     rerollArtwork = false, paidUsd }) {
+    requireCard(!this.#events.has(eventId), 'Event already recorded');
     const a = this.#owned(primary, owner, primaryVersion);
     const b = this.#owned(secondary, owner, secondaryVersion);
     const age = ageAt(a, this.#latestIndex, at);

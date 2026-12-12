@@ -19,6 +19,52 @@ function collection() {
   return ledger;
 }
 
+function issuedPair(ledger) {
+  for (const name of ['A', 'B']) ledger.mint({
+    ...mint(name), at: committedAt - 1,
+    draw: { proofId: name.toLowerCase().repeat(64), ticket: 0,
+      attributes: { model: 'Old', backdrop: 'Old', symbol: 'Old' } },
+  });
+  return { kind: 'upgrade', committedAt, traitChoices: traitChoices(),
+    event: { eventId: 'upgrade', primary: 'A', secondary: 'B', primaryVersion: 1,
+      secondaryVersion: 1, owner: 'Ada', rerollArtwork: true, paidUsd: 2n } };
+}
+
+test('every potential artwork result must pass the Card check before a mint or upgrade commitment', async () => {
+  const ledger = collection();
+  const pair = issuedPair(ledger);
+  const issue = { kind: 'mint', committedAt, event: mint('C'), traitChoices: traitChoices() };
+  const initial = ledger.collection('one');
+  for (const input of [issue, pair]) {
+    for (const field of ['model', 'backdrop', 'symbol']) {
+      for (const name of [' Red', 'Blue ', '\u00a0Blue']) {
+        const catalog = traitChoices();
+        catalog[field] = [{ name: 'Valid', weight: 1_000_000 }, { name, weight: 1 }];
+        assert.throws(() => commitCardDraw(ledger, { ...input, traitChoices: catalog }), /invalid_id/);
+      }
+    }
+  }
+  assert.deepEqual(ledger.collection('one'), initial);
+  assert.equal(ledger.getCard('A').version, 1);
+  assert.equal(ledger.getCard('B').version, 1);
+  pair.traitChoices.model = [{ name: 'Blue Sky', weight: 1 }];
+  const approved = await commitCardDraw(ledger, pair).settle(proof, at);
+  assert.equal(approved.result.secondary.attributes.model, 'Blue Sky');
+  assert.equal(approved.result.primary.attributes.model, 'Old');
+});
+
+test('preflight rejects reused event IDs, invalid option types and unreachable reveal times', () => {
+  const ledger = collection();
+  const pair = issuedPair(ledger);
+  const issue = { kind: 'mint', committedAt, event: mint('C'), traitChoices: traitChoices() };
+  const change = (input, patch) => () => commitCardDraw(ledger, { ...input, event: { ...input.event, ...patch } });
+  assert.throws(change(issue, { eventId: 'launch' }), /already recorded/);
+  assert.throws(change(pair, { eventId: 'mint-A' }), /already recorded/);
+  assert.throws(change(issue, { minter: null }), /invalid_id/);
+  assert.throws(change(pair, { rerollArtwork: null, paidUsd: 1n }), /Invalid upgrade/);
+  assert.throws(() => commitCardDraw(ledger, { ...issue, committedAt: 253370764799 }), /UTC second/);
+});
+
 test('real BLS proof binds the committed Card request, round, trait catalog and remaining inventory', async () => {
   const ledger = collection();
   const params = { kind: 'mint', event: mint('A'), committedAt, traitChoices: traitChoices() };
@@ -48,16 +94,7 @@ test('real BLS proof binds the committed Card request, round, trait catalog and 
 test('paired reveal uses the original odds and updates both versions only if ownership survives the draw', async () => {
   const issue = () => {
     const ledger = collection();
-    for (const name of ['A', 'B']) ledger.mint({
-      ...mint(name), at: committedAt - 1,
-      draw: { proofId: name.toLowerCase().repeat(64), ticket: 0,
-        attributes: { model: 'Old', backdrop: 'Old', symbol: 'Old' } },
-    });
-    const request = commitCardDraw(ledger, {
-      kind: 'upgrade', committedAt, traitChoices: traitChoices(),
-      event: { eventId: 'upgrade', primary: 'A', secondary: 'B', primaryVersion: 1,
-        secondaryVersion: 1, owner: 'Ada', rerollArtwork: true, paidUsd: 2n },
-    });
+    const request = commitCardDraw(ledger, issuedPair(ledger));
     return { ledger, request };
   };
   const { ledger, request } = issue();

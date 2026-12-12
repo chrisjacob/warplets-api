@@ -3,7 +3,7 @@
 Run from the repository root with Node 22, built-in SQLite and the existing pinned `platform/beacon` dependencies.
 
 ```sh
-node --no-addons --test --test-reporter=spec platform/studio/cards/recovery/replay.spec.mjs platform/studio/cards/integration/journal.spec.mjs
+node --no-addons --test --test-reporter=spec platform/studio/cards/recovery/replay.spec.mjs platform/studio/cards/integration/journal.spec.mjs platform/studio/cards/verified-draw.spec.mjs
 ```
 
 This experiment uses a separate SQLite recovery log for **one request and one reviewed reward prefix**. It exercises `openDrawJournal` unchanged. Use one offline writer and keep each returned checkpoint independently of the databases. Never infer a trusted checkpoint from the files being recovered.
@@ -16,7 +16,9 @@ After interruption, reopen both files and repeat the pending step using the last
 
 ## Evidence and limits
 
-Seven focused tests cover restart from disk, a failed mint insert, loss of confirmation after a successful paired upgrade, invalid entropy and ordering, competing requests, altered logs and prefixes, a different result carrying the same event and proof IDs, and deletion of a confirmed posting. The paired test assumes two earlier synthetic 1X issues. The other mint tests start with no Cards.
+Before saving an intent, the adapter checks every weighted Model, Backdrop and Symbol against the Card ledger’s naming rules. Leading or trailing whitespace invalidates the whole catalog. It preserves accepted names exactly. Reused event IDs and target rounds beyond the journal’s UTC range also fail before commitment. An older invalid intent must remain on hold for review. Editing its names would change the draw.
+
+Eight recovery tests cover preflight, restart from disk, a failed mint insert, loss of confirmation after a successful paired upgrade, invalid entropy and ordering, competing requests, altered logs and prefixes, a different result carrying the same event and proof IDs, and deletion of a confirmed posting. The paired test assumes two earlier synthetic 1X issues. The other mint tests start with no Cards.
 
 Quicknet round 30,000,000 is historical and public. It authenticates entropy only. The supplied time, payment, owner, prior history and independently retained pins are trusted fixtures. Pre-publication, fair ordering, enforced completion and real asset or money movement remain outside scope. A privileged operator can inspect staged outcomes, create another log or roll back both files. Local triggers and hashes cannot prevent this. Independent retention of the latest pin is essential to detect coordinated rollback.
 

@@ -116,3 +116,7 @@ f51bb30f verified on origin. [V0 exercise](10X_METEORA_REPLAY.md#versioned-withd
 ### All five reserves · 02:59
 
 35d9cbd6 remotely verified with no push workflow or status entries. [Four-signature VM transaction](10X_ACTIVATION_EVIDENCE.md#can-the-transaction-allocate-the-whole-supply) allocated every reserve and locked liquidity in 1,046 bytes. Last-instruction shortfall rolled it all back. Delaying DAMM by 60 seconds still allowed early claims. Repeated `meteora/versioned/reserves.py` with matching and mismatched clocks, `activation/cycle.py` all three branches and `vesting/replay.py` 45 claims. No external transfers, funded devnet deployment or production guarantees. Next correct Card receipt order in same-slot transfer cases, seller history and integrate interactive Stake.
+
+### Card draw preflight · 03:02
+
+440951f4 verified remotely. A low-weight invalid trait could strand a request after commitment. The journal now rejects the entire catalog first, along with reused event IDs, invalid options and impossible reveal dates. The Card, verified draw, journal, recovery, book and history suites passed 44/44 including a corrected retry. Keep any pre-existing malformed commitments on hold. Weekly usage 25% at 03:01. Next check same-slot claims and Vault disclosures.
