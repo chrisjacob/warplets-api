@@ -31,6 +31,13 @@ const adapters = {
   },
 };
 
+export function imageHashes(input) {
+  const images = list(input, 4, 0);
+  check([...images].every(hash => typeof hash === 'string' && /^[a-f0-9]{64}$/.test(hash)) &&
+    new Set(images).size === images.length, 'Expected unique captured image hashes.');
+  return images;
+}
+
 export function capturePost(post, link, wallet, at) {
   fields(post, ['url', 'postId', 'authorId', 'text', 'images', 'complete', 'observedAt'], ['editIds']);
   fields(link, ['wallet', 'platform', 'authorId', 'method', 'verified', 'at', 'evidence']);
@@ -43,9 +50,7 @@ export function capturePost(post, link, wallet, at) {
   const aliases = adapters[parsed.source](post, parsed, link);
   check(typeof post.text === 'string' && post.text.length <= 20_000 && post.text.isWellFormed(),
     'Invalid post text.');
-  const images = list(post.images, 4, 0);
-  check(images.every(hash => typeof hash === 'string' && /^[a-f0-9]{64}$/.test(hash)) &&
-    new Set(images).size === images.length, 'Expected unique captured image hashes.');
+  const images = imageHashes(post.images);
   const normalized = post.text.normalize('NFKC').replace(/\p{Cf}/gu, '').replace(/\s+/gu, ' ').trim().toLowerCase();
   check(normalized || images.length, 'Empty post.');
   const fingerprint = digest(['studio.content.v1', normalized, [...images].sort()]);

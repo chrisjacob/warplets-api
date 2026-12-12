@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {canonicalJson} from '../../security/canonical.mjs';
 import {sha256Sync} from '../../security/node-crypto.mjs';
 import {EarnLedger} from './cohort.mjs';
+import {fixturePng} from './image.mjs';
 import {fixtureWeek,submission,reviewPlan} from './fixtures.mjs';
 import {BENCHMARK} from './review.mjs';
 import {bundleDigest,inspectBatch,compareBatches} from './captures.mjs';
@@ -15,7 +16,7 @@ function demo(image=false) {
   const entries=[1,2].map(i=>{
     const post=submission(i);
     if(i===1 && image) {
-      const data=Buffer.from('89504e470d0a1a0aff','hex');
+      const data=fixturePng(2,1,Uint8Array.of(1,2,3,4,5,6));
       const hash=sha256Sync(data);
       blobs.set(hash,data);
       post.post.images=[hash];

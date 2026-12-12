@@ -23,3 +23,7 @@ d2d0850f verified remotely. Condensed prior entries into the [log](10X_OVERNIGHT
 ### First-time Card claims · 03:16
 
 d8ddab92 verified remotely. [Versioned claims](../platform/studio/claims/batch/vm/README.md) passed all four VM modes. Repeated full signed v0 run, 1,198 bytes with recipient creation and compute settings, 101 accounts created and 1,900 reused. Invalid proof rolled back account creation. Keep claim rent, permanent proof availability, wallet support and independently pinned table state open. Next connect post-upgrade balances to the Card archive.
+
+### Earn image evidence · 03:19
+
+41a2365b verified remotely. The [offline builder](../platform/studio/earn/README.md#private-image-evidence) now rejects a signature alone, metadata, animation, trailing data, overexpansion and malformed fixtures before dispatch. Targeted Earn, dispatch and integrity suites passed 55/55. Only synthetic bounded RGB8 PNG supported. Provider images, independent processing, privacy, moderation, permission and pricing remain open. Zero model calls. Weekly usage 29%. Next check paired histories and new funding across roster changes.

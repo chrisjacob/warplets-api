@@ -1,5 +1,6 @@
 import { freeze } from '../../ai-review/review-core.mjs';
-import { sha256Sync } from '../../security/node-crypto.mjs';
+import { imageHashes } from './eligibility.mjs';
+import { checkedPng } from './image.mjs';
 import { digest, fields, id, integer, requireInput as check } from '../access/validation.mjs';
 import { DAY } from '../economics.mjs';
 
@@ -55,20 +56,14 @@ export function prepareReview(entries, { model = MINI, promptVersion = 'v1', sig
   return { policy, jobs, index };
 }
 
-// Offline request constructor. Only pass already moderated, decoded and
-// sanitized image evidence. Header and digest checks do not replace a decoder.
+// Offline construction only. The original pin must cover the canonical
+// synthetic PNG. Never fetch, normalize or silently drop unrecognized media.
 export function responsesRequest(job, blobs = new Map()) {
+  const images = imageHashes(job.untrusted.images);
   const content = [{ type: 'input_text', text: JSON.stringify({ untrusted: job.untrusted }) }];
-  for (const hash of job.untrusted.images) {
-    const bytes = blobs.get(hash);
-    check(bytes instanceof Uint8Array && bytes.length <= 1_048_576 && sha256Sync(bytes) === hash,
-      'Missing or mismatched image capture.');
-    const data = Buffer.from(bytes);
-    const png = data.subarray(0, 8).toString('hex') === '89504e470d0a1a0a';
-    const jpeg = data.subarray(0, 3).toString('hex') === 'ffd8ff';
-    check(png || jpeg, 'Unsupported image.');
-    content.push({ type: 'input_image', image_url: 'data:image/' + (png ? 'png' : 'jpeg') +
-      ';base64,' + data.toString('base64'), detail: 'low' });
+  for (const hash of images) {
+    const data = checkedPng(blobs.get(hash), hash);
+    content.push({ type: 'input_image', image_url: 'data:image/png;base64,' + data.toString('base64'), detail: 'low' });
   }
   return { model: job.model, instructions: job.prompt, input: [{ role: 'user', content }],
     text: { format: { type: 'json_schema', strict: true, name: 'earn_review', schema } },

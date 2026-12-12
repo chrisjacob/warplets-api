@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { canonicalJson } from '../../../security/canonical.mjs';
 import { sha256Sync } from '../../../security/node-crypto.mjs';
 import { EarnLedger } from '../cohort.mjs';
+import { fixturePng } from '../image.mjs';
 import { MINI, BENCHMARK, responsesRequest } from '../review.mjs';
 import { bundleDigest } from '../captures.mjs';
 import { fixtureWeek, submission, reviewPlan, qaAt } from '../fixtures.mjs';
@@ -25,7 +26,7 @@ function fixture(count = 3, { exclude = false, image = false } = {}) {
     const post = submission(i + 1);
     post.post.text += ' 🐸';
     if (image && i === count - 1) {
-      const bytes = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(1000)]);
+      const bytes = fixturePng(20, 16, Buffer.alloc(20 * 16 * 3, 7));
       const hash = sha256Sync(bytes);
       post.post.images.push(hash);
       blobs.set(hash, bytes);
@@ -114,6 +115,24 @@ test('a broken projection cannot omit, duplicate or add private fields to blinde
   const leaking = structuredClone(jobs);
   leaking[1].untrusted.wallet = 'private';
   assert.throws(() => check(leaking), /fields/);
+});
+
+test('a signature-only final image holds the entire plan even when its hash and allowance match', () => {
+  const ledger = new EarnLedger();
+  ledger.open(fixtureWeek());
+  const post = submission(2);
+  const raw = Buffer.from('89504e470d0a1a0a', 'hex');
+  const hash = sha256Sync(raw);
+  post.post.images = [hash];
+  const plan = reviewPlan([ledger.submit(submission(1)), ledger.submit(post)]);
+  const before = ledger.checkpoint();
+  const config = options();
+  config.limits.requests = 1;
+  const review = () => openDispatchRehearsal(ledger, plan, config, new Map([[hash, raw]]));
+  assert.throws(review, /Truncated image/);
+  delete config.allowance;
+  assert.throws(review, /allowance/);
+  assert.deepEqual(ledger.checkpoint(), before);
 });
 
 test('even an initially empty evaluation reserves coverage for every corrected admission', () => {

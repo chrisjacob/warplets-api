@@ -8,7 +8,17 @@ At settlement the common finalized slot must follow every submission in that wee
 
 Farcaster captures keep the full cast hash as the tie key. When supplied a short link, the ledger also reserves its canonical URL and verified author plus prefix to avoid ambiguous reuse. The signed capture adapter already presents full links. These are consistency checks on trusted local evidence. They cannot verify a live identity, mint, finalized balance, price block or custody. Existing valid checkpoints keep their v2 encoding. Histories with conflicting evidence now fail replay.
 
-Run `node --test platform/studio/earn/*.test.mjs` from repository root. The 29 passing tests include an X edit-chain tie for the last winning position, short Farcaster links, price conflicts, stale slots, overlapping weeks, overcommitted balances and replay. All fixtures are synthetic.
+Run `node --test --test-concurrency=1 platform/studio/earn/*.test.mjs platform/studio/earn/dispatch/*.test.mjs platform/studio/earn/integrity/*.test.mjs` from the repository root. All fixtures are synthetic.
+
+## Private image evidence
+
+The [offline request builder](review.mjs) accepts up to four distinct SHA-256 digests. Each must match the exact [synthetic RGB8 PNG](image.mjs) supplied in memory. For a fixture, pass already sanitized, tightly packed RGB pixels to `fixturePng(width, height, pixels)`, then hash the resulting bytes. Keep the original pin. Never substitute newly encoded bytes under an existing source hash.
+
+Each side is limited to 1,024 pixels, the area to 262,144 pixels and the file to 1 MiB. Only one IHDR, one IDAT and an empty IEND are accepted in order. Every checksum, unfiltered row and output length is checked. Inflation is bounded to the declared rows, at most 787,456 bytes. The compressed stream must match the local Node 22 zlib level-zero encoding exactly.
+
+JPEG, unnormalized PNG, metadata, animation, extra chunks and trailing data hold the request. [Capture replay](captures.mjs) and [dispatch planning](dispatch/rehearsal.mjs) use the same checks. A bad image blocks the entire plan. The default allowance remains zero. No provider is called.
+
+Admission records only image hashes. A signed embed or matching digest cannot establish moderation, privacy or safe pixel content. External media needs a separately reviewed processor and provenance before use. This rehearsal never retrieves or edits it.
 
 ## Showing the final arithmetic
 
