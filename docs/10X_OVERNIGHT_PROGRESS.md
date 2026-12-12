@@ -62,3 +62,7 @@ Burn evidence 38f6db20 verified remotely. [Earn evidence](10X_EARN_EVIDENCE.md).
 ## Pinned Meteora program execution · 01:07
 
 Earn 75902e0e pushed. [LiteSVM replay](10X_METEORA_REPLAY.md) repeated with the Core lab Python and `-I platform/studio/meteora/replay/replay.py`. Five local scenarios passed their assertions. Native accepted 400 SOL vs approved 120, one participant could take 400M, vesting began before public activation. Full 91-second sample, permanent lock, fee claiming, dilution and 1,205-byte atomic withdrawal + pool + lock and failure rollback tested locally. Composition does not enforce custody. Public devnet binary reads only. Next build a synthetic cross-component review from opening through reward claims and reconciliation.
+
+## Integration · 01:09
+
+Meteora replay b1131d80 pushed. `node platform/studio/example.mjs` carries one deterministic history from fixture Pyth reference and reviewed access through capped settlement, activation, claimed deposits, Card upgrade, transfer, Earn and exit. Whole recovery and three empty-interval burn obligations reconciled. `node --test platform/studio/example.test.mjs platform/studio/server.test.mjs platform/studio/announcements/*.test.mjs` 11/11 passed. `node platform/studio/announcements/demo.mjs` confirmed and unsubscribed a reserved example address with suppression retained. No message sent, no personal data, no live program or production claims. Adding scenario readouts to the preview next.

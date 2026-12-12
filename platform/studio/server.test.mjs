@@ -98,3 +98,19 @@ test('legacy and financial routes stay closed. Lookup has independent throttling
   advance(60000);
   assert.equal((await post(check,{wallet})).status,200);
 });
+
+test('example reads remain synthetic. Consent cannot collect a real address or expose inbox tokens',async t=>{
+  const {get,post}=await fixture(t);
+  const demo=await (await get('/api/studio/example')).json();
+  assert.equal(demo.simulation,true);
+  assert.equal(demo.executable,false);
+  assert.equal(demo.multiToken.budgets.length,2);
+  const signup='/api/studio/announcements/signup';
+  const body={terms:'studio-launch-v1',consent:true,email:'demo@example.net'};
+  assert.equal((await post(signup,{...body,email:'other@example.net'})).status,400);
+  assert.equal((await post(signup,{...body,consent:false})).status,400);
+  const receipt=await post(signup,body);
+  assert.equal(receipt.status,202);
+  assert.deepEqual(await receipt.json(),{accepted:true,simulation:true,externalDelivery:false});
+  assert.equal((await get('/api/studio/announcements/inbox')).status,404);
+});

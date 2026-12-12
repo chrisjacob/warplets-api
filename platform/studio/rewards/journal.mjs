@@ -53,6 +53,8 @@ export function openJournal(db,{founder=null,expectedHead=startHead(founder)}={}
   }
   return Object.freeze({
     checkpoint,
+    card(assetId) {current();return state.book.card(assetId);},
+    get latestIndex() {current();return state.book.latestIndex;},
     cardBalance(...args) {current();return state.book.cardBalance(...args);},
     stakeBalance(...args) {current();return state.book.stakeBalance(...args);},
     audit(...args) {current();return state.book.audit(...args);},

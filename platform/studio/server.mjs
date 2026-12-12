@@ -1,3 +1,6 @@
+import {studioExample} from './example.mjs';
+import {earnDemo} from './earn/demo.mjs';
+import {createAnnouncements} from './announcements/announcements.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {existsSync, readFileSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
@@ -42,6 +45,10 @@ function scopedRequest(request) {
 export function createStudio({accessFile=accessPath, launchId='founding', now=Date.now}={}) {
   const identity = new DatabaseSync(':memory:');
   identity.exec(readFileSync(new URL('../storage/001-identity.sql',import.meta.url),'utf8'));
+  const announcements=createAnnouncements();
+  // No private lists, user input or per-request recalculation. Publish one
+  // immutable synthetic walkthrough per process using fresh in-memory stores.
+  const demo={...studioExample(),multiToken:earnDemo()};
   let access;
   // The first CLI import can arrive after the server has started. Only the
   // private CLI writes the file. An absent list is unknown, never a rejection.
@@ -62,6 +69,9 @@ export function createStudio({accessFile=accessPath, launchId='founding', now=Da
     if (url.search) return missing();
     const request = scopedRequest(raw);
     const time = now();
+    const consent=await announcements.handle(identity,request,peer,time);
+    if (consent) return consent;
+    if (path==='/api/studio/example' && request.method==='GET') return json(demo);
     const auth = await handleAuth(identity,request,peer,time);
     if (auth) {
       const set = auth.headers.get('set-cookie');
