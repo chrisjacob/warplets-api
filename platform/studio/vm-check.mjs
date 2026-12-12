@@ -27,6 +27,7 @@ const extended = [
   ['cards/probes/bound.py'],
   ['claims/batch/vm/replay.py', '--full'],
   ['claims/batch/vm/replay.py', '--full', '--versioned'],
+  ['meteora/boundary/compare.py'],
   ['meteora/schedule/compare.py'],
   ['meteora/buy/replay.py'],
   ['meteora/versioned/replay.py'],

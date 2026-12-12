@@ -42,3 +42,17 @@ The [studio](http://127.0.0.1:4198/) uses a loopback-only process. The machine m
 > Continue only on work/10x-monthly-meme-studio in the attached Windows worktree. Read docs/10X_OVERNIGHT_PROGRESS.md and docs/10X_LAUNCH_GATES.md, verify HEAD against origin and inspect the working tree. Recheck account usage and the six canonical files. Reproduce the relevant local suites, then tackle the first unresolved enforcement gate with new evidence or authorized decisions. Preserve all pause controls, budgets, launch gates and user work. No production, real funds, paid calls, outreach or reset. Commit, push and verify only this branch after each tested milestone.
 
 Handover prepared at 04:02 AEDT. Latest tested code and all earlier milestones verified on the remote transition branch. The short prompt above is for a manually resumed session only.
+
+## Resumed Gate 2 work · 06:44 AEDT
+
+Verified the clean checkout and remote at `a67c1a301a0fa8de612370a24b3494e6522daba5`. Six canonical files and nine pause controls match their pins. Reviewed branch filters, existing gates and current presale documentation. Targeted baseline passed 68/68. Weekly usage reported 34%, secondary unavailable. No reset.
+
+1. Test the exact withdrawal boundary against the same pinned native programs offline. Record the native outcome and any residual balances.
+2. Bind an independently held, ordered transfer and close history to successful private reviews. The access journal alone cannot distinguish a direct deposit from a larger deposit and later withdrawal that reach the same total.
+3. Independently review failed and recovered sales through partial and final refunds. Preserve the original eligibility cut and check whether a local signed transfer rehearsal can demonstrate the evidence required after losing Card access.
+
+Keep the approved economics and launch blocks. Work uses synthetic inputs, isolated local checks and branch-only checkpoints. No deployment, paid service, network transaction, production change or custom program.
+
+### Native withdrawal boundary · 06:45 AEDT
+
+`node platform/studio/vm-check.mjs --check` passed prerequisites for 20 exercises. Ran the [new comparison](../platform/studio/meteora/boundary/README.md) twice locally, including the final per-escrow checks. The native creator took 400 SOL on both sides of the threshold. The approved calculation accepts 40 SOL in one case and refunds the entire 3,900.999999999 SOL in the other. In both executions 39 buyers exceeded 10M tokens. These signed VM results confirm the native failure. No live signatures or economic changes. Weekly usage 35%. Next, verify the ordered book before any local release review.

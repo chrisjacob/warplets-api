@@ -2,7 +2,9 @@
 
 **Keep funded sales disabled.** In local execution of the pinned devnet programs, one buyer received all 400 million sale tokens. In a second sale, the vault released 400 SOL when the [studio settlement model](../platform/studio/presale.mjs) permitted only 120 SOL. DAMM v2 accepted an exact pool deposit and permanent position lock, including in a single transaction with a successful sale withdrawal. A buyer could still claim tokens while the pool rejected swaps.
 
-All five scenarios passed their assertions, including deliberate assertions of incompatibility. See the [SDK and source register](10X_METEORA_EVIDENCE.md) for the inspected revisions and remaining design choices. No economic fallback is selected.
+All five baseline scenarios passed their assertions, including deliberate assertions of incompatibility. See the [SDK and source register](10X_METEORA_EVIDENCE.md) for the inspected revisions and remaining design choices. No economic fallback is selected.
+
+The separate [withdrawal boundary replay](../platform/studio/meteora/boundary/README.md) executes two additional sales. With 39 bids of 100 SOL and a final 2 SOL bid, withdrawing 1 SOL at the last whole second leaves exactly 40 SOL feasible. Withdrawing one more lamport makes only 39.999999960 SOL feasible at the same synthetic USD 100/SOL reference. The approved outcome switches to full refunds. Both native runs released 400 SOL to the creator and allocated more than 10 million tokens each to 39 wallets. The test verifies all buyer balances, including the withdrawal and vault residues.
 
 ## Reproduce
 
