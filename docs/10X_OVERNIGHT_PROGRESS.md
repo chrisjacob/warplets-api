@@ -15,3 +15,7 @@
 ### Private settlement review · 01:55
 
 a408fed7 remote verified. [Regular close](10X_SETTLEMENT_OPTIONS.md) now checks every payout row against the closed operator state. An initial fixture extraction dropped test constants, restored before the successful run. `node --test platform/studio/{settlement,oracle,operators}/*.test.mjs platform/studio/sale.test.mjs` with expanded paths passed 42/42. Independent read-only cross-check matched 130 exhaustive small-domain cases, partial payments, replay and recovery. Explicitly attested empty sets need a separate fix. Next verify the integrated activation cut. No public financial route.
+
+### Reviewed activation · 01:57
+
+2b5e90ea verified remotely. `node --test platform/studio/activation/*.test.mjs platform/studio/vesting/*.test.mjs` passed 7/7 and [the offline example](10X_ACTIVATION_EVIDENCE.md) passed with the separately witnessed VM mint and digest. Exactly 100 pending balances, 400M vesting tokens from the activation second, and 970 SOL refundable. Recovery, cross-sale, early, lock, mint and duplicate cases blocked. Synthetic finality assumption only. Next address explicit empty inventories, founding review and Card reward evidence.

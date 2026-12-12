@@ -47,3 +47,15 @@ Use [checkActivation](../platform/studio/activation/evidence.mjs) with a separat
 The bundled digest permits transport checking only. Trusting a digest supplied by the same untrusted source as the receipt would allow substitution. The summary checker cannot re-verify signatures or account contents from hashes alone. Trust requires the separately witnessed inspector run and its exact receipt pin. The timestamps are controlled VM observations. Transaction signatures cover messages, not the poststates, wall-clock time, sale ID or settlement ledger.
 
 This standalone test wraps SOL from a synthetic creator's balance. The [separate combined replay](10X_METEORA_REPLAY.md) showed that native presale withdrawal can be composed with pool creation and lock, and also that the creator can withdraw separately. A matching quote and mint cannot prove the route of those funds. Before any funded release, independently enforce custody, one settlement identity, correct sale-to-pool routing, actual network finality and public trading, failure recovery, launch-conditioned vesting and controls on future program or authority changes.
+
+## Reviewed close to vesting rehearsal
+
+Run `node --test platform/studio/activation/*.test.mjs platform/studio/vesting/*.test.mjs` for the schema, handoff and vesting checks. To repeat with a fresh VM capture on a clean checkout, record the mint and digest printed by the above `--example` run separately before running this local command.
+
+```powershell
+node platform/studio/activation/example.mjs <mint-from-runner> <sha256-from-runner>
+```
+
+[The example](../platform/studio/activation/example.mjs) uses the independent [regular settlement review](10X_SETTLEMENT_OPTIONS.md), then checks the captured position against the 120 SOL and 400M token amounts. The sale closed at 1,699,999,940, 50 seconds before pool creation. The [rehearsal](../platform/studio/activation/rehearse.mjs) models the success branch with an explicit **assumption of finality in a disposable ledger**. It refuses mismatched terms, sale identities, digests, recovered sales and early pool creation. It emits a redacted digest over the exact 100 direct vesting payloads, review and pool receipt. No beneficiary list or transaction output is printed. The result covers 400M tokens from 1,700,000,000 to 1,702,592,000 with no release before launch, and 970 SOL refundable independently. New price signatures change the review and plan digests.
+
+The CLI deliberately connects synthetic balance records to a witnessed standalone pool. It proves agreement of observations only. It cannot prove that the 120 SOL moved from those accounts to DAMM, implement a release gate, approve a fee schedule, or authorize live claims. [A separate VM run](10X_VESTING_EVIDENCE.md) actually executed test claims on a different 41-wallet fixture.

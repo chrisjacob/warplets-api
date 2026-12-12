@@ -80,6 +80,7 @@ def run(codec):
             json.dump(result, file, indent=2)
             file.write("\n")
         print("Created", EXAMPLE)
+        print("Synthetic mint", expected["mint"])
     print("PASS local activation", result["receiptSha256"])
 
 
