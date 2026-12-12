@@ -60,3 +60,11 @@ Keep the approved economics and launch blocks. Work uses synthetic inputs, isola
 ### Ordered funding and cutoff · 06:46 AEDT
 
 Native checkpoint `a7074cdd` verified against the remote. The [v2 private review](10X_SETTLEMENT_OPTIONS.md) now requires original funding observations and rejects an identical final ledger with a substituted withdrawal, close second or slot. Every intermediate wallet limit, peak, net amount and fully withdrawn row is checked. Missing evidence requires re-review, with no change to withdrawal rights. Targeted Node suites including economics, sale, operators, ownership replay, settlement, resume and activation passed 89/89. Synthetic sources still require independent authentication. Next, verify the original close and every payment after failure or rollback.
+
+### Refund review and founding timing plan · 06:47 AEDT
+
+Funding checkpoint `70f3245b` verified on GitHub. Retain original eligibility on a rollback, compare all partial and final refund observations with the reviewed book, and check the result against signed offline transfers. Separately test creator withdrawal at a planned early target and at the actual native deadline. A failed withdrawal alone cannot exclude every possible future closure mechanism.
+
+### Founding deadline · 06:49 AEDT
+
+The [offline timing check](../platform/studio/meteora/early/README.md) passed both initial and repeat runs. Initialization rejected 365 and 366 days. Day three failed to release creator proceeds on a 30-day native sale both above and exactly at the 400 SOL cap. Buyer withdrawal remained available. The same instruction succeeded at the configured deadline and the new duplicate failed. The VM preflight passed for 21 cases. This excludes the tested creator withdrawal as a manual close mechanism. The separate refund review is undergoing checks.

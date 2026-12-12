@@ -6,6 +6,8 @@ All five baseline scenarios passed their assertions, including deliberate assert
 
 The separate [withdrawal boundary replay](../platform/studio/meteora/boundary/README.md) executes two additional sales. With 39 bids of 100 SOL and a final 2 SOL bid, withdrawing 1 SOL at the last whole second leaves exactly 40 SOL feasible. Withdrawing one more lamport makes only 39.999999960 SOL feasible at the same synthetic USD 100/SOL reference. The approved outcome switches to full refunds. Both native runs released 400 SOL to the creator and allocated more than 10 million tokens each to 39 wallets. The test verifies all buyer balances, including the withdrawal and vault residues.
 
+The [founding deadline replay](../platform/studio/meteora/early/README.md) also rejected both year lengths. In the 30-day control the creator could collect at the configured end only. Above and exactly at the maximum, an announced day-three target did not release funds or stop buyer withdrawals. This narrows the timing evidence to the tested creator instruction and configuration.
+
 ## Reproduce
 
 Run explicitly from the transition checkout root. Tested on Windows x64 with Node 22.22.3, pnpm 10.26.0, Python 3.14.10 and solders 0.29.0. The SDKs are development dependencies isolated under [meteora](../platform/studio/meteora/package.json). Keep native add-ons and install scripts disabled due to the [bigint-buffer advisory](https://github.com/advisories/GHSA-3gc7-fjrx-p6mg). The pure JS binding warning is expected.
