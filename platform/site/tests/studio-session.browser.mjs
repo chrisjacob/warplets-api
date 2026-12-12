@@ -183,6 +183,132 @@ test('cross-tab switching clears stale private state, late reads and old provide
   for (const { page } of [a, b]) await walletButton(page).waitFor();
 });
 
+test('sign-out hides the address and personal rank before the delayed server reply', {timeout:30_000}, async t => {
+  const [a] = await fixture(t);
+  const {page,user}=a;
+  await connect(a);
+  await walletButton(page,user).waitFor();
+  await page.getByText('Holder ranking',{exact:true}).click();
+  await page.getByText(/Your rank #2/).waitFor();
+  await page.getByText('Use '+user.label).click();
+  const waiting=Promise.withResolvers(),release=Promise.withResolvers();
+  await page.route('**/api/v1/auth/logout',async route=>{
+    waiting.resolve();
+    await release.promise;
+    await route.continue();
+  },{times:1});
+  const revoked=page.waitForResponse('**/api/v1/auth/logout');
+  await walletButton(page,user).click();
+  await page.getByRole('button',{name:'Sign out'}).click();
+  try {
+    await waiting.promise;
+    await page.locator('dialog').waitFor({state:'hidden'});
+    assert.equal(await page.locator('#address').inputValue(),'');
+    assert.equal(await page.getByText(/Your rank/).count(),0);
+    assert.equal(await page.getByText(user.wallet,{exact:true}).count(),0);
+    assert.equal(await page.locator('button.wallet').isDisabled(),true);
+    assert.equal(await page.evaluate(()=>window.observers()),0);
+  } finally {release.resolve();}
+  assert.equal((await revoked).status(),200);
+  await walletButton(page).waitFor();
+});
+
+test('failed cancellation cleanup cannot silently sign the user back in on refresh', {timeout:30_000}, async t => {
+  const [a] = await fixture(t);
+  const {page,user}=a;
+  const waiting=Promise.withResolvers(),release=Promise.withResolvers();
+  await page.route('**/api/v1/auth/verify',async route=>{
+    waiting.resolve();
+    await release.promise;
+    await route.continue();
+  },{times:1});
+  await page.route('**/api/v1/auth/logout',route=>route.fulfill({status:503}),{times:1});
+  await connect(a);
+  try {
+    await waiting.promise;
+    await page.keyboard.press('Escape');
+  } finally {release.resolve();}
+  const warning=page.getByText(/Sign-out could not be confirmed/);
+  await warning.waitFor();
+  // A real, still-valid test cookie is returned to the focus refresh.
+  const me=page.waitForResponse('**/api/v1/me');
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  const current=await me;
+  assert.equal(current.status(),200);
+  const {revision}=await current.json();
+  await page.keyboard.press('Escape');
+  await page.locator('dialog').waitFor({state:'hidden'});
+  const reloaded=page.waitForResponse('**/api/v1/me');
+  await page.reload();
+  assert.equal((await reloaded).status(),200);
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('studio:pending-sign-out')),revision);
+  await page.locator('header').getByRole('button',{name:'Retry sign-out',exact:true}).click();
+  await warning.waitFor();
+  assert.equal(await walletButton(page,user).count(),0);
+  assert.equal(await page.getByText('Use '+user.label).count(),0);
+  const revoked=page.waitForResponse('**/api/v1/auth/logout');
+  await page.locator('dialog').getByRole('button',{name:'Retry sign-out'}).click();
+  assert.equal((await revoked).status(),200);
+  await walletButton(page).waitFor();
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('studio:pending-sign-out')),null);
+  await page.reload();
+  await walletButton(page).waitFor();
+  assert.equal((await page.request.get(new URL('/api/v1/me',page.url()).href)).status(),401);
+});
+
+test('a stale sign-out retry cannot revoke a newer wallet session in another tab', {timeout:45_000}, async t => {
+  const [a,b]=await fixture(t);
+  const {page}=a;
+  await connect(a);
+  for(const tab of [a,b])await walletButton(tab.page,a.user).waitFor();
+  await page.route('**/api/v1/auth/logout',route=>route.fulfill({status:503}),{times:1});
+  await walletButton(page,a.user).click();
+  await page.getByRole('button',{name:'Sign out'}).click();
+  await page.getByText(/Sign-out could not be confirmed/).waitFor();
+  const revision=await page.evaluate(()=>sessionStorage.getItem('studio:pending-sign-out'));
+  assert.match(revision,/^[a-f0-9]{64}$/);
+  // Focus and broadcast refreshes are temporarily unavailable in the first tab.
+  let offline=true;
+  await page.route('**/api/v1/me',route=>offline ? route.fulfill({status:503}) : route.continue());
+  await page.keyboard.press('Escape');
+  await walletButton(b.page,a.user).click();
+  await b.page.getByRole('button',{name:'Sign out'}).click();
+  await walletButton(b.page).waitFor();
+  await connect(b);
+  await walletButton(b.page,b.user).waitFor();
+  await page.locator('header').getByRole('button',{name:'Retry sign-out'}).click();
+  await page.getByText(/newer sign-in in another tab stays active/).waitFor();
+  await page.route('**/api/v1/auth/logout',route=>{offline=false;return route.continue();},{times:1});
+  const response=page.waitForResponse('**/api/v1/auth/logout');
+  await page.locator('dialog').getByRole('button',{name:'Retry sign-out'}).click();
+  const stale=await response;
+  assert.deepEqual(stale.request().postDataJSON(),{revision});
+  assert.equal(stale.status(),409);
+  await walletButton(page,b.user).waitFor();
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('studio:pending-sign-out')),null);
+  await b.page.reload();
+  await walletButton(b.page,b.user).waitFor();
+});
+
+test('a declined signing prompt releases provider listeners and allows a fresh connection', {timeout:30_000}, async t => {
+  const [a] = await fixture(t);
+  const {page,user}=a;
+  await page.evaluate(()=>{
+    const original=window.solana.signMessage;
+    window.solana.signMessage=async()=>{
+      window.solana.signMessage=original;
+      throw Error('Declined test prompt');
+    };
+  });
+  await connect(a);
+  await page.getByText(/Sign-in cancelled or expired/).waitFor();
+  assert.equal(await page.evaluate(()=>window.observers()),0);
+  await page.evaluate(()=>window.staleDisconnect());
+  await page.keyboard.press('Escape');
+  await connect(a);
+  await walletButton(page,user).waitFor();
+});
+
 test('cancelling pending verification revokes only that sign-in before another tab continues', { timeout: 30_000 }, async t => {
   const [a, b] = await fixture(t);
   const ready = Promise.withResolvers();

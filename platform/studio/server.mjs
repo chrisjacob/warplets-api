@@ -22,18 +22,44 @@ const denied = () => failure(403,'invalid_origin','Use the local studio origin.'
 const changed = () => failure(409,'session_changed','Refresh your wallet session.');
 const missing = () => failure(404,'not_found','Unavailable in the local studio.');
 
-function serveStatic(request, path) {
+// A specific coding takes precedence over the wildcard. An invalid weight
+// or an explicit zero cannot be turned into consent by a duplicate entry.
+function acceptsBrotli(header) {
+  const weights=new Map();
+  for (const item of (header??'').toLowerCase().split(',')) {
+    const [name,...params]=item.trim().split(/\s*;\s*/);
+    if (!['br','*','identity'].includes(name)) continue;
+    const q=params.length===0?1:params.length===1&&/^q=(?:0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/.test(params[0])
+      ?Number(params[0].slice(2)):0;
+    weights.set(name,Math.min(weights.get(name)??1,q));
+  }
+  const br=weights.get('br')??weights.get('*')??0;
+  return br>0&&br>=(weights.get('identity')??0);
+}
+
+async function serveStatic(request, path) {
   const match = /^\/assets\/[A-Za-z0-9_-]+\.(js|css|webp|ttf|svg)$/.exec(path);
   if (!match && !routes.has(path)) return missing();
   if (!['GET','HEAD'].includes(request.method)) return failure(405,'method','Use GET.');
   const url = new URL(match ? path.slice(1) : 'index.html',build);
-  return readFile(url).then(bytes => new Response(request.method==='HEAD' ? null : bytes,{headers:{
+  const compressible=match&&['js','css','ttf'].includes(match[1]);
+  let bytes, encoded=false;
+  if (compressible&&acceptsBrotli(request.headers.get('accept-encoding'))) {
+    try { bytes=await readFile(new URL(url.href+'.br')); encoded=true; }
+    catch { /* An older or partial build can still serve the original. */ }
+  }
+  try { bytes??=await readFile(url); }
+  catch { return match ? missing() : failure(503,'build_required','Build the studio first.'); }
+  return new Response(request.method==='HEAD' ? null : bytes,{headers:{
+    ...(compressible?{'Vary':'Accept-Encoding'}:{}),
+    ...(encoded?{'Content-Encoding':'br'}:{}),
+    'Content-Length':String(bytes.length),
     'Content-Type': match ? types[match[1]] : 'text/html; charset=utf-8',
     'Cache-Control': match ? 'public,max-age=31536000,immutable' : 'no-store',
     'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     'Referrer-Policy':'no-referrer', 'X-Content-Type-Options':'nosniff',
     'Cross-Origin-Resource-Policy':'same-origin', 'X-Frame-Options':'DENY',
-  }})).catch(()=>match ? missing() : failure(503,'build_required','Build the studio first.'));
+  }});
 }
 
 // Browsers share cookies across ports. Distinct names avoid collisions. Only

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { checkChallenge, discoverWallets, onWalletsChanged, signature58,
   type Adapter, type Connection } from '../src/wallet-adapters';
-import { AnnouncementDemo } from './examples';
+import { AnnouncementDemo } from './announcements';
 import type { Challenge } from '../../contracts/client.mjs';
 
 export const short = (s:string) => s.slice(0,5)+'…'+s.slice(-5);
@@ -17,6 +17,7 @@ async function api<T>(path:string, data?:unknown):Promise<T> {
 type Review = { connection:Connection; challenge:Challenge };
 type Session = {wallet:string;revision:string;expiresAt:number};
 const sessionChanged='studio:session-changed';
+const pendingExit='studio:pending-sign-out';
 
 export function Wallet({wallet, setWallet}:{wallet:string|null;setWallet:(s:string|null)=>void}) {
   const dialog=useRef<HTMLDialogElement>(null);
@@ -25,6 +26,10 @@ export function Wallet({wallet, setWallet}:{wallet:string|null;setWallet:(s:stri
   const [review,setReview]=useState<Review|null>(null);
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
+  const [writing,setWriting]=useState(false);
+  const [retryExit,setRetryExit]=useState(false);
+  // Keep only the non-authenticating revision while revocation is uncertain.
+  const retiring=useRef<string|null>(null);
   const generation=useRef(0);
   const reads=useRef(0);
   const writes=useRef(0);
@@ -32,6 +37,14 @@ export function Wallet({wallet, setWallet}:{wallet:string|null;setWallet:(s:stri
   const channel=useRef<BroadcastChannel|null>(null);
   const expiry=useRef<number|undefined>(undefined);
   const off=useRef<(()=>void)|undefined>(undefined);
+  function rememberExit(revision:string|null) {
+    const previous=retiring.current;
+    retiring.current=revision;
+    try {
+      if(revision)sessionStorage.setItem(pendingExit,revision);
+      else if(sessionStorage.getItem(pendingExit)===previous)sessionStorage.removeItem(pendingExit);
+    } catch { /* If storage is unavailable the current document still hides this session. */ }
+  }
   function reset() {
     generation.current++;
     reads.current++;
@@ -49,8 +62,17 @@ export function Wallet({wallet, setWallet}:{wallet:string|null;setWallet:(s:stri
     if(writes.current) return;
     const ticket=++reads.current;
     let next:Session|null=null;
-    try {next=await api<Session>('v1/me');} catch { /* Hide stale private state on failure. */ }
-    if(ticket!==reads.current || next?.revision===active.current?.revision)return;
+    try {next=await api<Session>('v1/me');} catch (e) {
+      // A temporary error cannot confirm that the old cookie is gone.
+      if(retiring.current && !(e instanceof Error && e.message==='401'))return;
+    }
+    if(ticket!==reads.current)return;
+    if(retiring.current) {
+      if(next?.revision===retiring.current)return;
+      rememberExit(null);setRetryExit(false);dialog.current?.close();
+    }
+    if(next && next.expiresAt<=Date.now())next=null;
+    if(next?.revision===active.current?.revision)return;
     reset();dialog.current?.close();
     showSession(next);
   }
@@ -63,39 +85,52 @@ export function Wallet({wallet, setWallet}:{wallet:string|null;setWallet:(s:stri
   // the current session when a browser lacks Web Locks or a tab is stale.
   async function write(action:()=>Promise<void>) {
     writes.current++;
+    setWriting(true);
     reads.current++;
     try {
       if(navigator.locks) await navigator.locks.request('10x-studio-session',action);
       else await action();
+    } catch(e) {
+      if(!retiring.current)throw e;
+      setRetryExit(true);
+      dialog.current?.showModal();
     } finally {
       writes.current--;
+      if(!writes.current)setWriting(false);
       void refresh();
     }
   }
-  async function revoke(session:Session) {
-    await api('v1/auth/logout',{revision:session.revision});
+  function hideSession(revision:string) {
+    rememberExit(revision);
+    setRetryExit(false);
+    reset();dialog.current?.close();showSession(null);
+  }
+  async function revoke(revision:string) {
+    try {await api('v1/auth/logout',{revision});} catch(e) {
+      // A newer session must survive a delayed retry. Re-read it after the lock.
+      if(!(e instanceof Error && e.message==='409'))throw e;
+      rememberExit(null);
+      return;
+    }
+    rememberExit(null);
     channel.current?.postMessage('changed');
   }
   async function logout() {
-    const session=active.current;
-    reset();
-    if(!session){dialog.current?.close();void refresh();return;}
-    const ticket=generation.current;
-    setBusy(true);
-    try {
-      await write(async()=>{
-        if(ticket!==generation.current)return;
-        await revoke(session);
-        if(ticket===generation.current){showSession(null);dialog.current?.close();}
-      });
-    } catch(e) {
-      if(ticket!==generation.current)return;
-      if(e instanceof Error && e.message==='409'){invalidate();return;}
-      setError('Sign-out could not be confirmed. Retry before using another wallet.');dialog.current?.showModal();
-    } finally {if(ticket===generation.current)setBusy(false);}
+    const revision=retiring.current??active.current?.revision;
+    if(!revision){invalidate();return;}
+    hideSession(revision);
+    await write(()=>revoke(revision));
   }
   useEffect(()=>{
     const visible=()=>{if(!document.hidden)void refresh();};
+    // Restore only the retry prompt. Never revoke from storage automatically.
+    try {
+      const revision=sessionStorage.getItem(pendingExit);
+      if(revision && /^[a-f0-9]{64}$/.test(revision)) {
+        retiring.current=revision;
+        setRetryExit(true);
+      }
+    } catch { /* Storage is optional. */ }
     try {
       channel.current=new BroadcastChannel('10x-studio-session');
       channel.current.onmessage=invalidate;
@@ -135,7 +170,7 @@ export function Wallet({wallet, setWallet}:{wallet:string|null;setWallet:(s:stri
       checkChallenge(challenge,connection.address,location.origin);
       if(ticket===generation.current) setReview({connection,challenge});
     } catch {
-      if(ticket===generation.current){setError('Could not prepare a valid sign-in message. Reconnect to retry.');void refresh();}
+      if(ticket===generation.current){reset();setError('Could not prepare a valid sign-in message. Reconnect to retry.');void refresh();}
     }
     finally {if(ticket===generation.current)setBusy(false);}
   }
@@ -149,15 +184,19 @@ export function Wallet({wallet, setWallet}:{wallet:string|null;setWallet:(s:stri
       await write(async()=>{
         if(ticket!==generation.current)return;
         const result=await api<Session>('v1/auth/verify',{nonce:challenge.nonce,signature:signature58(bytes)});
-        if(ticket!==generation.current||result.wallet!==connection.address){await revoke(result);return;}
+        if(ticket!==generation.current||result.wallet!==connection.address){
+          hideSession(result.revision);
+          await revoke(result.revision);
+          return;
+        }
         showSession(result);
         channel.current?.postMessage('changed');
         setReview(null);setBusy(false);dialog.current?.close();
       });
-    } catch {if(ticket===generation.current){setError('Sign-in cancelled or expired. Reconnect to retry.');setBusy(false);setReview(null);}}
+    } catch {if(ticket===generation.current){reset();setError('Sign-in cancelled or expired. Reconnect to retry.');}}
   }
   function open() {
-    if (!wallet) {
+    if (!wallet && !retryExit) {
       reset();
       try {setAdapters(discoverWallets());} catch {setAdapters([]);}
     }
@@ -169,11 +208,13 @@ export function Wallet({wallet, setWallet}:{wallet:string|null;setWallet:(s:stri
     void refresh();
   }
   return <>
-    <button onClick={open} className="wallet"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="6" width="18" height="15" rx="3"/><path d="M4 7V5l12-3v4M21 11h-6v5h6"/></svg>{wallet?short(wallet):'Connect wallet'}</button>
+    <button onClick={open} disabled={writing} className="wallet"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="6" width="18" height="15" rx="3"/><path d="M4 7V5l12-3v4M21 11h-6v5h6"/></svg>{writing?'Please wait…':retryExit?'Retry sign-out':wallet?short(wallet):'Connect wallet'}</button>
     <dialog ref={dialog} onCancel={close} aria-labelledby="wallet-heading">
       <button className="close" aria-label="Close wallet" onClick={close}>×</button>
-      <h2 id="wallet-heading">{wallet?'Signed in':'Connect wallet'}</h2>
-      {wallet?<><p className="address">{wallet}</p><button className="action" disabled={busy} onClick={logout}>Sign out</button></>:<>
+      <h2 id="wallet-heading">{retryExit?'Sign out':wallet?'Signed in':'Connect wallet'}</h2>
+      {retryExit?<><p role="alert">Sign-out could not be confirmed. Retry closes only the earlier session. A newer sign-in in another tab stays active.</p>
+        <button className="action" disabled={writing} onClick={logout}>Retry sign-out</button></>:
+        wallet?<><p className="address">{wallet}</p><button className="action" disabled={busy} onClick={logout}>Sign out</button></>:<>
         <p>Sign a message with a Solana wallet for this local session. This cannot move funds.</p>
         {review?<><pre>{review.challenge.message}</pre><button className="action" disabled={busy} onClick={()=>sign(review)}>Sign message</button></>:
           accounts.length?accounts.map((a,i)=><button key={i} className="option address" disabled={busy} onClick={()=>choose(a)}>{a.address}</button>):
@@ -181,7 +222,7 @@ export function Wallet({wallet, setWallet}:{wallet:string|null;setWallet:(s:stri
           <><p>No compatible wallet detected. Open in a browser with a Solana wallet, or check a public address.</p><a className="action" href="/eligibility">Check eligibility</a></>}
         {busy&&<p role="status">Waiting for wallet…</p>}
       </>}
-      {error&&<p role="alert">{error} <button className="text" onClick={logout}>Clear session</button></p>}
+      {error&&<p role="alert">{error}</p>}
     </dialog>
   </>;
 }

@@ -110,3 +110,7 @@ Verified `e8fd122e` remotely. [Local review CLI](../platform/studio/settlement/r
 ### Exact raise calculation · 07:26 AEDT
 
 Previous checkpoint `01e29294` verified remotely. Passed 95 focused tests, including 800 seeded comparisons, all 40 residues, very large integers and 100,000 bids. Local medians for the calculation alone improved by 10.5–70.3× across the three 100,000-bid distributions. Reproduced the same 782-page fixture manifest and identical full reports through three separate verification paths. See [measurements](10X_HARDENING.md). No changes to allocation policy or enforcement assumptions. Next, cut avoidable downloads and exercise the mobile journeys.
+
+### Wallet privacy and mobile load · 07:30 AEDT
+
+Previous checkpoint `e7515bf7` verified remotely. Hide wallet and personal ranks immediately during sign-out. Keep an opaque retry revision in tab storage when available. Confirmed that retrying a failed cancellation cannot revoke a different sign-in. A hidden session is still valid until revoked or expired. Build individual example modules and precompress immutable public scripts, fonts and styles. Verified GET and HEAD against the build, explicit opt-outs, deep links and recovery after a missing module. Strict build and all 13 asset and browser tests passed. In fresh Chrome 158 mobile contexts, Home went from 777,159 to 477,100 static asset bytes and eligibility from 422,339 to 122,280. No timing inference. Next, surface the two Gate 2 boundaries and reconcile successful-launch payments in the private lab.

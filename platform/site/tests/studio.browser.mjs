@@ -37,6 +37,10 @@ test('studio responsive routes, quote controls, eligibility and message-only aut
       const response=await page.goto(origin+route);
       assert.equal(response.status(),200);
       await page.locator('h1').waitFor();
+      if(route==='/memes') await page.locator('#presale h3').waitFor();
+      if(route==='/cards') await page.locator('#edition').waitFor();
+      if(route==='/stake') await page.locator('#stake-practice').waitFor();
+      if(route==='/earn') await page.locator('#report').waitFor();
       await page.evaluate(()=>document.fonts.ready);
       assert.deepEqual(await page.locator('nav a').allTextContents(),['Home','Memes','Cards','Stake','Earn']);
       const copy=await page.locator('body').innerText();
@@ -445,4 +449,50 @@ test('90-second clock survives timer suspension, stops at the boundary and cance
   await observe(90,false);
   assert.equal(await elapsed.isDisabled(),true);
   assert.deepEqual(errors,[]);
+});
+
+test('mobile deep links land on their requested examples and a missing simulator is recoverable',async t=>{
+  const server=createStudio({accessFile:null});
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>server.close());
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch(process.env.BROWSER_EXE?
+    {executablePath:process.env.BROWSER_EXE,headless:true}:{channel:'chrome',headless:true});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
+  page.setDefaultTimeout(5000);
+  const external=[];
+  let unavailable=true;
+  await page.route('**/*',route=>{
+    const url=new URL(route.request().url());
+    if(url.origin!==origin) {external.push(url.origin);return route.abort();}
+    if(unavailable&&/^\/assets\/launch-.*\.js$/.test(url.pathname)) return route.abort();
+    return route.continue();
+  });
+  await page.goto(origin+'/memes#presale');
+  const error=page.getByRole('alert');
+  await error.filter({hasText:/launch simulator is unavailable/}).waitFor();
+  await page.locator('#history-launch').waitFor();
+  assert.equal(await page.locator('nav a').count(),5);
+  await page.getByRole('button',{name:'Connect wallet'}).waitFor();
+  unavailable=false;
+  await error.getByRole('button',{name:'Reload page'}).click();
+  await page.locator('#presale h3').waitFor();
+  const visible=async id=>{
+    await page.waitForFunction(key=>{
+      const box=document.getElementById(key)?.getBoundingClientRect();
+      return box&&box.top>=-1&&box.top<innerHeight/2;
+    },id);
+  };
+  await visible('presale');
+  for(const [path,selector] of [['/stake#vault','#vault-prices'],['/memes#trading','#elapsed'],
+      ['/stake#stake-practice','#practice-heading'],['/cards#pair-history','#pair-history'],
+      ['/earn#example','#report'],['/memes#history','#history-launch'],['/cards#collection','#edition']]) {
+    await page.goto(origin+path);
+    await page.locator(selector).waitFor();
+    await page.evaluate(()=>document.fonts.ready);
+    await visible(path.split('#')[1]);
+  }
+  assert.deepEqual(external,[]);
 });

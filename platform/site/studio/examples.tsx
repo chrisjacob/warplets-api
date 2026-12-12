@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Facts } from './launch';
+import { useEffect, useState } from 'react';
+import { Facts, quantity } from './facts';
 
 type Step={at:number;label:string;staked:string;liquid:string;paid:string;claimable:string;pool:string;founderStake:string};
 type Report={start:number;close:number;reviewAt:number;qaAt:number;settledAt:number;
@@ -18,11 +18,6 @@ type Example={qa:{report:Report;reviewRounds:number;integrityExclusions:number;s
   assessed:number;correctedIssues:number};rewards:Rewards;simulation:true;executable:false;timeline:Step[];review:Report;multiToken:Report;
   card:{nextSubmissionLevel:number;levelAtSubmission:number;prior:string;transferred:string;paid:string;remaining:string}};
 
-export function quantity(units:string) {
-  const n=BigInt(units);
-  const digits=String(n%1_000_000_000n).padStart(9,'0').replace(/0+$/,'');
-  return (n/1_000_000_000n).toLocaleString('en-US')+(digits?'.'+digits:'');
-}
 function RewardVault({rewards}:{rewards:Rewards}) {
   const [sample,select]=useState<Sample>('missing');
   const {vault,prices}=rewards;
@@ -152,12 +147,15 @@ export function ExamplePanel({section}:{section:keyof typeof notes}) {
   const [error,setError]=useState(false);
   useEffect(()=>{
     const controller=new AbortController();
-    fetch('/api/studio/example',{signal:controller.signal,redirect:'error',cache:'no-store'})
+    fetch('/api/studio/example',{signal:controller.signal,credentials:'omit',redirect:'error',cache:'no-store'})
       .then(r=>{if(!r.ok)throw Error();return r.json();})
       .then(value=>{if(value.simulation!==true||value.executable!==false)throw Error();setData(value);})
       .catch(()=>{if(!controller.signal.aborted)setError(true);});
     return ()=>controller.abort();
   },[]);
+  useEffect(()=>{
+    if(data&&section==='stake'&&location.hash==='#vault') document.getElementById('vault')?.scrollIntoView();
+  },[data,section]);
   const [title,description]=notes[section];
   return <><section className="split block" id="example">
     <div><p className="kicker">Local simulation</p><h2>{title}</h2>
@@ -174,38 +172,4 @@ export function ExamplePanel({section}:{section:keyof typeof notes}) {
   {section==='stake'&&<section id="vault" className="split block">
     {data?<RewardVault rewards={data.rewards}/>:<p>{error?'Reward example unavailable.':'Loading balances…'}</p>}
   </section>}</>;
-}
-
-function source() {
-  const label=new URLSearchParams(location.search).get('source');
-  return label&&['meteora','nft-collectors','long-term-holders','fomo','warplets'].includes(label)?label:'studio';
-}
-export function AnnouncementDemo() {
-  const [consent,agree]=useState(false);
-  const [message,setMessage]=useState('');
-  const [busy,setBusy]=useState(false);
-  async function send(e:FormEvent) {
-    e.preventDefault();
-    if (!consent||busy)return;
-    setBusy(true);
-    try {
-      const response=await fetch('/api/studio/announcements/signup',{
-        method:'POST',headers:{'Content-Type':'application/json'},redirect:'error',credentials:'omit',
-        body:JSON.stringify({email:'demo@example.com',source:source(),terms:'studio-launch-v1',consent}),
-      });
-      if(response.status!==202)throw Error();
-      setMessage('Demo request recorded. No email was sent or subscription created.');
-      agree(false);
-    } catch {setMessage('The demo is unavailable. No email was sent.');}
-    finally {setBusy(false);}
-  }
-  return <details className="announcements">
-    <summary>Launch announcement demo</summary>
-    <p>Try the opt-in with a reserved test address. The example uses a confirmation step and supports unsubscribe. The preview cannot send email.</p>
-    <form onSubmit={send}>
-      <label className="ack"><input type="checkbox" checked={consent} onChange={e=>agree(e.target.checked)}/>Use demo@example.com to test launch updates. Include the campaign label “{source()}”.</label>
-      <button className="action" disabled={!consent||busy}>Test opt-in</button>
-      <p className="result" role="status">{message}</p>
-    </form>
-  </details>;
 }

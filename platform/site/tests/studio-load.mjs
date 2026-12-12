@@ -1,0 +1,62 @@
+// Cold-load diagnostics for the built Studio. No remote traffic, stored
+// credentials or extensions. Compare encoded asset bytes, not timing scores.
+import assert from 'node:assert/strict';
+import {once} from 'node:events';
+import {chromium} from 'playwright-core';
+import {createStudio} from '../../studio/server.mjs';
+
+const server=createStudio({accessFile:null});
+server.listen(0,'127.0.0.1');
+await once(server,'listening');
+let browser;
+try {
+  const origin='http://127.0.0.1:'+server.address().port;
+  browser=await chromium.launch(process.env.BROWSER_EXE?
+    {executablePath:process.env.BROWSER_EXE,headless:true}:{channel:'chrome',headless:true});
+  const measurements=[];
+  for (const path of ['/','/memes','/cards','/stake','/earn','/eligibility']) {
+    const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+    const errors=[];
+    await context.route('**/*',route=>{
+      if (new URL(route.request().url()).origin===origin) return route.continue();
+      errors.push('External request');
+      return route.abort();
+    });
+    const page=await context.newPage();
+    page.on('pageerror',error=>errors.push(error.message));
+    await page.goto(origin+path,{waitUntil:'networkidle'});
+    await page.locator('h1').waitFor({timeout:5000});
+    const row=await page.evaluate(async()=>{
+      await document.fonts.ready;
+      const resources=performance.getEntriesByType('resource').filter(r=>new URL(r.name).pathname.startsWith('/assets/'));
+      const total=(pattern,metric)=>resources.filter(r=>pattern.test(r.name)).reduce((n,r)=>n+r[metric],0);
+      return {
+        scripts:resources.filter(r=>/\.js$/.test(r.name)).length,
+        js:total(/\.js$/,'encodedBodySize'),
+        jsDecoded:total(/\.js$/,'decodedBodySize'),
+        css:total(/\.css$/,'encodedBodySize'),
+        font:total(/\.ttf$/,'encodedBodySize'),
+        images:total(/\.webp$/,'encodedBodySize'),
+        staticBytes:total(/./,'encodedBodySize'),
+        width:document.documentElement.scrollWidth,
+      };
+    });
+    assert.ok(row.js>0 && row.css>0 && row.font>0,path+' missing expected resources');
+    assert.equal(row.width,390,path+' overflow');
+    assert.ok(row.js<row.jsDecoded&&row.font<60_000,path+' expected compressed public assets');
+    // Preserve room for small additions while catching a return to one
+    // monolithic bundle or a font preloaded twice. Count response bodies.
+    if (path==='/'||path==='/eligibility') {
+      assert.equal(row.scripts,1,path+' fetched unrelated examples');
+      assert.ok(row.jsDecoded<250_000,path+' base JavaScript budget');
+    }
+    assert.ok(row.staticBytes-row.images<165_000,path+' script, style and font budget');
+    assert.deepEqual(errors,[]);
+    measurements.push({path,...row});
+    await context.close();
+  }
+  console.log(JSON.stringify({node:process.version,browser:browser.version(),measurements},null,2));
+} finally {
+  await browser?.close();
+  await new Promise(resolve=>server.close(resolve));
+}

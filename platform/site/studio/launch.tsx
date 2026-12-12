@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Facts } from './facts';
 import { illustrateSale, parseSol, scenarios, type Outcome } from '../../studio/launch/disclosure.mjs';
 import { entryFdv, launchRate, previewBuy, type LaunchSchedule } from '../../studio/launch/quote.mjs';
 import { rehearseBuy } from '../../studio/launch/rehearse.mjs';
@@ -8,9 +9,6 @@ const units = (n:bigint,d=4) => {
   const fraction=(n%1_000_000_000n).toString().padStart(9,'0').slice(0,d).replace(/0+$/,'');
   return (n/1_000_000_000n).toLocaleString('en-US')+(fraction?'.'+fraction:'');
 };
-export function Facts({items}:{items:[string,string][]}) {
-  return <dl>{items.map(([title,value])=><div key={title}><dt>{title}</dt><dd>{value}</dd></div>)}</dl>;
-}
 
 const sol=(n:bigint)=>units(n,9)+' SOL';
 const pct=(bps:number)=>fixed(bps/100)+'%';

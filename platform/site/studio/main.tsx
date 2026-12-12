@@ -1,14 +1,17 @@
-import { useState } from 'react';
+import { lazy, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { EligibilityPage, Wallet } from './wallet';
-import { ExamplePanel } from './examples';
-import { Archive } from './archive';
-import { MarketExample } from './market';
-import { LaunchExamples, Facts } from './launch';
+import { Facts } from './facts';
+import { Deferred } from './deferred';
 import hero from './assets/warplet-exponential.webp';
 import cardArt from './assets/cards-campaign.webp';
 import './studio.css';
-import { StakePractice } from './stake-practice';
+
+const LaunchExamples=lazy(()=>import('./launch').then(m=>({default:m.LaunchExamples})));
+const StakePractice=lazy(()=>import('./stake-practice').then(m=>({default:m.StakePractice})));
+const MarketExample=lazy(()=>import('./market').then(m=>({default:m.MarketExample})));
+const Archive=lazy(()=>import('./archive').then(m=>({default:m.Archive})));
+const ExamplePanel=lazy(()=>import('./examples').then(m=>({default:m.ExamplePanel})));
 
 const links=[['/','Home'],['/memes','Memes'],['/cards','Cards'],['/stake','Stake'],['/earn','Earn']];
 const path=location.pathname;
@@ -66,7 +69,8 @@ function Memes(){
         <p>Regular presales would run for 48 hours. If one fails, participants can reclaim their commitments and the associated Card drop is cancelled.</p>
       </details>
     </div><Supply/></section>
-    <LaunchExamples/><Archive/>
+    <Deferred label="launch simulator" anchors="presale trading"><LaunchExamples/></Deferred>
+    <Deferred label="launch history"><Archive/></Deferred>
   </>;
 }
 const levels=[489,256,128,64,32,16,8,4,2,1];
@@ -86,7 +90,7 @@ function Cards(){
         <p>Each collection will have one fixed SOL price plus buyer-paid network and mint costs. Price and marketplace links are pending. The planned primary limit is ten lifetime mints per wallet per collection. Secondary ownership is unrestricted.</p>
         <p>Regular mints are planned about 12 hours after a successful launch. Unsold Cards keep their original price. A late mint receives only the utility still remaining.</p>
       </details>
-      <MarketExample/>
+      <Deferred label="marketplace example" anchors="market"><MarketExample/></Deferred>
     </div><img className="campaign" src={cardArt} alt="Campaign concept for the founding Cards"/></section>
     <section className="split block"><div>
       <p className="kicker">Level explorer · Example</p><h2>Count launches.</h2>
@@ -106,8 +110,8 @@ function Cards(){
         <label className="ack"><input type="checkbox" checked={reroll} onChange={e=>setReroll(e.target.checked)}/>Also reroll Model, Backdrop and Symbol on the second Card</label>
         <strong>Upgrade fee · US${level*(reroll?2:1)}</strong></>:<p>{age>=10?'This collection has completed ten cycles. Your collectible and existing balance remain yours.':'10X is the highest Level.'}</p>}
     </div></section>
-    <Archive cards/>
-    <ExamplePanel section="cards"/>
+    <Deferred label="Card collection"><Archive cards/></Deferred>
+    <Deferred label="reward example" anchors="example"><ExamplePanel section="cards"/></Deferred>
   </>;
 }
 function Stake(){
@@ -120,7 +124,9 @@ function Stake(){
     <div className="box"><p className="kicker">Before launch</p><h2>50M $10X</h2>
       <Facts items={[['Reserve','5% of supply'],['Emission period','10 calendar months'],['Wallet balance','Unavailable'],['Staked','Unavailable'],['Claimable','Unavailable']]}/>
       <p className="small">No pool is live. Deposits, withdrawals and claims are disabled. Any founder seed stake will be disclosed separately.</p>
-    </div></section><StakePractice/><ExamplePanel section="stake"/></>;
+    </div></section>
+    <Deferred label="staking simulator" anchors="stake-practice"><StakePractice/></Deferred>
+    <Deferred label="reward example" anchors="example"><ExamplePanel section="stake"/></Deferred></>;
 }
 function Earn(){
   return <><section className="split"><div><p className="kicker">Weekly community rewards</p><h1>Earn<br/><span>or burn.</span></h1>
@@ -131,7 +137,7 @@ function Earn(){
     <Facts items={[['Relevance','25'],['Originality and creativity','35'],['Community value','25'],['Organic impact','15']]}/>
     <p>At least 20 raw points are needed initially. The highest active Card Level at submission weights eligible scores. Without a Card the multiplier is 1.</p>
     <details><summary>Weekly settlement</summary><p>The global winners share each active token budget separately. A minimum denominator of 10,000 points limits payouts in quiet weeks. Factual and technical issues can be reviewed before settlement.</p></details>
-  </div></section><ExamplePanel section="earn"/><a className="link" href="/stake#vault">Explore the reward vault →</a></>;
+  </div></section><Deferred label="reward example" anchors="example"><ExamplePanel section="earn"/></Deferred><a className="link" href="/stake#vault">Explore the reward vault →</a></>;
 }
 function App(){
   const [wallet,setWallet]=useState<string|null>(null);

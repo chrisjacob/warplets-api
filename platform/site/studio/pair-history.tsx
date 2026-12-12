@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { quantity } from './examples';
-import { Facts } from './launch';
+import { Facts, quantity } from './facts';
 import './pair-history.css';
 
 type Phase='before'|'paired'|'accrued'|'transferred'|'paid';

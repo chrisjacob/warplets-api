@@ -1,7 +1,6 @@
 import {useRef,useState,type ReactNode} from 'react';
 import {StakeSession,founderSeed,tokenAmount,type PracticePosition} from '../../studio/rewards/practice/session.mjs';
-import {quantity} from './examples';
-import {Facts} from './launch';
+import { Facts, quantity } from './facts';
 import './stake-practice.css';
 
 const tokens=(value:bigint)=>quantity(String(value));

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { quantity } from './examples';
-import { Facts } from './launch';
+import { Facts, quantity } from './facts';
 import { PairHistory, type Pair } from './pair-history';
 
 type Reward={meme:string;claimable:string;paid:string;beforeTransfer:string};

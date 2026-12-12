@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { marketExample, type MarketStatus } from '../../studio/market/example.mjs';
-import { Facts } from './launch';
+import { Facts } from './facts';
 
 export function MarketExample() {
   const [status,setStatus]=useState<MarketStatus>('unavailable');
