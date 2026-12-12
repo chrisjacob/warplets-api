@@ -31,6 +31,9 @@ try {
       const resources=performance.getEntriesByType('resource').filter(r=>new URL(r.name).pathname.startsWith('/assets/'));
       const total=(pattern,metric)=>resources.filter(r=>pattern.test(r.name)).reduce((n,r)=>n+r[metric],0);
       return {
+        samples:performance.getEntriesByType('resource')
+          .filter(r=>/^\/api\/studio\/(?:example|history|launches)$/.test(new URL(r.name).pathname))
+          .reduce((n,r)=>n+r.encodedBodySize,0),
         scripts:resources.filter(r=>/\.js$/.test(r.name)).length,
         js:total(/\.js$/,'encodedBodySize'),
         jsDecoded:total(/\.js$/,'decodedBodySize'),
@@ -43,6 +46,7 @@ try {
     });
     assert.ok(row.js>0 && row.css>0 && row.font>0,path+' missing expected resources');
     assert.equal(row.width,390,path+' overflow');
+    if (path==='/memes') assert.ok(row.samples>0&&row.samples<5000,'Memes fetched the full Card archive');
     assert.ok(row.js<row.jsDecoded&&row.font<60_000,path+' expected compressed public assets');
     // Preserve room for small additions while catching a return to one
     // monolithic bundle or a font preloaded twice. Count response bodies.

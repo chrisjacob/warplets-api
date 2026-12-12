@@ -122,3 +122,7 @@ Previous checkpoint `7a0461bb` verified remotely. The presale simulator now comp
 ### Successful distribution review · 07:35 AEDT
 
 Previous checkpoint `fa8189b7` verified remotely. Recheck original close digest, exact funding and allocation evidence, observed activation, each excess refund and the cumulative vested amount at each claim. Private aggregate output only. The regular and founding VM cycles each reconciled 970 SOL excess through 10 refunds and 400M tokens through 102 claims. A separate rollback returned 1,090 SOL. Passed 343 core and 67 SDK tests. The full offline VM sweep continues. See [successful distribution review](10X_SETTLEMENT_OPTIONS.md#successful-launch-excess-refunds-and-vesting). Next, improve mobile fee warnings and trim unnecessary sample data on the launch page.
+
+### Mobile fee and data checks · 07:39 AEDT
+
+Previous checkpoint `a5680844` verified remotely. The full VM suite passed 23/23 in 196.1 s. Show fee amount and stopped, unknown or high-fee status beside the mobile control. Reset fee controls and preserve spend and slippage. Confirmed overprecision cannot be truncated into an accepted spend. The new fixed public history response omits 63,226 unnecessary bytes on Memes. Strict build, 12 server tests, all 13 browser and asset checks, plus [six cold Chrome page measurements](10X_HARDENING.md#mobile-load-and-launch-controls) passed. A separate 4199 loopback demonstration uses no eligibility file. The older 4198 process remains untouched. Next, add a browser bundle guard and complete repository checks.

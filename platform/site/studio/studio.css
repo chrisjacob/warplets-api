@@ -175,10 +175,18 @@ footer .link{margin:0 0 0 auto}
 .vault-totals summary{margin-top:14px}
 @media(max-width:440px){#vault dl div{flex-direction:column;gap:6px}#vault dd{text-align:left;max-width:100%}}
 
-.slider-summary{display:none}
+.reset-fees{display:flex}
+#quote-details,#spend{scroll-margin-top:24px}
+#trading .quote-jump,.slider-summary{display:none}
+#trading[data-state=stopped],#trading[data-state=unknown]{--quote-state:#ffcf82}
+#trading[data-state=early]{--quote-state:#e0c1ff}
+#trading .simulation-outcome{border-color:var(--quote-state,var(--green));color:var(--quote-state,var(--paper))}
 @media(max-width:850px){
  .slider-summary{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;margin:0 0 16px;color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
- .slider-summary strong{color:var(--green);font-size:16px}
+ #trading .quote-jump{display:flex;width:fit-content;margin-top:12px}
+ .slider-summary{border-left:3px solid var(--quote-state,var(--green));padding:6px 0 6px 12px;line-height:1.45}
+ .slider-summary strong,.slider-summary b{color:var(--quote-state,var(--green));font-size:16px}
+ .slider-summary b,.slider-summary b~span{flex-basis:100%;overflow-wrap:anywhere}
 }
 @media(max-width:440px){
  .fee-box dl div{flex-direction:column;gap:6px}

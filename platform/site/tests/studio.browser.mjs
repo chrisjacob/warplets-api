@@ -133,8 +133,18 @@ test('studio responsive routes, quote controls, eligibility and message-only aut
         const panel=page.locator('#trading');
         const input=panel.locator('#spend');
         await panel.getByText('305.530303031 SOL',{exact:true}).waitFor();
+        const compact=panel.locator('.slider-summary');
+        assert.equal(await panel.getAttribute('data-state'),'normal');
+        assert.match(await compact.textContent(),/Minimum · /);
+        // An extra digit must not silently create a valid, smaller example.
+        await input.fill('');
+        await input.pressSequentially('999999.1234567891');
+        assert.equal(await input.inputValue(),'999999.1234567891');
+        assert.equal(await input.getAttribute('aria-invalid'),'true');
+        assert.equal(await panel.getAttribute('data-state'),'stopped');
         await input.fill('0.000000001');
         await panel.getByText(/entire spend/).waitFor();
+        assert.match(await compact.textContent(),/Blocked · No net spend/);
         assert.equal(await input.getAttribute('aria-invalid'),'true');
         await panel.getByText('100% fee',{exact:true}).waitFor();
         await input.fill('1');
@@ -143,6 +153,9 @@ test('studio responsive routes, quote controls, eligibility and message-only aut
         await slider.focus();
         await slider.press('Home');
         await page.getByText('90% fee',{exact:true}).waitFor();
+        assert.equal(await panel.getAttribute('data-state'),'early');
+        assert.match(await slider.getAttribute('aria-valuetext'),/90% fee. Launch protection active/);
+        assert.match(await compact.textContent(),/Fee · 0.9 SOL/);
         const change=page.locator('#schedule'), latency=page.locator('#latency');
         await input.fill('0.000000009');
         await panel.getByText('100% fee',{exact:true}).waitFor();
@@ -192,6 +205,9 @@ test('studio responsive routes, quote controls, eligibility and message-only aut
         assert.equal(await panel.getByText('Local fee ceiling',{exact:true}).locator('..').locator('dd').innerText(),'1%');
         await latency.selectOption('pending');
         await panel.getByText(/A second trade could fill too/).waitFor();
+        assert.equal(await panel.getAttribute('data-state'),'unknown');
+        assert.match(await compact.textContent(),/Unconfirmed/);
+        assert.doesNotMatch(await compact.textContent(),/Minimum · /);
         assert.doesNotMatch(await panel.locator('.simulation-outcome').innerText(),/Stopped|Review a new quote/);
         await latency.selectOption('competition');
         await page.getByText(/falls below the original minimum/).waitFor();
@@ -202,6 +218,14 @@ test('studio responsive routes, quote controls, eligibility and message-only aut
         await page.locator('#spend').fill('0.000000002');
         await page.getByText('50% fee',{exact:true}).waitFor();
         await page.getByText(/rounding takes this fee above the 1% limit/).waitFor();
+        assert.match(await slider.getAttribute('aria-valuetext'),/Blocked · Fee above limit/);
+        assert.equal(await panel.getAttribute('data-state'),'stopped');
+        if(width<=850){
+          await panel.getByRole('link',{name:/Review quote details/}).click();
+          assert.equal(await page.evaluate(()=>document.activeElement?.id),'quote-details');
+          await panel.getByRole('link',{name:/Edit example spend/}).click();
+          assert.equal(await page.evaluate(()=>document.activeElement?.id),'spend');
+        }
         await page.locator('#spend').fill('0.000000100');
         await page.getByText('1% fee',{exact:true}).waitFor();
         assert.equal(await page.locator('#trading [role="alert"]').count(),0);
@@ -481,7 +505,9 @@ test('90-second clock survives timer suspension, stops at the boundary and cance
   await observe(1,false);
   await start.click();
   await observe(0,true);
-  await ack.uncheck();
+  await panel.getByRole('button',{name:'Reset fee controls'}).click();
+  assert.equal(await ack.isChecked(),false);
+  assert.equal(await panel.locator('#schedule').inputValue(),'target');
   await page.clock.fastForward(2000);
   await observe(90,false);
   assert.equal(await elapsed.isDisabled(),true);

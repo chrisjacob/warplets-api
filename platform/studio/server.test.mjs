@@ -306,3 +306,23 @@ test('archive is a stable anonymous read with no caller-selected wallet or comma
   assert.equal((await get(path+'?id=1')).status,404);
   assert.equal((await post(path,{})).status,404);
 });
+
+test('Memes reads just the fixed launch history with no credentials or caller-selected data',async t=>{
+  const {get,post,origin}=await fixture(t);
+  const path='/api/studio/launches';
+  const response=await get(path);
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('cache-control'),'no-store');
+  assert.equal(response.headers.get('set-cookie'),null);
+  const brief=await response.text();
+  const full=await (await get('/api/studio/history')).text();
+  const {asOf,launches}=JSON.parse(full);
+  assert.equal(launches.length,12);
+  assert.deepEqual(JSON.parse(brief),{simulation:true,executable:false,asOf,launches});
+  assert.ok(Buffer.byteLength(brief)<Buffer.byteLength(full)/10);
+  const {cookie}=await signIn(post,account());
+  assert.equal(await (await get(path,cookie)).text(),brief);
+  assert.equal((await get(path+'?sample=10X')).status,404);
+  assert.equal((await post(path,{})).status,404);
+  assert.equal((await fetch(origin+path,{method:'HEAD'})).status,404);
+});

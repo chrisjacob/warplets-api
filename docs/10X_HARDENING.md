@@ -29,3 +29,27 @@ Run `node platform/studio/settlement/measure-raise.mjs` from the checkout root. 
 | Sparse | 26.26 ms | 1.44 ms | 18.2× |
 
 These timings cover only `maximumRaise`. The stress inputs include subminimum amounts. The full 100,000-wallet fixture still produced SHA-256 `1ccc52066dcb7528ee6f03a002a5fe33b87a0f00729458b22270a3c5788d70db` for the manifest, exactly 400 SOL accepted and identical reports across the single-pass, paged and durable verifiers. The durable run across five processes, including a repeated save, took 2.25 seconds with 32 MiB V8 old space per process. Results vary by machine.
+
+## Mobile load and launch controls
+
+A built preview was served on an ephemeral loopback port. The same local machine used Node 22.22.3 and Chrome 158.0.8127.109, fresh contexts at 390 × 844 pixels and no wallet extensions. The local Playwright runner rejected external traffic. Measurements are sums of Resource Timing response body sizes for loaded `/assets/` files. The numbers exclude HTML, headers and API responses. They do not measure render time, real phones or network latency. The DevTools tracing connector was unavailable.
+
+| Page | Before, bytes | After, bytes | Reduction | JS transferred | JS decoded |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `/` | 777,159 | 477,495 | 38.6% | 67,696 | 229,113 |
+| `/memes` | 422,339 | 140,011 | 66.8% | 84,628 | 276,488 |
+| `/cards` | 554,999 | 266,534 | 52.0% | 78,491 | 257,711 |
+| `/stake` | 422,339 | 130,784 | 69.0% | 75,139 | 249,162 |
+| `/earn` | 422,339 | 126,084 | 70.1% | 71,105 | 238,637 |
+| `/eligibility` | 422,339 | 122,675 | 71.0% | 67,696 | 229,113 |
+
+Before the change, every page transferred 292,792 bytes of JavaScript. Home and eligibility now request a single base script. The public font fell from 112,592 bytes to 50,479 with no font file edits. The separate, synthetic launch history response used by Memes fell from 66,178 bytes to 2,952. Cards still reads its full sample history. Only an older server's 404 triggers the original archive fallback.
+
+After the build run `pnpm --dir platform/site measure:studio`. The diagnostic checks cold body sizes, avoids counting timings as performance guarantees and fails on overflow, external traffic or loss of compression. Run `pnpm --dir platform/site test:studio` for asset equality, module recovery and the five viewport widths. The fee controls show the amount and warning next to the slider at small widths. Resetting them stops playback, clears high-fee acknowledgement and restores the target schedule at second 90. The slippage setting, spend and delay scenario are preserved. Extra digits in a pasted SOL amount invalidate the example.
+
+## Accounting and session safeguards
+
+- [Payment identity](../platform/studio/rewards/README.md) covers incoming credits, claim references, unstaking and Earn aliases across replay. The journal requires consistent external identifiers. Retain the original records and investigate conflicts before continuing.
+- [Private settlement checkpoints](../platform/studio/settlement/resume/README.md#durable-local-review) use independent digests, bounded pages, atomic updates and a final full-file read. A journal alone cannot authenticate the latest tip.
+- [Successful distributions](10X_SETTLEMENT_OPTIONS.md#successful-launch-excess-refunds-and-vesting) now check every excess refund and cumulative vested claim against the reviewed close. A receipt has no authority to initiate or repeat a launch.
+- [Local sessions](../platform/studio/README.md) hide private results while sign-out is pending. An unconfirmed sign-out can be retried against the original revision. It does not prove the cookie has been revoked. Port-specific names prevent collisions. Only run trusted services on the same host. Eligibility returns a temporary error on locked or malformed evidence, and unknown when no list is loaded.

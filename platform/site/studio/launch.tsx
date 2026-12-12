@@ -129,9 +129,9 @@ export function LaunchExamples() {
         </button>
         <div id="example-wallet" hidden={!added}>
           <label htmlFor="commit">Commitment in SOL</label>
-          <input id="commit" inputMode="decimal" maxLength={16} aria-invalid={!cut.ok&&cut.field==='commit'} aria-describedby={!cut.ok&&cut.field==='commit'?'amount-error':undefined} value={commit} onChange={e=>setCommit(e.target.value)}/>
+          <input id="commit" inputMode="decimal" maxLength={64} aria-invalid={!cut.ok&&cut.field==='commit'} aria-describedby={!cut.ok&&cut.field==='commit'?'amount-error':undefined} value={commit} onChange={e=>setCommit(e.target.value)}/>
           <label htmlFor="withdraw">Withdraw before close in SOL</label>
-          <input id="withdraw" inputMode="decimal" maxLength={16} aria-invalid={!cut.ok&&cut.field==='withdraw'} aria-describedby={!cut.ok&&cut.field==='withdraw'?'amount-error':undefined} value={withdraw} onChange={e=>setWithdraw(e.target.value)}/>
+          <input id="withdraw" inputMode="decimal" maxLength={64} aria-invalid={!cut.ok&&cut.field==='withdraw'} aria-describedby={!cut.ok&&cut.field==='withdraw'?'amount-error':undefined} value={withdraw} onChange={e=>setWithdraw(e.target.value)}/>
           {!cut.ok&&<p id="amount-error" className="small" role="alert">{cut.message}</p>}
         </div>
         </>:<CompareClose example={scenario} changed={changed} choose={changeComparison}/>}
@@ -224,11 +224,21 @@ function Trading({reserve,token}:{reserve:bigint|null;token:string}) {
   // Explain rounding of at least one basis point even below the enforced local limit.
   const rounded=quote&&10000n*(quote.feeLamports*quote.feeDenominator-quote.spendLamports*quote.feeNumerator)
     >=quote.spendLamports*quote.feeDenominator;
-  return <section id="trading" className="split block">
+  const fee=quote?fixed(quote.effectiveFeePercent,6)+'%':noNet?'100%':'—';
+  const unknown=result?.status==='unconfirmed'||result?.status==='unconfirmed-after-expiry';
+  const stopped=blocked||noNet||!quote||(!unknown&&result?.status!=='within-limits');
+  const state=stopped?'stopped':unknown?'unknown':second<90?'early':'normal';
+  const notice=!amount?'Check the spend amount':noNet?'Blocked · No net spend':blocked?'Blocked · Fee above limit':
+    unknown?'Unconfirmed · Check before retrying':stopped?'Stopped · Review the quote':
+    second<90?'Launch protection active':'Within the example limits';
+  function resetFees() {
+    play(false);confirm(false);setSecond(90);setSchedule('target');
+  }
+  return <section id="trading" className="split block" data-state={state}>
     <div><p className="kicker">Public launch simulator</p><h2>The first 90 seconds.</h2>
       <p>Explore the proposed fee drop from 90% to 1%. The default shows normal trading after launch protection. Earlier purchases can cost substantially more.</p>
       <label htmlFor="spend">Example spend in SOL</label>
-      <input id="spend" aria-invalid={!quote} aria-describedby={!quote?'quote-error':undefined} inputMode="decimal" value={spend} onChange={e=>setSpend(e.target.value)} maxLength={16}/>
+      <input id="spend" aria-invalid={!quote} aria-describedby={!quote?'quote-error':undefined} inputMode="decimal" value={spend} onChange={e=>setSpend(e.target.value)} maxLength={64}/>
       <label htmlFor="slippage">Maximum slippage</label>
       <select id="slippage" value={slippage} onChange={e=>setSlippage(Number(e.target.value))}>
         <option value="50">0.5%</option><option value="100">1%</option><option value="200">2%</option>
@@ -241,14 +251,19 @@ function Trading({reserve,token}:{reserve:bigint|null;token:string}) {
         confirm(e.target.checked);play(false);if(!e.target.checked)setSecond(90);
       }}/>I understand the rate can reach 90%, with fees rounded up to whole lamports. Show the high-fee simulation.</label>
       <label htmlFor="elapsed">Seconds after activation · {second}s</label>
-      <input type="range" id="elapsed" min={0} max={90} step={1} disabled={!ack} value={second} onChange={e=>{play(false);setSecond(Number(e.target.value));}}/>
+      <input type="range" id="elapsed" min={0} max={90} step={1} disabled={!ack} value={second}
+        aria-valuetext={second+' seconds. '+(amount?fee+' fee. ':'')+notice} onChange={e=>{play(false);setSecond(Number(e.target.value));}}/>
       <div className="slider-summary" aria-hidden="true">
-        <strong>{quote?fixed(quote.effectiveFeePercent,6)+'%':noNet?'100%':'—'} trading fee</strong>
+        <strong>{fee} trading fee</strong>
         <span>{rate.nextStepSeconds===null?'Schedule complete':'Next drop in '+rate.nextStepSeconds+'s'}</span>
+        <b>{notice}</b>
+        {amount>0n&&<span>Fee · {sol(quote?.feeLamports??amount)}</span>}
+        {quote&&!stopped&&!unknown&&<span>Minimum · {units(quote.minimumUnits,9)} {token}</span>}
       </div>
       <button className="text" type="button" disabled={!ack} onClick={()=>play(!playing)}>
         {playing?'Stop simulation':'Play 90-second simulation'}
       </button>
+      {(ack||schedule!=='target')&&<button className="text reset-fees" type="button" onClick={resetFees}>Reset fee controls</button>}
       <Comparison second={second}/>
       <label htmlFor="latency">Simulated transaction conditions</label>
       <select id="latency" value={scenario} onChange={e=>setScenario(e.target.value)}>
@@ -261,9 +276,10 @@ function Trading({reserve,token}:{reserve:bigint|null;token:string}) {
         <option value="pending">No confirmation at 16s · sent at 0.5s</option>
         <option value="unknown">Lost response after send</option>
       </select>
+      <a className="link quote-jump" href="#quote-details">Review quote details ↓</a>
     </div>
-    <div className="box fee-box" aria-live={playing?'off':'polite'}><p className="kicker">{reserve?'Presale example':'Separate example'} · {sol(quoteReserveLamports)} + 400M tokens</p>
-      {quote?<><h3>{fixed(quote.effectiveFeePercent,6)}% fee</h3>
+    <div id="quote-details" tabIndex={-1} className="box fee-box" aria-live={playing?'off':'polite'}><p className="kicker">{reserve?'Presale example':'Separate example'} · {sol(quoteReserveLamports)} + 400M tokens</p>
+      {quote?<><h3>{fee} fee</h3>
         {blocked&&<p className="rounding" role="alert">{quote.feeNumerator*100n>ceiling*quote.feeDenominator?
           'Blocked. The scheduled rate is above the '+String(ceiling)+'% limit.':
           'Blocked. Whole-lamport rounding takes this fee above the '+String(ceiling)+'% limit.'}</p>}
@@ -297,6 +313,7 @@ function Trading({reserve,token}:{reserve:bigint|null;token:string}) {
           ['Trading fee',noNet?units(amount,9)+' SOL':'Unavailable'],
           ['Net spend',noNet?'0 SOL':'Unavailable'],['Transaction','Disabled']]}/>
       </>}
+      <a className="link quote-jump" href="#spend">Edit example spend ↑</a>
     </div>
   </section>;
 }

@@ -108,6 +108,7 @@ export function createStudio({accessFile=accessPath, launchId='founding', rankin
   // immutable synthetic walkthrough per process using fresh in-memory stores.
   const demo={...studioExample(),multiToken:earnDemo(),qa:reviewExercise()};
   const history=studioHistory();
+  const launches={simulation:history.simulation,executable:history.executable,asOf:history.asOf,launches:history.launches};
   let access;
   // The first CLI import can arrive after the server has started. Only the
   // private CLI writes the file. An absent list is unknown, never a rejection.
@@ -126,6 +127,7 @@ export function createStudio({accessFile=accessPath, launchId='founding', rankin
     if (!path.startsWith('/api/')) return serveStatic(raw,path);
     if (raw.headers.has('origin') && raw.headers.get('origin') !== url.origin) return denied();
     if (url.search) return missing();
+    if (path==='/api/studio/launches') return raw.method==='GET' ? json(launches) : missing();
     const cookie='tenx_studio_session_'+(url.port||'80')+'=';
     const request = scopedRequest(raw,cookie);
     const time = now();

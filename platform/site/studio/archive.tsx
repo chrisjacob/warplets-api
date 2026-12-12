@@ -10,35 +10,53 @@ type Collection={id:string;age:number;opensAt:number;priceLamports:string;supply
   holders:number;active:number;cards:Card[]};
 type Reserve={reserve:string;accrued:string;paid:string;claimable:string;toBurn:string;roundingReserve:string;future:string};
 type Launch={id:null;status:'Refunded';at:number}|{id:string;status:string;at:number;end:number;cards:Reserve};
-type History={simulation:true;executable:false;asOf:number;latestIndex:number;pairs:Pair[];collections:Collection[];launches:Launch[]};
+type LaunchHistory={simulation:true;executable:false;asOf:number;launches:Launch[]};
+type History=LaunchHistory&{latestIndex:number;pairs:Pair[];collections:Collection[]};
+type ArchiveData={cards:true;history:History}|{cards:false;history:LaunchHistory};
 const stamp=(value:number)=>new Date(value*1000).toISOString().slice(0,16).replace('T',' ')+' UTC';
 const day=(value:number)=>stamp(value).slice(0,10);
 
-function Archive({cards=false}:{cards?:boolean}) {
-  const [history,setHistory]=useState<History>();
-  const [error,setError]=useState(false);
+async function readArchive(cards:boolean,signal:AbortSignal):Promise<ArchiveData> {
+  const get=(path:'history'|'launches')=>fetch('/api/studio/'+path,
+    {signal,credentials:'omit',cache:'no-store',redirect:'error'});
+  let response=await get(cards?'history':'launches');
+  // Earlier preview servers only expose the full archive.
+  if(!cards&&response.status===404&&!signal.aborted)response=await get('history');
+  if(!response.ok)throw Error();
+  const history=await response.json();
+  if(history?.simulation!==true||history.executable!==false||!Number.isSafeInteger(history.asOf)||
+    !Array.isArray(history.launches)||!history.launches.length)throw Error();
+  if(!cards)return {cards:false,history};
+  if(!Number.isSafeInteger(history.latestIndex)||!Array.isArray(history.collections)||!history.collections.length||
+    !Array.isArray(history.pairs)||!history.pairs.length)throw Error();
+  return {cards:true,history};
+}
+
+export function Archive({cards=false}:{cards?:boolean}) {
+  // A view change must discard the previous result before the next paint.
+  return <ArchiveView key={cards?'cards':'memes'} cards={cards}/>;
+}
+
+function ArchiveView({cards}:{cards:boolean}) {
+  const [data,setData]=useState<ArchiveData|null>();
   const anchor=cards?'collection':'history';
   useEffect(()=>{
     const controller=new AbortController();
-    fetch('/api/studio/history',{signal:controller.signal,credentials:'omit',redirect:'error'})
-      .then(r=>{if(!r.ok)throw Error();return r.json();})
-      .then(x=>{
-        if(x?.simulation!==true||x.executable!==false||!x.pairs?.length||!x.collections?.length||!x.launches?.length)throw Error();
-        setHistory(x);
-      }).catch(()=>{if(!controller.signal.aborted)setError(true);});
+    const {signal}=controller;
+    readArchive(cards,signal).then(result=>{if(!signal.aborted)setData(result);})
+      .catch(()=>{if(!signal.aborted)setData(null);});
     return ()=>controller.abort();
-  },[]);
+  },[cards]);
   useEffect(()=>{
     const target=cards&&location.hash==='#pair-history'?'pair-history':anchor;
-    if(history&&location.hash==='#'+target) document.getElementById(target)?.scrollIntoView();
-  },[history,anchor,cards]);
+    if(data&&location.hash==='#'+target) document.getElementById(target)?.scrollIntoView();
+  },[data,anchor,cards]);
   return <><section className="split block archive" id={anchor}>
-    {!history?<p role="status">{error?'The sample history is unavailable.':'Loading sample history…'}</p>:
-      cards?<CardBrowser history={history}/>:<TokenBrowser history={history}/>}
+    {!data?<p role="status">{data===null?'The sample history is unavailable.':'Loading sample history…'}</p>:
+      data.cards?<CardBrowser history={data.history}/>:<TokenBrowser history={data.history}/>}
   </section>
-  {cards&&history&&<PairHistory pairs={history.pairs}/>}</>;
+  {data?.cards&&<PairHistory pairs={data.history.pairs}/>}</>;
 }
-export { Archive };
 
 function CardBrowser({history}:{history:History}) {
   const series=history.collections;
@@ -100,7 +118,7 @@ function CardDetails({card,collection}:{card:Card;collection:Collection}) {
   </div>;
 }
 
-function TokenBrowser({history}:{history:History}) {
+function TokenBrowser({history}:{history:LaunchHistory}) {
   const launches=history.launches;
   const desired=new URLSearchParams(location.search).get('sample');
   const [index,choose]=useState(()=>desired?Math.max(0,launches.findIndex(item=>item.id===desired)):0);
