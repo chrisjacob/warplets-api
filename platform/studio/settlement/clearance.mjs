@@ -14,6 +14,17 @@ import { RegularRehearsal } from '../operators/regular.mjs';
 
 const hex = value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
 const issued=new WeakMap();
+const reviewed=new WeakMap();
+
+// Private comparisons accept only frozen reports issued by this process.
+// This includes refunds and final outcomes, without granting release rights.
+function remember(report,pins) {
+  reviewed.set(report,pins);
+  return Object.freeze(report);
+}
+export function requireReview(report,pins) {
+  check(reviewed.has(report)&&isDeepStrictEqual(reviewed.get(report),pins),'Expected an original review for these inputs');
+}
 
 // Closed synthetic sale. The access version and independent input pins
 // are local trust anchors supplied separately from the proposer and its output.
@@ -62,15 +73,15 @@ async function review(operator,opening,manifest,pins,mode,pin,asOf,originalDiges
     quote:String(result.accepted),refunds:String(result.refunds),lpTokens:String(cut.lpTokens)};
   // No asynchronous gap between checking the current state and issuing a receipt.
   const flags={simulation:true,chainVerified:false,custodyVerified:false,executable:false};
+  const closeDigest=digest(['studio.'+kind+'.review.v2',record]);
   if (mode==='refund') {
     check(operator.version===access.version && isDeepStrictEqual(returns,operator.privateHistory().returns),
       'Refund history changed during review');
     const summary=checkRefunds(operator,cut,returns,trusted,pin);
-    return Object.freeze({...summary,saleId,closeId,fundingDigest:trusted.fundingDigest,
+    return remember({...summary,saleId,closeId,closeDigest,fundingDigest:trusted.fundingDigest,
       manifestSha256:result.manifestSha256,qualified:result.qualifying,
-      reviewDigest:digest(['studio.'+kind+'.refunds.v1',record,summary]),...flags});
+      reviewDigest:digest(['studio.'+kind+'.refunds.v1',record,summary]),...flags},trusted);
   }
-  const closeDigest=digest(['studio.'+kind+'.review.v2',record]);
   if (mode==='launched') {
     check(result.success && closeDigest===originalDigest,'Require the original successful close digest');
     check(operator.version===access.version && isDeepStrictEqual(distributions,operator.privateHistory().distributions),
@@ -78,12 +89,12 @@ async function review(operator,opening,manifest,pins,mode,pin,asOf,originalDiges
     const ids=new Set(funding.map(event=>event.eventId));
     check(!distributions.some(event=>ids.has(event.eventId)),'Funding observation reused');
     const summary=checkDistributions(operator,cut,distributions,trusted,pin,asOf);
-    return Object.freeze({...summary,saleId,closeId,closeDigest,manifestSha256:result.manifestSha256,
-      reviewDigest:digest(['studio.'+kind+'.distributions.v1',closeDigest,summary]),...flags});
+    return remember({...summary,saleId,closeId,closeDigest,manifestSha256:result.manifestSha256,
+      reviewDigest:digest(['studio.'+kind+'.distributions.v1',closeDigest,summary]),...flags},trusted);
   }
   check(mode==='pending' && result.success && operator.demand().status==='awaiting-pool' &&
     operator.version===access.version,'Pending sale changed');
-  const receipt=Object.freeze({...record,reviewDigest:closeDigest,...flags});
+  const receipt=remember({...record,reviewDigest:closeDigest,...flags},trusted);
   issued.set(receipt,{operator,beneficiaries:Object.freeze(beneficiaries)});
   return receipt;
 }

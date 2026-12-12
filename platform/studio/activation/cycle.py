@@ -159,6 +159,9 @@ def exercise(codec, pipe, sale, failure=False, community=False):
         assert "refundReview" not in verified
     assert int(verified["returned"]) == held and not verified["executable"] and not verified["custodyVerified"]
     assert int(verified["distributed"]) == (0 if failure else ALLOCATION)
+    audit = verified["allocationCheck"]
+    assert audit["wallets"] == 100 and audit["observations"] == verified["claims"] + verified["refunds"]
+    assert audit["outcome"] == ("recovered" if failure else "launched") and not audit["executable"]
     reference = verified.pop("market", None)
     print("PASS local cycle", json.dumps(verified))
     if community:

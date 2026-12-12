@@ -53,6 +53,9 @@ def run():
                                       input=json.dumps(evidence).encode()))
     assert summary["paid"] == str(40 * SOL) and summary["outstanding"] == "0" and summary["complete"]
     assert not any(summary[k] for k in ("chainVerified", "custodyVerified", "executable"))
+    audit = summary["allocationCheck"]
+    assert audit["wallets"] == 41 and audit["observations"] == 41
+    assert audit["outcome"] == "failed" and not audit["executable"]
     print("PASS local failed sale", summary["transfers"], "transfers, 39 qualified, 40 SOL returned,",
           sum(funding.fees.values()), "buyer fee lamports,", refunds.fees[sponsor], "sponsor fee lamports")
 

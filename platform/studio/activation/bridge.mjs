@@ -8,6 +8,7 @@ import {digest,fields,walletKey} from '../access/validation.mjs';
 import {closedSale,launch} from '../settlement/fixture.mjs';
 import {reviewClose,reviewDistributions,reviewRefunds} from '../settlement/clearance.mjs';
 import {distributionDigest} from '../settlement/distributions.mjs';
+import {receiptRoster} from '../settlement/receipts/reconcile.mjs';
 import {refundDigest} from '../settlement/refunds.mjs';
 import {allocations} from '../vesting/allocations.mjs';
 import {buildPlan} from '../vesting/tree.mjs';
@@ -35,7 +36,8 @@ async function exercise(receive,send) {
     assert.equal(accepted,120n*SOL);
     assert.equal(operator.demand().current,total);
     assert.equal(BigInt(review.refunds)+accepted,total);
-    const closePin=digest(['10x.cycle.v3',mint,creator,escrow,reserveOwners,review.reviewDigest,depositPin]);
+    const rosterCheck=await receiptRoster({manifest,pins,wallets,initial:review,funding,terms:operator.terms});
+    const closePin=digest(['10x.cycle.v4',mint,creator,escrow,reserveOwners,review.reviewDigest,depositPin,rosterCheck.binding]);
     send({closePin,accepted:String(accepted),closedAt:review.closedAt});
     const result=await receive();
     assert.equal(result.closePin,closePin);
@@ -149,10 +151,11 @@ async function exercise(receive,send) {
       assert.equal(distributionReview.claims,paid.claims.length);
       assert.equal(distributionReview.refundPayments,paid.refunds.length);
     }
-    const evidence=plan?digest(['10x.cycle.distributions.v1',releasePin,paid.refundPin,
+    const allocationCheck=rosterCheck.finish(distributionReview??refundReview,plan?distributions:returns);
+    const evidence=plan?digest(['10x.cycle.distributions.v2',releasePin,paid.refundPin,allocationCheck.binding,
       atLaunch.reviewDigest,distributionReview.reviewDigest]):
-      digest(['10x.cycle.returns.v1',releasePin,paid.refundPin,refundReview.reviewDigest]);
-    send({saleId,outcome:result.outcome,evidence,refundReview,distributionReview,deposits:deposits.length,refunds:refunds.length,
+      digest(['10x.cycle.returns.v2',releasePin,paid.refundPin,refundReview.reviewDigest,allocationCheck.binding]);
+    send({saleId,outcome:result.outcome,evidence,refundReview,distributionReview,allocationCheck,deposits:deposits.length,refunds:refunds.length,
       returned:String(returned),claims:paid.claims.length,distributed:String(distributed),
       ...(market?{market,vestedPin:vestedPin({mint,releasePin,market,reserveOwners,claims:paid.claims})}:{}),
       simulated:true,executable:false,custodyVerified:false});

@@ -65,3 +65,27 @@ if($LASTEXITCODE){throw 'Incomplete private batch'}
 ```
 
 Local scale check on Windows with Node 22.22.3, 32 MiB of V8 old space and the existing 100,000-row manifest ending in `d70db`. Singles measured 1.62–1.75 s each across four separate processes. One batch of 128 evenly spaced labels took 1.844 s including file writes after establishing the root. Total receipt size was 196,385 bytes. The standalone Python implementation verified all 128 and matched their amounts to the original rows in 39.42 ms in one process. These are observations from a single local drill, excluding manifest creation and root setup. The issuer rechecks every allocation once per batch.
+
+## Compare private receipts with signed local payments
+
+The [reconciler](reconcile.mjs) checks every wallet in the small VM exercises, including a fully withdrawn buyer with a zero balance. It records the original private review and a fresh root before learning whether the pool will open. After settlement it requires the same close digest, including the mint, access history and price evidence, and the exact reviewed sequence of payment observations. The [reviewer](../clearance.mjs) must have issued both reports in the same process against the same inputs. Recreate them from preserved evidence after a restart. The comparison rejects copied reports and generates no new permission to release funds.
+
+| Local scenario | Receipt rows | Refund payments | Vested claims | Expected result |
+| --- | ---: | ---: | ---: | --- |
+| [Failed close](../transfers/README.md) | 41 | 41 | 0 | 40 SOL returned to 40 wallets, including one split refund |
+| [Pool rollback](../../activation/cycle.py) | 100 | 100 | 0 | All 1,090 SOL returned and conditional token amounts cancelled |
+| Regular activation | 100 | 10 | 102 | 970 SOL returned, 120 SOL accepted and 400M tokens paid over time |
+| Founding activation | 100 | 10 | 102 | Same totals under founding admission rules |
+
+The counts exclude deposits, earlier withdrawals, activation and recovery. The Community continuation repeats the founding exercise. These are separate synthetic cases. The [smaller unit tests](reconcile.test.mjs) use different payment splits and additionally reject a changed mint with otherwise identical inputs, reused IDs, missing rows and moving one unit between two wallets while preserving totals.
+
+Run from the checkout root with the [offline VM prerequisites](../../VM_CHECKS.md).
+
+```powershell
+node --test platform/studio/settlement/receipts/reconcile.test.mjs
+$python='platform/studio/cards/probes/.local/lab/Scripts/python.exe'
+& $python -I -B platform/studio/settlement/transfers/replay.py
+& $python -I -B platform/studio/activation/cycle.py
+```
+
+Each run generates disposable blinding material, so the evidence digests change. The cycle now includes the receipt commitment in its v4 close and v2 completion records. The failed-close exercise uses a v2 completion record. The per-wallet check relies on the existing movement, timing and distribution reviews. Matching every receipt still cannot show that a program enforces these rules, that the original input list was complete, or that anyone received a live payment.

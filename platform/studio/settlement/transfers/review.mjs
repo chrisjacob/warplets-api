@@ -6,6 +6,7 @@ import {SOL} from '../../economics.mjs';
 import {withdrawalSale} from '../failure.mjs';
 import {reviewRefunds} from '../clearance.mjs';
 import {refundDigest} from '../refunds.mjs';
+import {receiptRoster} from '../receipts/reconcile.mjs';
 import {movementBatch} from '../../activation/movement.mjs';
 
 const raw=readFileSync(0);
@@ -22,6 +23,7 @@ try {
   const events=[];
   const review=()=>reviewRefunds(operator,opening,[manifest],pins,refundDigest(pins.fundingDigest,events));
   const initial=await review();
+  const rosterCheck=await receiptRoster({manifest,pins,wallets,initial,funding,terms:operator.terms});
   assert.equal(initial.qualified,39);
   assert.equal(initial.outstanding,String(40n*SOL));
   assert.equal(initial.unpaidWallets,40);
@@ -44,6 +46,8 @@ try {
   assert.equal(final.complete,true);
   assert.equal(final.payments,41);
   assert.equal(seen.size,84);
-  const evidence=digest(['10x.vm.failed.v1',mint,escrow,sponsor,initial.reviewDigest,fundingPin,refundPin,final.reviewDigest]);
-  process.stdout.write(JSON.stringify({...final,evidence,transfers:seen.size}));
+  const allocationCheck=rosterCheck.finish(final,events);
+  const evidence=digest(['10x.vm.failed.v2',mint,escrow,sponsor,initial.reviewDigest,fundingPin,refundPin,
+    final.reviewDigest,allocationCheck.binding]);
+  process.stdout.write(JSON.stringify({...final,evidence,allocationCheck,transfers:seen.size}));
 } finally { operator.dispose(); }

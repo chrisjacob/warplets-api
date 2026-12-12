@@ -167,3 +167,13 @@ Verified `20196f9f` remotely. A version change during ranking navigation now inv
 ### Independent receipt verification · 09:02 AEDT
 
 Verified `55139fb4` on the remote. The [batch and standalone checks](../platform/studio/settlement/receipts/README.md#batch-issuance) passed 7/7 Node cases and 4/4 Python interoperability cases in each of normal and optimized mode. On 100,000 rows, one review issued 128 individual receipts in 1.844 s. Python checked all 128 against the independent root and compared them to the original amounts. Inputs and outputs remain private. Next, cross-check receipt entitlements against the existing signed local cycle, failed-sale and rollback exercises and document release priorities.
+
+### Candidate protocol checks · 09:08 AEDT
+
+The first payment comparison reproduced a limitation. With otherwise identical funding and amounts, a refund report for a different token mint could be paired with the first sale. Two focused regressions failed before the fix. They now pass after requiring the same original close and in-process reports. A complete VM rerun is in progress.
+
+Next, make the six protocol examples and the two withdrawal boundaries reusable as synthetic inputs for a future provider or escrow review. Export only invented labels, require exact per-wallet outcomes, check the expected data independently, and show that equal totals can conceal incorrect repayments. This is an offline arithmetic screen. Do not approach a provider or authorize transactions.
+
+### Payment reconciliation · 09:11 AEDT
+
+Verified `f5900b99` on the remote. All 360 then-current core tests, 67 SDK tests and the full 23 offline VM exercises passed after the mint fix. Latest VM duration 212.3 s. Three [reconciliation tests](../platform/studio/settlement/receipts/reconcile.test.mjs) include changed recipients, shifted amounts, missing evidence and mismatched mints. The signed failed close, rollback, regular and founding activation compared 341 receipt rows with 365 post-close payments. This excludes the repeated Community continuation. All were synthetic, without custody or finality claims. The [guide](../platform/studio/settlement/receipts/README.md#compare-private-receipts-with-signed-local-payments) explains counts and trust assumptions. Next, checkpoint the candidate comparison separately and finish the release assessment.
