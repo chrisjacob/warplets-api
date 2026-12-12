@@ -1,6 +1,7 @@
 import {studioExample} from './example.mjs';
 import {studioHistory} from './history.mjs';
 import {earnDemo} from './earn/demo.mjs';
+import {reviewExercise} from './earn/qa.mjs';
 import {createAnnouncements} from './announcements/announcements.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
@@ -60,7 +61,7 @@ export function createStudio({accessFile=accessPath, launchId='founding', now=Da
   const announcements=createAnnouncements();
   // No private lists, user input or per-request recalculation. Publish one
   // immutable synthetic walkthrough per process using fresh in-memory stores.
-  const demo={...studioExample(),multiToken:earnDemo()};
+  const demo={...studioExample(),multiToken:earnDemo(),qa:reviewExercise()};
   const history=studioHistory();
   let access;
   // The first CLI import can arrive after the server has started. Only the

@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Facts } from './launch';
 
 type Step={at:number;label:string;staked:string;liquid:string;paid:string;claimable:string;pool:string;founderStake:string};
-type Report={submissions:number;winners:number;points:number;denominator:number;threshold:number;
+type Report={start:number;close:number;reviewAt:number;qaAt:number;settledAt:number;
+  promptVersion:string;influenceBps:number;submissions:number;winners:number;points:number;denominator:number;threshold:number;
   budgets:{meme:string;accrued:string;paid:string;toBurn:string}[]};
 type Amounts={claimed:string;claimable:string};
 type Mark={at:number;nanoUsd:string;usdCents:string};
@@ -11,7 +12,8 @@ type Rewards={
   vault:Amounts & {at:number;owned:number;cards:Amounts;earn:Amounts;stake:Amounts};
   prices:Record<Sample,{current:Mark|null;hypotheticalHigh:Mark|null}>;
 };
-type Example={rewards:Rewards;simulation:true;executable:false;timeline:Step[];review:Report;multiToken:Report;
+type Example={qa:{report:Report;reviewRounds:number;integrityExclusions:number;stakeExclusions:number;
+  assessed:number;correctedIssues:number};rewards:Rewards;simulation:true;executable:false;timeline:Step[];review:Report;multiToken:Report;
   card:{levelAtSubmission:number;prior:string;transferred:string;paid:string;remaining:string}};
 
 export function quantity(units:string) {
@@ -81,14 +83,28 @@ function Position({steps}:{steps:Step[]}) {
   </div>;
 }
 function Weekly({data}:{data:Example}) {
-  const [multi,setMulti]=useState(false);
-  const week=multi?data.multiToken:data.review;
+  const [example,choose]=useState('one');
+  const {qa}=data;
+  const week=example==='qa'?qa.report:example==='two'?data.multiToken:data.review;
+  const date=(ts:number)=>new Date(ts*1000).toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
   return <div className="box">
     <label htmlFor="report">Synthetic weekly report</label>
-    <select id="report" value={multi?'two':'one'} onChange={e=>setMulti(e.target.value==='two')}>
+    <select id="report" value={example} onChange={e=>choose(e.target.value)}>
       <option value="one">One original meme</option><option value="two">Two overlapping budgets</option>
+      <option value="qa">Technical correction</option>
     </select>
     <div aria-live="polite">
+      <p className="small">Submissions from {date(week.start)} until {date(week.close)} at 00:00 UTC</p>
+      {example==='qa'&&<div className="review-steps">
+        <p><b>{date(week.reviewAt)} · Provisional review</b><br/>
+          One removed post was excluded. The other {qa.assessed} received simulated scores after 48 hours.</p>
+        <p><b>{date(week.qaAt)} · Correction</b><br/>
+          A technical report identified a capture error. A reviewer corrected the evidence, reran the full cohort and approved the new results.</p>
+        <p><b>{date(week.settledAt)} · Settlement</b><br/>
+          One participant withdrew their stake. The final check excluded their entry before ranking.</p>
+        <Facts items={[['Review rounds',String(qa.reviewRounds)],['Resolved issues',String(qa.correctedIssues)],
+          ['Excluded before scoring',String(qa.integrityExclusions)],['Below stake minimum',String(qa.stakeExclusions)]]}/>
+      </div>}
       <Facts items={[['Contributions',String(week.submissions)],['Winners',String(week.winners)],
         ['Minimum raw score',week.threshold+' / 100'],['Points / denominator',week.points+' / '+week.denominator.toLocaleString('en-US')]]}/>
       {week.budgets.map(b=><div className="allocation" key={b.meme}>
@@ -96,12 +112,13 @@ function Weekly({data}:{data:Example}) {
         <Facts items={[['Emitted',quantity(b.accrued)],['Awarded',quantity(b.paid)],['To burn',quantity(b.toBurn)]]}/>
       </div>)}
     </div>
+    <p className="small">All scores and posts are synthetic. There were no model calls, token payouts or burns.</p>
   </div>;
 }
 const notes={
   stake:['Follow a stake.', 'A sample participant stakes 100,000 claimed tokens. A 200,000-token founder stake shares the pool on the same terms. Follow the changes as the participant earns a weekly award, withdraws part of the stake, claims and exits.'],
   cards:['Rewards move with the Card.', 'A sample holder upgrades a Card and submits a contribution, then transfers the Card. The buyer can claim its full balance. The seller keeps the Level already recorded for that submission.'],
-  earn:['Follow the points.', 'In the first example a score of 80 and a 2X Card give 160 points. The winner receives 160 of 10,000 shares. Switch examples to see the same global winners share two budgets, including a token that starts partway through the week.'],
+  earn:['Follow the points.', 'In the first example a score of 80 and a 2X Card give 160 points. The winner receives 160 of 10,000 shares. Switch examples to see two budgets share the same global winners or follow a technical correction through review and settlement.'],
 };
 export function ExamplePanel({section}:{section:keyof typeof notes}) {
   const [data,setData]=useState<Example|null>(null);

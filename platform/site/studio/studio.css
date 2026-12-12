@@ -185,3 +185,7 @@ footer .link{margin:0 0 0 auto}
  .fee-box dd{text-align:left;max-width:100%}
  #schedule,#latency{padding:0 8px;font-size:15px}
 }
+
+.review-steps{border-left:2px solid var(--green);padding-left:15px;line-height:1.45}
+.review-steps b{color:var(--paper)}
+.review-steps dl div{padding:8px 0}

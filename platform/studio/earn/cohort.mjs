@@ -217,7 +217,9 @@ export class EarnLedger {
 
   review(command) {
     return this.#record('review', command, c => c.start + '/' + c.round, (c, commandDigest) => {
-      fields(c, [...evaluationFields, 'results'], evaluationOptions);
+      fields(c, [...evaluationFields, 'results'], [...evaluationOptions,'captureDigest']);
+      if (Object.hasOwn(c,'captureDigest')) check(typeof c.captureDigest==='string' &&
+        /^[0-9a-f]{64}$/.test(c.captureDigest),'Invalid capture digest.');
       const { entries, week, plan, inputs } = this.#plan(c);
       const scores = evaluateCohort(entries, plan, c.results);
       const cut = entries.map(({ id, wallet, meme, level, tie, admissionDigest }) =>

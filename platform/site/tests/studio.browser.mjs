@@ -154,6 +154,12 @@ test('studio responsive routes, quote controls, eligibility and message-only aut
         await page.locator('#report').selectOption('two');
         await page.getByText(/480 \/ 10,000/).waitFor();
         assert.equal(await page.locator('.allocation').count(),2);
+        await page.locator('#report').selectOption('qa');
+        await page.getByText(/102 \/ 10,000/).waitFor();
+        await page.getByText(/reran the full cohort/).waitFor();
+        await page.getByText(/One participant withdrew/).waitFor();
+        assert.equal(await page.locator('.allocation').count(),1);
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,'review width');
       }
       if(route==='/cards') {
         await page.getByText('Buyer claims',{exact:true}).waitFor();

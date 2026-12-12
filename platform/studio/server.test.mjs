@@ -166,6 +166,10 @@ test('example reads remain synthetic. Consent cannot collect a real address or e
   assert.equal(demo.simulation,true);
   assert.equal(demo.executable,false);
   assert.equal(demo.multiToken.budgets.length,2);
+  assert.equal(demo.qa.reviewRounds,2);
+  assert.equal(demo.qa.report.winners,2);
+  assert.equal(demo.qa.providerCalled,false);
+  assert.doesNotMatch(JSON.stringify(demo.qa),/authorId|fixture-|submissionId|wallet|evidence|recording|untrusted/i);
   const signup='/api/studio/announcements/signup';
   const body={terms:'studio-launch-v1',consent:true,email:'demo@example.net'};
   assert.equal((await post(signup,{...body,email:'other@example.net'})).status,400);

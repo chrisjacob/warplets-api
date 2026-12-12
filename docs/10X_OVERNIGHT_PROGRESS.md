@@ -64,3 +64,7 @@ e3dfa58b verified remotely. [Founding operator](../platform/studio/operators/fou
 ### Public launch experience · 02:21
 
 69c0ad78 verified remotely. A browser regression first reproduced the 90-second player stopping on its first callback. Corrected time units, verified delayed tick catch-up and full deadline, early cancellation, zero net spends, no age before a valid quote, original and refreshed FDV and output, mobile summary and exact decimal wrapping. The first large-number check exposed a 59% CSS cap at 320 px. Removed it for stacked rows. `pnpm --dir platform/site build:studio` and `test:studio` passed 4/4 at the new cut. [Launch checks](../platform/studio/launch/README.md) 18/18. Usage 20%. Next exercise full founder review, factual correction and aggregate reporting.
+
+### Founder QA and reporting · 02:26
+
+6e601bcf verified remotely. [Evidence reader and correction](10X_EARN_EVIDENCE.md). `node platform/studio/earn/qa.mjs` reconciled four entries to two winners and 102 points after an exclusion, a complete rerun and a withdrawal. All responses, observations and approvals synthetic. No benchmark or network scoring. Earn and server checks 40/40. Strict studio build and four Chromium cases passed including the new public technical-correction example. Next improve launch disclosures, cost-aware private assessment admission and recovery measurements.
