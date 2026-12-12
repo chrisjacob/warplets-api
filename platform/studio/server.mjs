@@ -4,7 +4,7 @@ import {earnDemo} from './earn/demo.mjs';
 import {reviewExercise} from './earn/qa.mjs';
 import {createAnnouncements} from './announcements/announcements.mjs';
 import {DatabaseSync} from 'node:sqlite';
-import {createHash} from 'node:crypto';
+import {createHash, randomUUID} from 'node:crypto';
 import {existsSync, readFileSync, statSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath, pathToFileURL} from 'node:url';
@@ -109,6 +109,9 @@ export function createStudio({accessFile=accessPath, launchId='founding', rankin
   const demo={...studioExample(),multiToken:earnDemo(),qa:reviewExercise()};
   const history=studioHistory();
   const launches={simulation:history.simulation,executable:history.executable,asOf:history.asOf,launches:history.launches};
+  // Even a reused timestamp may describe a different private list when the
+  // preview or its read connection restarts. Never expose the launch ID.
+  let rankingScope;
   let access;
   // The first CLI import can arrive after the server has started. Only the
   // private CLI writes the file. An absent list is unknown, never a rejection.
@@ -116,7 +119,10 @@ export function createStudio({accessFile=accessPath, launchId='founding', rankin
     if (!access && accessFile && statSync(accessFile,{throwIfNoEntry:false})) {
       const db = new DatabaseSync(accessFile,{readOnly:true});
       try {
-        if (initWhitelistReader(db)) access=db;
+        if (initWhitelistReader(db)) {
+          rankingScope=randomUUID();
+          access=db;
+        }
         else db.close();
       } catch (err) { db.close(); throw err; }
     }
@@ -184,7 +190,9 @@ export function createStudio({accessFile=accessPath, launchId='founding', rankin
         if (!Object.hasOwn(body,'wallet') && !session) return failure(401,'sign_in','Connect your wallet.');
         wallet=walletKey(Object.hasOwn(body,'wallet') ? body.wallet : session.wallet);
       } else {
-        if (Object.keys(body).some(key=>!['afterRank','expectedWallet'].includes(key))) return invalid();
+        if (Object.keys(body).some(key=>!['afterRank','expectedWallet','expectedSnapshot'].includes(key))) return invalid();
+        if (Object.hasOwn(body,'expectedSnapshot') && (typeof body.expectedSnapshot!=='string' ||
+          !/^[a-f0-9]{64}$/.test(body.expectedSnapshot))) return invalid();
         afterRank=integer(Object.hasOwn(body,'afterRank') ? body.afterRank : 0);
         own=Object.hasOwn(body,'expectedWallet');
         if (own && (!session || session.wallet!==body.expectedWallet)) return changed();
@@ -193,10 +201,22 @@ export function createStudio({accessFile=accessPath, launchId='founding', rankin
     try {
       const db=reader();
       if (wallet) return json(lookupEligibility(db,launchId,wallet));
-      const board=db===identity ? {source:'local-preview',executable:false,snapshotMs:null,items:[]}
-        : holderLeaderboard(db,rankingLaunchId,afterRank,51);
-      return json({...board,eligibilityLaunchId:launchId,items:board.items.slice(0,50),hasMore:board.items.length>50,
-        own:own && board.snapshotMs ? ownHolderRank(db,rankingLaunchId,session.wallet) : null});
+      // Read the public page, current eligibility version and optional personal
+      // rank from one cut, even if the CLI is appending a cohort concurrently.
+      if (db!==identity) db.exec('BEGIN');
+      try {
+        const board=db===identity ? {source:'local-preview',executable:false,snapshotMs:null,items:[]}
+          : holderLeaderboard(db,rankingLaunchId,afterRank,51);
+        const snapshotKey=board.snapshotMs ?
+          createHash('sha256').update(rankingScope+':'+board.snapshotMs).digest('hex') : null;
+        if (body.expectedSnapshot && body.expectedSnapshot!==snapshotKey)
+          return failure(412,'snapshot_changed','Start the holder ranking again.');
+        const eligibilityVersion=db===identity ? 0 : db.prepare(
+          'SELECT MAX(version) AS version FROM studio_access_batches WHERE launch_id=?').get(launchId).version??0;
+        return json({...board,snapshotKey,eligibilityLaunchId:launchId,eligibilityVersion,
+          items:board.items.slice(0,50),hasMore:board.items.length>50,
+          own:own && board.snapshotMs ? ownHolderRank(db,rankingLaunchId,session.wallet) : null});
+      } finally { if (db!==identity) db.exec('ROLLBACK'); }
     } catch {
       access?.close();
       access=undefined;

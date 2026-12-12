@@ -159,3 +159,7 @@ Plan `aee73e01` verified remotely. Reviewed official Meteora and Metaplex materi
 ### Single-wallet receipts · 08:59 AEDT
 
 Verified `b5aa278b` against the remote. [Private receipt guide](../platform/studio/settlement/receipts/README.md) covers the reviewer, independent pin and local verifier. Passed all 60 settlement tests. The original 100,000-row manifest hash reproduced with a 32 MiB V8 old-space limit. Separate processes generated and rechecked the root, then issued and verified four receipts of 1,074–1,543 bytes. Issuance took 1.62–1.75 s each and verification 117–135 ms including startup. Root, wallet and exact ordered path must agree. No signing capability, public endpoint or claim authority. Next, exercise bounded batch issuance, independent verification and eligibility transitions.
+
+### Eligibility and ranking continuity · 09:01 AEDT
+
+Verified `20196f9f` remotely. A version change during ranking navigation now invalidates a stale address result without automatically submitting that wallet. Changed snapshots reject old cursors without returning personal ranks. Strict build, 15 asset and browser cases and 13 server tests passed, including a subsequent same-time reconnection control. The local checker only observes changes on an explicit request. Older clients without the optional snapshot key do not receive this protection. No ingestion, polling or hosted service. Next, finish batch and standalone receipt verification and the final integrated checks.

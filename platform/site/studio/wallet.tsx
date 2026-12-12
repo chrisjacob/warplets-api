@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { checkChallenge, discoverWallets, onWalletsChanged, signature58,
   type Adapter, type Connection } from '../src/wallet-adapters';
 import { AnnouncementDemo } from './announcements';
@@ -228,7 +228,7 @@ export function Wallet({wallet, setWallet}:{wallet:string|null;setWallet:(s:stri
 }
 
 type Eligibility={launchId:string;eligible:boolean|null;version:number};
-type Board={eligibilityLaunchId:string;snapshotMs:number|null;hasMore:boolean;
+type Board={eligibilityLaunchId:string;eligibilityVersion:number;snapshotMs:number|null;snapshotKey:string|null;hasMore:boolean;
   items:{rank:number;addressLabel:string;score:number}[];own:{rank:number;score:number}|null};
 
 function AccessRules() {
@@ -252,19 +252,24 @@ function AccessRules() {
   </>;
 }
 
-function HolderRanking({wallet,onLaunch}:{wallet:string|null;onLaunch:(id:string)=>void}) {
+function HolderRanking({wallet,launchId,onLaunch}:{wallet:string|null;launchId:string;onLaunch:(id:string,v?:number)=>void}) {
   const [board,setBoard]=useState<(Board&{page:number})|null>(null);
-  const [request,setRequest]=useState({page:0});
+  const [request,setRequest]=useState<{page:number;expectedSnapshot?:string}>({page:0});
+  const [stale,setStale]=useState(false);
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState('');
   useEffect(()=>{
     let current=true;
-    const {page}=request;
+    const {page,expectedSnapshot}=request;
+    const invalidatePage=()=>{
+      setBoard(null);setError('');setStale(true);onLaunch('');
+    };
     setLoading(true);
-    api<Board>('studio/holders',{afterRank:page*50,expectedWallet:wallet??undefined})
+    api<Board>('studio/holders',{afterRank:page*50,expectedSnapshot,expectedWallet:wallet??undefined})
       .then(data=>{
         if(!current)return;
-        onLaunch(data.eligibilityLaunchId);
+        if(expectedSnapshot&&data.snapshotKey!==expectedSnapshot)return invalidatePage();
+        onLaunch(data.eligibilityLaunchId,data.eligibilityVersion);
         setBoard({...data,page});setError('');
       })
       .catch(e=>{
@@ -274,15 +279,22 @@ function HolderRanking({wallet,onLaunch}:{wallet:string|null;onLaunch:(id:string
           window.dispatchEvent(new Event(sessionChanged));
           return;
         }
+        if(e.message==='412')return invalidatePage();
         // A retry can keep the public rows and cursor, never a stale own rank.
         setBoard(previous=>previous&&{...previous,own:null});
         setError(e.message==='429'?'Too many requests. Retry in a minute.':'Holder ranking unavailable. Try again later.');
-        if(page===0) void api<Pick<Eligibility,'launchId'>>('studio/status')
+        if(!expectedSnapshot) void api<Pick<Eligibility,'launchId'>>('studio/status')
           .then(data=>{if(current)onLaunch(data.launchId);}).catch(()=>{ /* The address check also identifies its list. */ });
       })
       .finally(()=>{if(current)setLoading(false);});
     return ()=>{current=false;};
   },[wallet,request,onLaunch]);
+  if(stale||(board?.snapshotMs&&launchId&&board.eligibilityLaunchId!==launchId))return <>
+    <p className="small" role="status">This ranking page is out of date. Start again from the first page.</p>
+    <button className="text" disabled={loading} onClick={()=>{
+      setBoard(null);setStale(false);setError('');setRequest({page:0});
+    }}>Restart ranking</button>
+  </>;
   const retry=error&&<>
     <p className="small" role="alert">{error}</p>
     <button className="text" disabled={loading} onClick={()=>setRequest({...request})}>Retry ranking</button>
@@ -291,13 +303,13 @@ function HolderRanking({wallet,onLaunch}:{wallet:string|null;onLaunch:(id:string
   return <details aria-busy={loading}><summary>Holder ranking</summary>
     <p className="small">Regular presale snapshot · {new Date(board.snapshotMs).toLocaleString('en-AU',{timeZone:'UTC'})} UTC.
       {board.eligibilityLaunchId==='founding'?' Holder ranking does not grant founding access.':' Check list access separately above.'}</p>
-    {wallet&&!error&&(board.own?<p>Your rank #{board.own.rank} · {board.own.score} points</p>:
+    {wallet&&!loading&&!error&&(board.own?<p>Your rank #{board.own.rank} · {board.own.score} points</p>:
       <p>Your connected wallet has no rank in this snapshot. Check its list access separately above.</p>)}
     {board.items.map(row=><p key={row.rank}>#{row.rank} · {row.addressLabel} · {row.score} pts</p>)}
     {retry}
     <div className="actions">
-      {board.page>0&&<button className="text" disabled={loading} onClick={()=>setRequest({page:board.page-1})}>Previous</button>}
-      {board.hasMore&&<button className="text" disabled={loading} onClick={()=>setRequest({page:board.page+1})}>Next</button>}
+      {board.page>0&&<button className="text" disabled={loading} onClick={()=>setRequest({page:board.page-1,expectedSnapshot:board.snapshotKey??undefined})}>Previous</button>}
+      {board.hasMore&&<button className="text" disabled={loading} onClick={()=>setRequest({page:board.page+1,expectedSnapshot:board.snapshotKey??undefined})}>Next</button>}
     </div>
   </details>;
 }
@@ -309,18 +321,38 @@ export function EligibilityPage({wallet}:{wallet:string|null}) {
   const [busy,setBusy]=useState(false);
   const [launchId,setLaunchId]=useState('');
   const version=useRef(0);
+  const list=useRef<{id:string;version:number}|null>(null);
   const founding=launchId==='founding';
+  // A page can reveal a new eligibility list even when the ranking is fixed.
+  // Invalidate the old answer without automatically resubmitting the address.
+  const onLaunch=useCallback((id:string,v?:number)=>{
+    const prior=list.current;
+    if(id&&prior&&(v===undefined||(id===prior.id&&v<=prior.version)))return;
+    if(!id||prior) {
+      version.current++;
+      setBusy(false);
+      setResult(text=>text?'Check this address again for the current list.':'');
+    }
+    list.current=id?{id,version:v??0}:null;
+    setLaunchId(id);
+  },[]);
   async function lookup(e:FormEvent) {
     e.preventDefault();
     const ticket=++version.current;
+    const start=list.current;
     setResult('');setBusy(true);
     try {
       const {eligible,version:v,launchId}=await api<Eligibility>('studio/eligibility',{wallet:value.trim()});
       if(ticket!==version.current)return;
+      if(list.current!==start&&list.current&&(list.current.id!==launchId||list.current.version>v)){
+        setResult('Check this address again for the current list.');
+        return;
+      }
+      list.current={id:launchId,version:v};
       setLaunchId(launchId);
-      const list=launchId==='founding'?'founding':'presale';
-      setResult(eligible===null?'No '+list+' list has been loaded. Eligibility is unknown.':
-        (eligible?'Eligible on':'No access on')+' the local '+list+' list. Version '+v+'.');
+      const name=launchId==='founding'?'founding':'presale';
+      setResult(eligible===null?'No '+name+' list has been loaded. Eligibility is unknown.':
+        (eligible?'Eligible on':'No access on')+' the local '+name+' list. Version '+v+'.');
     } catch (e) {
       if(ticket===version.current)setResult(e instanceof Error && e.message==='400'?'Enter a valid Solana wallet address.':
         e instanceof Error&&e.message==='429'?'Too many checks. Retry in a minute.':'Check unavailable. Try again later.');
@@ -346,7 +378,7 @@ export function EligibilityPage({wallet}:{wallet:string|null}) {
       </form>
       <p className="small">This preview reads a local test list. Eligibility gives no allocation or purchase commitment. A founding Card does not automatically grant access.</p>
       <AccessRules/>
-      <HolderRanking wallet={wallet} onLaunch={setLaunchId}/>
+      <HolderRanking wallet={wallet} launchId={launchId} onLaunch={onLaunch}/>
       <AnnouncementDemo/>
     </div>
   </section>;

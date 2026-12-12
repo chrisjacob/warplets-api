@@ -207,7 +207,8 @@ test('a late challenge cannot displace a current session. Logout binds to one re
 test('a reviewed regular ranking has separate scope, validates cursors and never changes founding eligibility',async t=>{
   const {post,accessFile}=await fixture(t,'regular');
   async function invalidPages() {
-    for(const body of [{afterRank:-1},{afterRank:null},{afterRank:0.5},{afterRank:'0'},{rankingLaunchId:'other'}])
+    for(const body of [{afterRank:-1},{afterRank:null},{afterRank:0.5},{afterRank:'0'},{rankingLaunchId:'other'},
+      {expectedSnapshot:null},{expectedSnapshot:[]},{expectedSnapshot:'private'}])
       assert.equal((await post(holders,body)).status,400);
   }
   await invalidPages();
@@ -223,9 +224,14 @@ test('a reviewed regular ranking has separate scope, validates cursors and never
       requestId:'list',action:'import',entries:[{wallet:histories[0].wallet,cohort:'private'}]});
   } finally {db.close();}
   await invalidPages();
-  for(const afterRank of [0,50]) {
-    const page=await (await post(holders,{afterRank})).json();
+  let expectedSnapshot;
+  for(const afterRank of [0,50,0]) {
+    const page=await (await post(holders,{afterRank,expectedSnapshot})).json();
+    assert.match(page.snapshotKey,/^[a-f0-9]{64}$/);
+    expectedSnapshot??=page.snapshotKey;
+    assert.equal(page.snapshotKey,expectedSnapshot);
     assert.equal(page.eligibilityLaunchId,'founding');
+    assert.equal(page.eligibilityVersion,1);
     assert.equal(page.snapshotMs,snapshotMs);
     assert.equal(page.items.length,50);
     assert.equal(page.items[0].rank,afterRank+1);
@@ -237,6 +243,59 @@ test('a reviewed regular ranking has separate scope, validates cursors and never
     const profile=await (await post(check,{wallet:histories[index].wallet})).json();
     assert.equal(profile.launchId,'founding');
     assert.equal(profile.eligible,index===0);
+  }
+  const writer=new DatabaseSync(accessFile);
+  try {
+    applyWhitelist(writer,{launchId:'founding',kind:'founding',operator:'qa',expectedVersion:1,
+      requestId:'append',action:'import',entries:[{wallet:histories[1].wallet,cohort:'private'}]});
+  } finally {writer.close();}
+  const later=await (await post(holders,{afterRank:50,expectedSnapshot})).json();
+  assert.equal(later.snapshotKey,expectedSnapshot);
+  assert.equal(later.eligibilityVersion,2);
+  assert.equal((await (await post(check,{wallet:histories[1].wallet})).json()).eligible,true);
+});
+
+test('an old cursor cannot mix previews even at identical snapshot times or reveal a personal rank',async t=>{
+  const user=account(),snapshotMs=20*86_400_000;
+  let previous;
+  for(const rankingLaunchId of ['first-private','second-private']) {
+    const {post,accessFile}=await fixture(t,rankingLaunchId);
+    const db=new DatabaseSync(accessFile);
+    try {
+      initWhitelist(db);
+      const histories=[{wallet:user.wallet,meme:'demo',throughMs:snapshotMs,registeredAtMs:0,complete:true,
+        decimals:0,events:[{atMs:0,walletUnits:'10000',stakedUnits:'0'}]}];
+      applyWhitelist(db,{launchId:rankingLaunchId,kind:'regular',operator:'qa',expectedVersion:0,
+        requestId:'rank',action:'snapshot',snapshotMs,histories,evidence:'fixture'});
+    } finally {db.close();}
+    const {cookie}=await signIn(post,user);
+    const first=await (await post(holders,{expectedWallet:user.wallet},{cookie})).json();
+    assert.equal(first.own.rank,1);
+    assert.equal(first.eligibilityVersion,0);
+    assert.equal(first.snapshotMs,snapshotMs);
+    assert.doesNotMatch(JSON.stringify(first),/private/);
+    if(previous) {
+      assert.notEqual(previous,first.snapshotKey);
+      for(const afterRank of [0,50]) {
+        const prior=await post(holders,{afterRank,expectedSnapshot:previous,expectedWallet:user.wallet},{cookie});
+        assert.equal(prior.status,412);
+        assert.equal(prior.headers.get('cache-control'),'no-store');
+        assert.deepEqual(await prior.json(),{error:{code:'snapshot_changed',message:'Start the holder ranking again.'}});
+      }
+      const valid=await post(holders,{afterRank:0,expectedSnapshot:first.snapshotKey,expectedWallet:user.wallet},{cookie});
+      assert.deepEqual(await valid.json(),first);
+    }
+    const busy=new DatabaseSync(accessFile);
+    try {
+      busy.exec('BEGIN EXCLUSIVE');
+      try { await unavailable(await post(holders,{afterRank:50,expectedSnapshot:first.snapshotKey})); }
+      finally { busy.exec('ROLLBACK'); }
+    } finally {busy.close();}
+    assert.equal((await post(holders,{afterRank:50,expectedSnapshot:first.snapshotKey})).status,412);
+    const reopened=await (await post(holders,{})).json();
+    assert.notEqual(reopened.snapshotKey,first.snapshotKey);
+    assert.equal(reopened.snapshotMs,first.snapshotMs);
+    previous=reopened.snapshotKey;
   }
 });
 

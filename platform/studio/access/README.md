@@ -76,3 +76,9 @@ Keep the same envelope and replace `entries` with fields for each action. Use a 
 These transcripts cannot verify finality, source completeness, collection identity, ownership, slot ordering within a block or real escrow admission. Require verified evidence and atomic checks in the deployed protocol before allowing deposits. The local rule requiring a Card route when present, the tie hash, and the overflow evidence workflow are reversible implementation assumptions.
 
 [Reconstruct the holder snapshot](history/README.md) from a bounded private fixture with separately pinned initial and final state. Movements within a transaction are atomic. Two transactions within a single second remain separate observations. A registration can include earlier holding history only when the capture supplies that history.
+
+## Paging across a changed preview
+
+The local holder response includes the current eligibility list version and an opaque `snapshotKey` when there is a ranked snapshot. The Studio sends it as `expectedSnapshot` on both Next and Previous. The key changes after a server restart or reopened ranking connection, even at an identical snapshot time. A mismatched key returns HTTP 412 with no rank or wallet. Restart from the first page. Earlier API callers that omit the optional key cannot rely on this check.
+
+The read-only transaction keeps the page, personal rank and public eligibility version together. A later eligibility import can change that version while the ranking remains frozen. On observing an updated version, the UI invalidates an earlier answer and asks for a manual recheck. It does not submit the address again automatically. Changes are detected when a response is received. There is no background refresh. Eligibility at deposit and close still needs independent checks.

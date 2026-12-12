@@ -91,7 +91,7 @@ async function fixture(t, { paged = false, launchId = 'founding', separatePorts 
     await page.goto(origin + '/eligibility');
     await page.getByText('Holder ranking',{exact:true}).waitFor();
     await page.getByRole('heading', { name: launchId === 'founding' ? 'Founding list' : 'Presale list' }).waitFor();
-    tabs.push({ page, user });
+    tabs.push({ page, user, accessFile });
   }
   return tabs;
 }
@@ -371,6 +371,50 @@ test('public ranks survive a failed page, private ranks clear on failure and ses
   await ranking.waitFor();
   assert.equal(await own.count(),0);
   assert.equal(await retry.count(),0);
+});
+
+test('manual paging detects a list update and restarts a changed ranking without submitting a wallet again', {timeout:30_000}, async t=>{
+  const [a,b]=await fixture(t,{paged:true});
+  const {page,user,accessFile}=a;
+  await connect(a);
+  await walletButton(page,user).waitFor();
+  const ranking=page.getByText('Holder ranking',{exact:true});
+  await ranking.click();
+  await page.getByText(/Your rank #51/).waitFor();
+  let checks=0;
+  page.on('request',request=>{if(new URL(request.url()).pathname==='/api/studio/eligibility')checks++;});
+  await page.locator('#address').fill(b.user.wallet);
+  const lookup=page.getByRole('button',{name:'Check address'});
+  await lookup.click();
+  await page.getByText(/No access on the local founding list/).waitFor();
+  const writer=new DatabaseSync(accessFile);
+  try {
+    applyWhitelist(writer,{launchId:'founding',kind:'founding',operator:'qa',requestId:'extend',expectedVersion:1,
+      action:'import',entries:[{wallet:b.user.wallet,cohort:'private'}]});
+  } finally {writer.close();}
+  const second=page.waitForResponse('**/api/studio/holders');
+  await page.getByRole('button',{name:'Next'}).click();
+  const {snapshotKey}=await (await second).json();
+  await page.getByText(/^#51 ·/).waitFor();
+  await page.getByText(/Check this address again/).waitFor();
+  assert.equal(checks,1);
+  await lookup.click();
+  await page.getByText(/Eligible on the local founding list. Version 2/).waitFor();
+  // Simulate a preview restart after page two, with the wallet still connected.
+  await page.route('**/api/studio/holders',route=>route.fulfill({status:412}),{times:1});
+  const prior=page.waitForRequest('**/api/studio/holders');
+  await page.getByRole('button',{name:'Previous'}).click();
+  assert.deepEqual((await prior).postDataJSON(),{afterRank:0,expectedSnapshot:snapshotKey,expectedWallet:user.wallet});
+  const restart=page.getByRole('button',{name:'Restart ranking'});
+  await restart.waitFor();
+  await walletButton(page,user).waitFor();
+  assert.equal(await page.getByText(/Your rank|^#51 ·|Eligible on/).count(),0);
+  const first=page.waitForRequest('**/api/studio/holders');
+  await restart.click();
+  assert.deepEqual((await first).postDataJSON(),{afterRank:0,expectedWallet:user.wallet});
+  await ranking.click();
+  await page.getByText(/^#1 ·/).waitFor();
+  assert.equal(checks,2);
 });
 
 test('a connected wallet without a holder rank can independently qualify on a regular list', { timeout: 30_000 }, async t => {
