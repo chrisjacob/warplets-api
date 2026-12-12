@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { transaction } from '../../storage/database.mjs';
 import { auditWhitelist } from '../access/audit.mjs';
 import { fields, id, integer, requireInput } from '../access/validation.mjs';
-import { applyWhitelist, initWhitelist, lookupEligibility, ownHolderRank } from '../access/whitelist.mjs';
+import { applyWhitelist, initWhitelist, admissionState, ownHolderRank } from '../access/whitelist.mjs';
 import { requireTime } from '../economics.mjs';
 import { Sale } from '../sale.mjs';
 
@@ -12,20 +12,10 @@ const base = ['saleId', 'eventId', 'kind', 'at'];
 const versioned = [...base, 'expectedVersion'];
 const controls = new Set(['observe', 'snapshot', 'import', 'review']);
 
-// The access journal retains first funding even after transfer. For continuing
-// eligibility we also require a static route or the bound Card at the current cut.
-const liveRoute = `
-  SELECT w.funded, w.curated OR w.holder AS fixed,
-    EXISTS(SELECT 1 FROM studio_access_cards c
-      WHERE c.launch_id=w.launch_id AND c.wallet=w.wallet AND c.active=1
-      AND ((w.funded=0 AND c.spent_by IS NULL) OR c.spent_by=w.wallet)) AS card
-  FROM studio_access_wallets w WHERE w.launch_id=? AND w.wallet=?`;
-
 export class RegularRehearsal {
   #sale;
   #latestIndex;
   #db;
-  #route;
   #head;
   #cut;
   #at;
@@ -38,7 +28,6 @@ export class RegularRehearsal {
     this.#at = opensAt;
     this.#db = new DatabaseSync(':memory:');
     initWhitelist(this.#db);
-    this.#route = this.#db.prepare(liveRoute);
   }
 
   dispose() { this.#db.close(); }
@@ -49,11 +38,7 @@ export class RegularRehearsal {
   balance(wallet, at) { return this.#sale.balance(wallet, at); }
 
   admission(wallet) {
-    const { saleId } = this.terms;
-    const { eligible: admitted, version } = lookupEligibility(this.#db, saleId, wallet);
-    const row = this.#route.get(saleId, wallet);
-    return { admitted, funded: Boolean(row?.funded), version,
-      eligible: admitted && Boolean(row?.fixed || row?.card), executable: false };
+    return admissionState(this.#db, this.terms.saleId, wallet);
   }
 
   demand() {

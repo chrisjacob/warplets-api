@@ -142,3 +142,7 @@ Launch rehearsal 8d085c95 verified on origin. [Oracle evidence](10X_ORACLE_EVIDE
 ## Signed social fixture · 01:40
 
 Precision checkpoint af94e618 verified remotely. [Farcaster evidence](10X_FARCASTER_EVIDENCE.md). `pnpm --dir platform/studio/farcaster test` 5/5 passed. Generated session, custody and cast signers are distinct, short-lived and private. Session-bound SIWF, signed protobuf, FID and content checks feed an offline admission. The signer and custody registry, publication and incentives are unverified and the live path stays closed. No paid API, social session, posts or requests. Weekly account use 14%. Next consolidate evidence, broaden local QA and pursue custody integration without economic changes.
+
+## Access revalidation · 01:44
+
+Farcaster ef690743 verified remotely. Follow-up GitHub checks returned no push runs or status entries. Public eligibility and private sale now share one indexed query for current routes, retaining the spent Card receipt and protected place separately. [Screening](../platform/studio/access/README.md) supports private evidence-based group review without granting routes. Common funding alone cannot justify holds. First combined test run during the change reported two old transfer assertions. Integrated the new private admission result and updated the expected public outcome. Full rerun including 10K+ load passed. No production ingestion. Next consolidate local QA and sign-off boundaries.

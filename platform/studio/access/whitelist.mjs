@@ -36,23 +36,36 @@ function latest(db, launchId) {
   return row ? JSON.parse(row.receipt) : null;
 }
 
+// Counts protect a participant's place after first funding. A public result
+// or a Sale increase also needs a continuing route at the current cut.
 function admitted(row) {
   return Boolean(row && row.status === 'clear' && (row.card || row.static_route || row.funded));
 }
 
-export function lookupEligibility(db, launchId, wallet) {
+// Operator only. Never return admission history or a funding flag to the public.
+export function admissionState(db, launchId, wallet) {
   id(launchId);
   walletKey(wallet);
   // Version and admission must refer to a single read snapshot, including when
   // another local process appends a cohort between HTTP requests.
   if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'studio_access_batches'").get()) {
-    return { ...local, launchId, version: 0, eligible: null };
+    return { version: 0, admitted: null, funded: false, eligible: null, executable: false };
   }
   const row = db.prepare(`WITH member AS (${lookupSql})
     SELECT (SELECT MAX(version) FROM studio_access_batches WHERE launch_id = ?) AS version,
-      status, funded, card, static_route FROM (SELECT 1) LEFT JOIN member ON 1`)
-    .get(launchId, wallet, launchId);
-  return { ...local, launchId, version: row.version ?? 0, eligible: row.version ? admitted(row) : null };
+      status, funded, card, static_route,
+      EXISTS (SELECT 1 FROM studio_access_cards
+        WHERE launch_id=? AND wallet=? AND active=1 AND spent_by=wallet) AS bound_card
+    FROM (SELECT 1) LEFT JOIN member ON 1`).get(launchId, wallet, launchId, launchId, wallet);
+  const protectedPlace = row.version ? admitted(row) : null;
+  const continuing = row.static_route || (row.funded ? row.bound_card : row.card);
+  return { version: row.version ?? 0, admitted: protectedPlace, funded: Boolean(row.funded),
+    eligible: protectedPlace && Boolean(continuing), executable: false };
+}
+
+export function lookupEligibility(db, launchId, wallet) {
+  const { version, eligible } = admissionState(db, launchId, wallet);
+  return { ...local, launchId, version, eligible };
 }
 
 export function holderLeaderboard(db, launchId, afterRank = 0, limit = 50) {
@@ -99,6 +112,35 @@ function importCohort(db, c, context) {
     });
   }
   context.receipt.duplicateRows = c.entries.length - unique.size;
+}
+
+// Operator-supplied associations are evidence for review, never identity proof.
+// A placeholder has no route. Clearing a decision cannot confer curated access.
+const signals = new Set(['shared-funding', 'exchange-withdrawal', 'direct-transfer',
+  'timing-pattern', 'repeated-source', 'verified-social']);
+
+function screen(db, c, context) {
+  fields(c, [...required, 'wallets', 'flags', 'evidence'], ['hold']);
+  id(c.evidence);
+  const wallets = new Set(list(c.wallets, 20_000, 2).map(walletKey));
+  requireInput(wallets.size >= 2, 'An association requires two distinct wallets.');
+  const flags = list(c.flags, signals.size);
+  requireInput(flags.every(flag => signals.has(flag)), 'Unknown association signal.');
+  const hold = new Set(Object.hasOwn(c, 'hold') ? list(c.hold).map(walletKey) : []);
+  requireInput(!hold.size || flags.some(flag => !['shared-funding', 'exchange-withdrawal'].includes(flag)),
+    'Common funding alone is informational.');
+  for (const wallet of hold) requireInput(wallets.has(wallet), 'Review hold outside the screened group.');
+  const remember = db.prepare(`INSERT INTO studio_access_wallets(launch_id,wallet,status)
+    VALUES (?,?,?) ON CONFLICT(launch_id,wallet) DO UPDATE SET status='held'
+    WHERE excluded.status='held' AND studio_access_wallets.status='clear'`);
+  for (const wallet of wallets) {
+    context.change(wallet, before => {
+      requireInput(!hold.has(wallet) || !before?.funded, 'Funded wallet requires separate investigation.');
+      remember.run(c.launchId, wallet, hold.has(wallet) ? 'held' : 'clear');
+    });
+  }
+  context.receipt.screened = wallets.size;
+  context.receipt.duplicateRows = c.wallets.length - wallets.size;
 }
 
 function review(db, c, context) {
@@ -201,7 +243,7 @@ function recordFunding(db, c, context) {
 }
 
 const actions = new Map([
-  ['import', importCohort], ['review', review], ['snapshot', snapshot],
+  ['import', importCohort], ['screen', screen], ['review', review], ['snapshot', snapshot],
   ['observe', observe], ['fund', recordFunding],
 ]);
 

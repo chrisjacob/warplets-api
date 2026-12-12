@@ -7,7 +7,7 @@ import { join, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { encode58 } from '../../server/base58.mjs';
 import {
-  initWhitelist, lookupEligibility, applyWhitelist, previewWhitelist, holderLeaderboard, ownHolderRank,
+  initWhitelist, lookupEligibility, admissionState, applyWhitelist, previewWhitelist, holderLeaderboard, ownHolderRank,
 } from './whitelist.mjs';
 import { auditWhitelist } from './audit.mjs';
 import { runAccessCommand } from './cli.mjs';
@@ -125,7 +125,7 @@ test('founding exceeds 10K, regular excess needs a separate documented exception
   assert.equal(applyWhitelist(db, { ...overflow, overflowEvidence: evidence }).eligibleCount, count);
 });
 
-test('unused Card transfer follows its owner, spent Card is pinned and funded participant protected', t => {
+test('unused Card follows its owner, spent Card stays bound without granting transferable access', t => {
   const db = database(t);
   const eligible = wallet => lookupEligibility(db, 'regular', wallet).eligible;
   const first = observe(0, 10);
@@ -142,17 +142,100 @@ test('unused Card transfer follows its owner, spent Card is pinned and funded pa
   assert.throws(() => applyWhitelist(db, fund(2, 11, alice)), /eligible/);
   assert.throws(() => applyWhitelist(db, fund(2, 12, ben)), /funding slot/);
   const funded = applyWhitelist(db, fund(2, 11, ben));
+  assert.equal(eligible(ben), true);
   assert.deepEqual(applyWhitelist(db, fund(2, 11, ben)), funded);
   assert.throws(() => applyWhitelist(db, fund(3, 11, ben)), /already funded/);
   const transferred = applyWhitelist(db, observe(3, 12, [{ ...card, wallet: cy }]));
   assert.equal(transferred.eligibleCount, 1);
-  assert.equal(eligible(ben), true);
+  assert.equal(eligible(ben), false);
   assert.equal(eligible(cy), false);
+  assert.deepEqual(admissionState(db, 'regular', ben), {
+    version: 4, admitted: true, funded: true, eligible: false, executable: false,
+  });
+  assert.deepEqual(lookupEligibility(db, 'regular', ben), lookupEligibility(db, 'regular', cy));
   assert.throws(() => applyWhitelist(db, { ...review(4, ben, 'excluded'),
     kind: 'regular', launchId: 'regular' }), /unfunded/);
   assert.throws(() => applyWhitelist(db, batch(4, [{ ...row(ben), flags: ['timing'] }], 'regular')),
     /Funded/);
   assert.deepEqual(auditWhitelist(db, 'regular'), transferred);
+  applyWhitelist(db, observe(4, 13, [{ ...card, asset: key(55), wallet: ben }]));
+  assert.equal(eligible(ben), false);
+  applyWhitelist(db, observe(5, 14, [{ ...card, wallet: ben }]));
+  assert.equal(eligible(ben), true);
+});
+
+test('funded eligibility checks current Level and preserves independent curated or ranked routes', t => {
+  for (const route of ['card', 'curated', 'holder']) {
+    const db = database(t);
+    const eligible = () => lookupEligibility(db, 'regular', alice).eligible;
+    const older = { ...card, launchIndex: 4, level: 2 };
+    applyWhitelist(db, observe(0, 1, [older]));
+    let version = 1;
+    if (route === 'curated') applyWhitelist(db, batch(version++, [row(alice)], 'regular'));
+    if (route === 'holder') {
+      const snapshotMs = 20 * 86_400_000;
+      const histories = [{ wallet: alice, registeredAtMs: snapshotMs, throughMs: snapshotMs,
+        meme: 'first', decimals: 0, complete: true, events: [{ atMs: 0, walletUnits: '10000', stakedUnits: '0' }] }];
+      applyWhitelist(db, entry(version++, { action: 'snapshot', snapshotMs, histories, evidence }, 'regular'));
+    }
+    applyWhitelist(db, fund(version++, 1, alice));
+    const inactive = applyWhitelist(db, observe(version++, 2, [{ ...older, level: 1 }]));
+    assert.equal(eligible(), route !== 'card');
+    assert.equal(inactive.eligibleCount, 1);
+    applyWhitelist(db, observe(version++, 3, [older]));
+    assert.equal(eligible(), true);
+    const moved = applyWhitelist(db, observe(version++, 4, [{ ...older, wallet: ben }]));
+    assert.equal(eligible(), route !== 'card');
+    assert.equal(lookupEligibility(db, 'regular', ben).eligible, false);
+    assert.deepEqual(auditWhitelist(db, 'regular'), moved);
+  }
+});
+
+test('group screening records evidence privately, deduplicates and never grants a curated route', t => {
+  const db = database(t);
+  const status = wallet => lookupEligibility(db, 'founding', wallet);
+  applyWhitelist(db, batch(0, [row(alice)]));
+  const linked = entry(1, { action: 'screen', wallets: [alice, ben, ben], evidence, flags: ['exchange-withdrawal'] });
+  const preview = previewWhitelist(db, linked);
+  assert.equal(preview.screened, 2);
+  assert.equal(preview.duplicateRows, 1);
+  assert.equal(status(alice).version, 1);
+  assert.throws(() => applyWhitelist(db, { ...linked, wallets: [ben, ben] }), /distinct/);
+  assert.throws(() => applyWhitelist(db, { ...linked, flags: ['other'] }), /signal/);
+  assert.throws(() => applyWhitelist(db, { ...linked, hold: [alice] }), /funding/);
+  assert.deepEqual(applyWhitelist(db, linked, preview.digest), preview);
+  assert.deepEqual(applyWhitelist(db, linked), preview);
+  assert.equal(status(alice).eligible, true);
+  assert.deepEqual(status(ben), status(cy));
+  const high = entry(2, { action: 'screen', wallets: [alice, ben], flags: ['direct-transfer', 'timing-pattern'],
+    evidence, hold: [alice, ben] });
+  assert.throws(() => applyWhitelist(db, { ...high, hold: [cy] }), /outside/);
+  assert.equal(applyWhitelist(db, high).eligibleCount, 0);
+  assert.deepEqual(status(alice), status(cy));
+  assert.equal(applyWhitelist(db, review(3, ben, 'clear')).eligibleCount, 0);
+  assert.equal(status(ben).eligible, false);
+  const cleared = applyWhitelist(db, review(4, alice, 'clear'));
+  assert.equal(cleared.eligibleCount, 1);
+  assert.equal(status(alice).eligible, true);
+  assert.deepEqual(auditWhitelist(db, 'founding'), cleared);
+});
+
+test('screening cannot erase exclusions, hold funded wallets or change prior receipts', t => {
+  const db = database(t);
+  const first = batch(0, [row(alice), row(ben), row(cy)]);
+  const imported = applyWhitelist(db, first);
+  applyWhitelist(db, review(1, ben, 'excluded'));
+  const funded = applyWhitelist(db, entry(2, { action: 'fund', wallet: alice, evidence, slot: 1 }));
+  const group = entry(3, { action: 'screen', wallets: [cy, ben, alice], evidence,
+    flags: ['repeated-source'], hold: [cy, ben, alice] });
+  assert.throws(() => applyWhitelist(db, group), /Funded/);
+  assert.deepEqual(auditWhitelist(db, 'founding'), funded);
+  const screened = applyWhitelist(db, { ...group, hold: [cy, ben] });
+  assert.equal(screened.eligibleCount, 1);
+  assert.equal(lookupEligibility(db, 'founding', alice).eligible, true);
+  assert.equal(db.prepare('SELECT status FROM studio_access_wallets WHERE wallet=?').get(ben).status, 'excluded');
+  assert.deepEqual(applyWhitelist(db, first), imported);
+  assert.deepEqual(auditWhitelist(db, 'founding'), screened);
 });
 
 test('additional cards cannot multiply a wallet, expired levels lose admission, static routes survive', t => {
@@ -221,6 +304,16 @@ test('private CLI enforces preview digest, handles concurrent writers and audits
     run('apply', file, next.digest);
     assert.equal(lookupEligibility(reader, 'founding', cy).eligible, true);
     assert.throws(() => applyWhitelist(reader, batch(2, [row(ben)])), /readonly/);
+    writeFileSync(file, JSON.stringify(entry(2, { action: 'screen', wallets: [ben, cy, cy],
+      evidence, flags: ['direct-transfer'], hold: [cy] })));
+    const screened = run('preview', file);
+    assert.equal(screened.screened, 2);
+    assert.equal(lookupEligibility(reader, 'founding', cy).eligible, true);
+    assert.throws(() => run('apply', file, next.digest), /digest changed/);
+    run('apply', file, screened.digest);
+    assert.equal(lookupEligibility(reader, 'founding', ben).eligible, false);
+    assert.equal(lookupEligibility(reader, 'founding', cy).eligible, false);
+    assert.deepEqual(run('audit', 'founding'), screened);
   } finally { reader.close(); }
 });
 
