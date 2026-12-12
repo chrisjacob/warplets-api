@@ -150,3 +150,7 @@ Farcaster ef690743 verified remotely. Follow-up GitHub checks returned no push r
 ## Evidence index · 01:44
 
 Access 02c1498d verified on origin. [Protocol evidence register](10X_PROTOCOL_EVIDENCE.md) and [runbook](../platform/studio/README.md) local links checked. `node platform/studio/check.mjs` 182/182 at this cut including two incoming vesting cases. `node platform/studio/check.mjs probes` 35/35 with the isolated SDK lockfiles and frozen beacon. This runner never invokes capture, faucet or VM setup. The separate platform reference suite is still processing large synthetic legacy fixtures. Next link signed opening evidence to an independently reviewed closed sale and vesting allocation.
+
+## Linear vesting · 01:47
+
+Evidence d9f8fc23 verified on origin. [Direct-wallet proof](10X_VESTING_EVIDENCE.md). `node --test platform/studio/vesting/*.test.mjs` 2/2. Repeated `-I -u platform/studio/vesting/replay.py` with and without `--depth-14` using the existing VM. Each reconciled 45 signed claims for 41 synthetic wallets to exactly 400M tokens. Zero released at activation, no cliff, day 365 claims, invalid leaves and rollback. Local packets 741/997 bytes, peak 546,253 compute in these runs. Rewards trusts supplied timestamps. No live distribution or proof of launch consent. Weekly usage 15%. Next bind the private sale review to the exact program observations.
