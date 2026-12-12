@@ -13,7 +13,7 @@ export function openingTerms(usdMicrosPerSol, observedAt) {
   const upper = dollars => usd(dollars) / usdMicrosPerSol;
   const terms = {usdMicrosPerSol, observedAt, minCommit: lower(10n), maxCommit: upper(10_000n),
     minRaise: lower(4_000n), maxRaise: upper(40_000n)};
-  if (terms.maxCommit < terms.minCommit || terms.maxRaise < terms.minRaise) throw RangeError('Unrepresentable price');
+  if (terms.maxCommit < terms.minCommit || terms.maxRaise < terms.minRaise || terms.maxRaise >= 2n**64n) throw RangeError('Unrepresentable price');
   return Object.freeze(terms);
 }
 

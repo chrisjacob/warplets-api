@@ -93,5 +93,27 @@ test('pending or ambiguous pool cannot release refunds. Recovery requires full c
   sale.observe(event('recover',close,proof));
   assert.equal(sale.balance('w0',close).refundable,100n*SOL);
   assert.equal(sale.demand().refund,5000n*SOL);
+  assert.equal(sale.demand().feasible,400n*SOL);
+  assert.equal(sale.demand().qualifying,50);
+  assert.equal(sale.demand().recovered,400n*SOL);
   assert.throws(()=>sale.observe(event('activate',close,pool)));
+});
+
+test('eligibility callbacks cannot nest observations or distort pending totals',()=>{
+  const sale=seed(0);
+  const e=event('deposit',start,{wallet:'w',amount:100n*SOL});
+  const nested=()=>{sale.observe({...e,eventId:'nested'},eligible);return true;};
+  assert.throws(()=>sale.observe(e,nested),/Nested/);
+  assert.equal(sale.demand(eligible).current,0n);
+  sale.observe(e,eligible);
+  assert.throws(()=>sale.demand(nested),/Nested/);
+  assert.throws(()=>sale.observe(event('close',close),nested),/Nested/);
+  assert.equal(sale.demand(eligible).peak,100n*SOL);
+  sale.observe(event('close',close),eligible);
+  assert.equal(sale.balance('w',close).refundable,100n*SOL);
+});
+
+test('do not open with stale, future or unrepresentable references',()=>{
+  for(const observedAt of [start-DAY-1,start+1]) assert.throws(()=>new Sale({...terms,observedAt}));
+  assert.throws(()=>new Sale({...terms,usdMicrosPerSol:1n}),/price/);
 });

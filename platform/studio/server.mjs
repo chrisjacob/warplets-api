@@ -1,0 +1,110 @@
+import {DatabaseSync} from 'node:sqlite';
+import {existsSync, readFileSync} from 'node:fs';
+import {readFile} from 'node:fs/promises';
+import {fileURLToPath, pathToFileURL} from 'node:url';
+import {createLocalServer} from '../server/start.mjs';
+import {handleAuth, currentSession, consumeQuota} from '../server/auth.mjs';
+import {json, failure} from '../server/api.mjs';
+import {lookupEligibility, holderLeaderboard, ownHolderRank, initWhitelist} from './access/whitelist.mjs';
+
+const routes = new Set(['/','/memes','/cards','/stake','/earn','/eligibility']);
+const types = {js:'text/javascript',css:'text/css',webp:'image/webp',ttf:'font/ttf',svg:'image/svg+xml'};
+const build = new URL('../site/dist-studio/',import.meta.url);
+const accessPath = fileURLToPath(new URL('../.local/studio.sqlite',import.meta.url));
+const cookie = 'tenx_studio_session=';
+const denied = () => failure(403,'invalid_origin','Use the local studio origin.');
+const missing = () => failure(404,'not_found','Unavailable in the local studio.');
+
+function serveStatic(request, path) {
+  const match = /^\/assets\/[A-Za-z0-9_-]+\.(js|css|webp|ttf|svg)$/.exec(path);
+  if (!match && !routes.has(path)) return missing();
+  if (!['GET','HEAD'].includes(request.method)) return failure(405,'method','Use GET.');
+  const url = new URL(match ? path.slice(1) : 'index.html',build);
+  return readFile(url).then(bytes => new Response(request.method==='HEAD' ? null : bytes,{headers:{
+    'Content-Type': match ? types[match[1]] : 'text/html; charset=utf-8',
+    'Cache-Control': match ? 'public,max-age=31536000,immutable' : 'no-store',
+    'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    'Referrer-Policy':'no-referrer', 'X-Content-Type-Options':'nosniff',
+    'Cross-Origin-Resource-Policy':'same-origin', 'X-Frame-Options':'DENY',
+  }})).catch(()=>match ? missing() : failure(503,'build_required','Build the studio first.'));
+}
+
+// The existing auth handler uses its original cookie name internally. Never
+// accept or overwrite the November preview cookie on another localhost port.
+function scopedRequest(request) {
+  const headers = new Headers(request.headers);
+  const token = (headers.get('cookie')??'').split(';').map(s=>s.trim()).find(s=>s.startsWith(cookie));
+  headers.delete('cookie');
+  if (token) headers.set('cookie','tenx_local_session='+token.slice(cookie.length));
+  return new Request(request,{headers});
+}
+
+export function createStudio({accessFile=accessPath, launchId='founding', now=Date.now}={}) {
+  const identity = new DatabaseSync(':memory:');
+  identity.exec(readFileSync(new URL('../storage/001-identity.sql',import.meta.url),'utf8'));
+  let access;
+  // The first CLI import can arrive after the server has started. Only the
+  // private CLI writes the file. An absent list is unknown, never a rejection.
+  function reader() {
+    if (!access && accessFile && existsSync(accessFile)) {
+      const db = new DatabaseSync(accessFile,{readOnly:true});
+      try {
+        initWhitelist(db);
+        access=db;
+      } catch (err) { db.close(); throw err; }
+    }
+    return access ?? identity;
+  }
+  async function handler(raw, peer) {
+    const url = new URL(raw.url), path = url.pathname;
+    if (!path.startsWith('/api/')) return serveStatic(raw,path);
+    if (raw.headers.has('origin') && raw.headers.get('origin') !== url.origin) return denied();
+    if (url.search) return missing();
+    const request = scopedRequest(raw);
+    const time = now();
+    const auth = await handleAuth(identity,request,peer,time);
+    if (auth) {
+      const set = auth.headers.get('set-cookie');
+      if (set) auth.headers.set('set-cookie',set.replace(/^tenx_local_session=/,cookie));
+      return auth;
+    }
+    if (path==='/api/studio/status' && request.method==='GET')
+      return json({launchId,source:'local-preview',executable:false,signing:false,launchDate:null});
+    if (!['/api/studio/eligibility','/api/studio/holders'].includes(path)) return missing();
+    if (request.method !== 'POST') return failure(405,'method','Use POST.');
+    if (request.headers.get('origin')!==url.origin) return denied();
+    if (request.headers.get('content-type')?.split(';')[0] !== 'application/json')
+      return failure(415,'json_only','Use JSON.');
+    const limited=consumeQuota(identity,'access:'+peer,time,30);
+    if (limited) return limited;
+    const session=currentSession(identity,request,time);
+    const invalid = () => failure(400,'invalid','Use a valid Solana wallet or page.');
+    let body;
+    try {body=await request.json();} catch {return invalid();}
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return invalid();
+    try {
+      if (path.endsWith('/eligibility')) {
+        if (Object.keys(body).some(key=>key!=='wallet')) return invalid();
+        if (!Object.hasOwn(body,'wallet') && !session) return failure(401,'sign_in','Connect your wallet.');
+        return json(lookupEligibility(reader(),launchId,Object.hasOwn(body,'wallet') ? body.wallet : session.wallet));
+      }
+      if (Object.keys(body).some(key=>key!=='afterRank')) return invalid();
+      const db=reader();
+      if (db===identity) return json({source:'local-preview',executable:false,snapshotMs:null,items:[],own:null});
+      return json({...holderLeaderboard(db,launchId,body.afterRank),
+        own:session ? ownHolderRank(db,launchId,session.wallet) : null});
+    } catch (err) {
+      return err instanceof TypeError ? invalid() : failure(503,'unavailable','Local evidence unavailable.');
+    }
+  }
+  const server=createLocalServer(handler);
+  server.once('close',()=>{identity.close();access?.close();});
+  return server;
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const port=Number(process.argv[2]??4198);
+  if (!Number.isInteger(port)||port<1024||port>65535) throw Error('Invalid local port');
+  if (!existsSync(new URL('index.html',build))) throw Error('Run pnpm --dir platform/site build:studio first.');
+  createStudio().listen(port,'127.0.0.1',()=>console.log('Local preview at http://127.0.0.1:'+port));
+}

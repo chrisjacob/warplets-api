@@ -20,7 +20,14 @@ function anniversary(start) {
 // Chain custody and early settlement are unproved. This state machine tests
 // the target policy. Every state, including "launched", is local-only.
 export class Sale {
+  #busy = false;
   #funds = new Map();
+
+  #guard(run) {
+    check(!this.#busy, 'Nested eligibility callback');
+    this.#busy = true;
+    try { return run(); } finally { this.#busy = false; }
+  }
   #events = new Map();
   #claimed = new Map();
   #refunds = new Map();
@@ -36,7 +43,7 @@ export class Sale {
   constructor({saleId, opensAt, founding = false, usdMicrosPerSol, observedAt, noticeAt = null}) {
     requireTime(opensAt);
     const terms = openingTerms(usdMicrosPerSol, observedAt);
-    check(typeof founding === 'boolean' && observedAt <= opensAt, 'Invalid opening');
+    check(typeof founding === 'boolean' && observedAt <= opensAt && opensAt-observedAt <= DAY, 'Invalid opening');
     const deadline = founding ? anniversary(opensAt) : requireTime(opensAt + 2*DAY);
     if (noticeAt !== null) check(founding && requireTime(noticeAt) >= opensAt && noticeAt < deadline,
       'Invalid announced early close');
@@ -55,9 +62,9 @@ export class Sale {
   // lookup must read one immutable, complete eligibility cut. No fallback to an old cut.
   demand(lookup) {
     const {accepted, feasible, refund, qualifying, markedPool, fdvNumerator, fdvDenominator} =
-      this.#result ?? this.#preview(lookup);
+      this.#result ?? this.#guard(()=>this.#preview(lookup));
     const max = this.#config.terms.maxRaise;
-    return {current:this.#current, peak:this.#peak, qualifying, feasible, accepted, refund,
+    return {current:this.#current, peak:this.#peak, qualifying, feasible, accepted, refund, recovered:this.#result?.recovered ?? 0n,
       markedPool, fdvNumerator, fdvDenominator, demandBps:this.#current*10_000n/max,
       excessBps:this.#current > max ? (this.#current-max)*10_000n/max : 0n,
       status:this.#status, closedAt:this.#closed, launchedAt:this.#launch, executable:false};
@@ -80,6 +87,10 @@ export class Sale {
   }
 
   observe(event, lookup) {
+    return this.#guard(()=>this.#observe(event,lookup));
+  }
+
+  #observe(event, lookup) {
     const {eventId, at, kind, wallet, amount} = event;
     const {saleId, terms, deadline, noticeAt} = this.#config;
     check(event.saleId === saleId, 'Wrong sale');
@@ -125,7 +136,9 @@ export class Sale {
     } else if (kind === 'recover') {
       check(this.#status === 'awaiting-pool' && event.finalized === true &&
         event.recovered === this.#result.accepted && event.noPool === true, 'Unproved recovery');
-      this.#result = this.#preview(()=>false);
+      // Keep the eligibility cut and feasible raise visible after recovery.
+      const {feasible, qualifying, accepted} = this.#result;
+      this.#result = {...this.#preview(()=>false), feasible, qualifying, recovered:accepted};
       this.#status = 'refunding';
     } else if (kind === 'claim' || kind === 'refund') {
       // Refund excess only after confirmed launch or complete failure evidence.
