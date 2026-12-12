@@ -5,6 +5,20 @@ import { DAY, RESERVES, sum } from './economics.mjs';
 
 const snapshot=studioHistory();
 
+test('only payments made before transfer in the selected token are attributed to a seller',()=>{
+  let positive=0, unpaidOnTransferred=0;
+  for (const {id,cards} of snapshot.collections) for (const card of cards) {
+    const sold=card.assetId===id+'-03';
+    for (const {meme,beforeTransfer,paid} of card.rewards) {
+      assert.equal(beforeTransfer,sold&&id===meme?paid:'0');
+      if (BigInt(beforeTransfer)>0n) positive++;
+      else if (sold) unpaidOnTransferred++;
+    }
+  }
+  assert.equal(positive,11);
+  assert.ok(unpaidOnTransferred>0);
+});
+
 test('each successful mint cohort anchors to a launch and skips the failed month',()=>{
   const {launches,collections,latestIndex,asOf}=snapshot;
   assert.deepEqual(studioHistory(),snapshot);

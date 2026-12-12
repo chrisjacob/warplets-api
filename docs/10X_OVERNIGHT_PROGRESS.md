@@ -124,3 +124,7 @@ f51bb30f verified on origin. [V0 exercise](10X_METEORA_REPLAY.md#versioned-withd
 ### Ordered claims · 03:04
 
 752befed verified remotely. Signed offline `claims/replay.py` reconciled the partial payment and transfer in one slot, then two claims in another. Both adapters check wallet balances, order and timestamp consistency. `node --no-addons --test platform/studio/claims/funded.test.mjs platform/studio/claims/batch/batch.probe.mjs platform/studio/rewards/*.test.mjs` passed 41/41 after reopening the intentionally invalidated journal on a rejected write. One instruction group per signature, trusted observations only. Weekly usage 26%. Next correct per-token Card history, integrate Stake practice and review the regular registration cut.
+
+### Card archive and Earn context · 03:06
+
+6a643ee9 verified remotely. Captured prior claims by asset and token instead of inferring them from version changes. The example shows the original 2X and next 1X submission after the sale. `node --test platform/studio/history.test.mjs platform/studio/example.test.mjs` passed 6/6. `pnpm --dir platform/site build:studio` and `test:studio` passed 4/4, including the currency switch at five widths. Next run the new Stake session through the same checks.

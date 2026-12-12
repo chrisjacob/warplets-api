@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { quantity } from './examples';
 import { Facts } from './launch';
 
-type Reward={meme:string;claimable:string;paid:string};
+type Reward={meme:string;claimable:string;paid:string;beforeTransfer:string};
 type Card={assetId:string;ownerLabel:string;level:number;version:number;mintedAt:number;
   attributes:{model:string;backdrop:string;symbol:string};status:string;remaining:number;
   weight:number;canPair:boolean;rewards:Reward[]};
@@ -89,7 +89,7 @@ function CardDetails({card,collection}:{card:Card;collection:Collection}) {
       </select>
       <Facts items={[[`Unclaimed $${reward.meme}`,quantity(reward.claimable)],
         ['Previously claimed',quantity(reward.paid)]]}/>
-      <p className="small">{card.version>1?'The seller claimed part of the balance before transferring this Card.':'A seller can claim before purchase.'} Verify the current owner and balance again before relying on either.</p>
+      <p className="small">{BigInt(reward.beforeTransfer)>0n?'The seller claimed '+quantity(reward.beforeTransfer)+' $'+reward.meme+' before transferring this Card.':'A seller can claim before purchase.'} Verify the current owner and balance again before relying on either.</p>
     </>:<p className="small">No accrued rewards. Minting after the reward period adds no historical balance.</p>}
     <div className="actions sequence">
       <a className="link" href={'/memes?sample='+(reward?.meme??collection.id)+'#history'}>Inspect this reserve →</a>

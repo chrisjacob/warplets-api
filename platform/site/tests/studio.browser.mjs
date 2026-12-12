@@ -207,10 +207,16 @@ test('studio responsive routes, quote controls, eligibility and message-only aut
         const deck=page.locator('#collection');
         await page.locator('#edition').waitFor();
         if(out&&[390,1440].includes(width)) await deck.screenshot({path:join(out,'collection-'+width+'.png')});
+        await page.locator('#example').getByText('Seller’s next submission',{exact:true}).waitFor();
+        await deck.getByText(/The seller claimed .* \$SIM11 before/).waitFor();
         assert.equal(await page.locator('#token-balance option').count(),9);
         await page.locator('#token-balance').selectOption('0');
         await deck.getByText('Unclaimed $SIM03',{exact:true}).waitFor();
         assert.equal(await deck.getByText('Inspect this reserve →').getAttribute('href'),'/memes?sample=SIM03#history');
+        await deck.getByText(/A seller can claim before purchase/).waitFor();
+        assert.doesNotMatch(await deck.innerText(),/The seller claimed/);
+        await page.locator('#token-balance').selectOption({label:'$SIM11'});
+        await deck.getByText(/The seller claimed .* \$SIM11 before/).waitFor();
         await deck.getByText(/Collection statistics/).click();
         await deck.getByText('6 / 1,000',{exact:true}).waitFor();
         await deck.getByRole('button',{name:'SIM11-01, Level 1X'}).click();

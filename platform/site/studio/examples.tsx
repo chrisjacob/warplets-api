@@ -16,7 +16,7 @@ type Rewards={
 };
 type Example={qa:{report:Report;reviewRounds:number;integrityExclusions:number;stakeExclusions:number;
   assessed:number;correctedIssues:number};rewards:Rewards;simulation:true;executable:false;timeline:Step[];review:Report;multiToken:Report;
-  card:{levelAtSubmission:number;prior:string;transferred:string;paid:string;remaining:string}};
+  card:{nextSubmissionLevel:number;levelAtSubmission:number;prior:string;transferred:string;paid:string;remaining:string}};
 
 export function quantity(units:string) {
   const n=BigInt(units);
@@ -165,7 +165,8 @@ export function ExamplePanel({section}:{section:keyof typeof notes}) {
     {!data?<p role="status">{error?'Example unavailable.':'Loading example…'}</p>:
       section==='stake'?<Position steps={data.timeline}/>:section==='earn'?<Weekly data={data}/>:<div className="box">
         <p className="kicker">Simulated transfer · $10X</p>
-        <Facts items={[['Submission Level',data.card.levelAtSubmission+'X'],['Before transfer',quantity(data.card.prior)],
+        <Facts items={[['Seller’s first submission',data.card.levelAtSubmission+'X'],
+          ['Seller’s next submission',data.card.nextSubmissionLevel+'X'],['Before transfer',quantity(data.card.prior)],
           ['After transfer',quantity(data.card.transferred)],['Buyer claims',quantity(data.card.paid)],['Still available',quantity(data.card.remaining)]]}/>
         <a className="link" href="/earn#example">See the weekly award →</a>
       </div>}

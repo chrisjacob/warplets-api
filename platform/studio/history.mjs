@@ -18,6 +18,7 @@ const sumFields=(items,name)=>sum(items.map(row=>row[name]));
 
 export function studioHistory() {
   const book=new RewardBook(), ids=new Map();
+  const sellerPaid=new Map();
   let slot=0;
   function record(kind,at,data) {
     slot++;
@@ -45,6 +46,8 @@ export function studioHistory() {
     const when=at+DAY, assetId=assets[2];
     const amount=book.cardBalance(id,assetId,when).claimable/2n;
     record('claimCard',when,{assetId,meme:id,wallet:'B',version:1,amount});
+    // Snapshot this specific currency before transfer. Versions also change on upgrades.
+    sellerPaid.set(assetId,new Map([[id,book.cardBalance(id,assetId,when).paid]]));
     record('transfer',when,{assetId,from:'B',to:'F',version:1});
   }
   // A late primary mint remains possible after ten successful launches.
@@ -63,7 +66,9 @@ export function studioHistory() {
       const status=cardStatus(state,book.latestIndex,asOf);
       const rewards=tokens.flatMap(meme=>{
         const {earned,claimable,paid}=book.cardBalance(meme,assetId,asOf);
-        return earned?[{meme,claimable,paid}]:[];
+        const beforeTransfer=sellerPaid.get(assetId)?.get(meme)??0n;
+        check(beforeTransfer<=paid,'Seller payment exceeds Card payments');
+        return earned?[{meme,claimable,paid,beforeTransfer}]:[];
       });
       return {assetId,ownerLabel:'Collector '+owner,level,mintedAt,version,attributes,status,
         weight:cardWeight(state,book.latestIndex,asOf),remaining:Math.max(0,level-age),
