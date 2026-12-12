@@ -146,3 +146,7 @@ Precision checkpoint af94e618 verified remotely. [Farcaster evidence](10X_FARCAS
 ## Access revalidation · 01:44
 
 Farcaster ef690743 verified remotely. Follow-up GitHub checks returned no push runs or status entries. Public eligibility and private sale now share one indexed query for current routes, retaining the spent Card receipt and protected place separately. [Screening](../platform/studio/access/README.md) supports private evidence-based group review without granting routes. Common funding alone cannot justify holds. First combined test run during the change reported two old transfer assertions. Integrated the new private admission result and updated the expected public outcome. Full rerun including 10K+ load passed. No production ingestion. Next consolidate local QA and sign-off boundaries.
+
+## Evidence index · 01:44
+
+Access 02c1498d verified on origin. [Protocol evidence register](10X_PROTOCOL_EVIDENCE.md) and [runbook](../platform/studio/README.md) local links checked. `node platform/studio/check.mjs` 182/182 at this cut including two incoming vesting cases. `node platform/studio/check.mjs probes` 35/35 with the isolated SDK lockfiles and frozen beacon. This runner never invokes capture, faucet or VM setup. The separate platform reference suite is still processing large synthetic legacy fixtures. Next link signed opening evidence to an independently reviewed closed sale and vesting allocation.

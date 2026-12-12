@@ -17,6 +17,18 @@ Open [Home](http://127.0.0.1:4198/), [presale examples](http://127.0.0.1:4198/me
 
 ## Reproduce local checks
 
+Run `node platform/studio/check.mjs` for the SDK-free local tests. This discovers only studio *.test.mjs files, skips hidden files and node_modules, and runs up to three test files concurrently. For optional offline checks, install the pinned packages below and use the explicit probe mode. The runner does not fetch programs or submit transactions. The optional JavaScript SDKs are lab-only. Keep install scripts and native addons disabled. The [protocol register](../../docs/10X_PROTOCOL_EVIDENCE.md) distinguishes these results from verified network activity.
+
+```powershell
+pnpm --dir platform/studio/meteora install --frozen-lockfile --ignore-scripts
+pnpm --dir platform/studio/cards/probes install --frozen-lockfile --ignore-scripts
+pnpm --dir platform/studio/farcaster install --frozen-lockfile --ignore-scripts
+pnpm --dir platform/beacon install --frozen-lockfile --ignore-scripts
+node platform/studio/check.mjs probes
+```
+
+For narrower direct checks, select from the following commands.
+
 ```powershell
 node --test platform/studio/*.test.mjs platform/studio/access/*.test.mjs platform/studio/cards/cards.test.mjs platform/studio/launch/*.test.mjs
 pnpm --dir platform/site test:studio
