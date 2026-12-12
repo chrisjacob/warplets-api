@@ -18,6 +18,10 @@ From the repository root, use the cached [Core and Rewards images and isolated C
 - A fresh temporary SPL account, three Core Execute calls and two signatures per transaction pay the current owner and close that account. The seller's partial payout and transfer share a slot in that order. A fresh JavaScript book rebuilds every proof and checks the VM observations in local transaction order, including opening wallet balance, decoded distribution and claim counters, vault debits, wallet credits, signatures and current owner. Both the VM and ledger reject duplicate payouts replayed with the same signature.
 - All ten siblings per proof come from the 1,000-leaf tree padded to 1,024 positions. A path from the earlier root fails under the new one with Rewards 12. The former owner fails with Core 26. Excess and exhausted claims fail with Rewards 11 and 6. The touched distribution, claim, vault, recipient, Card, collection and temporary accounts match their prior state after each rejection. The fee payer may still incur fees.
 
+### Recovery against signed observations
+
+The fixed ledger and [variable roster journal](../roster/README.md) both check the same observations. The journal reserves each cut at local position zero before funding. Its first replay restores the pending tree. The seller's first partial payment is committed with a simulated lost acknowledgement. Reopening on the old checkpoint alone must fail. The journal checks the exact observed continuation, then accepts a retry with no new row or movement. The final replay checks each proof and payment counter, the buyer and all wallet balances. The three-Card case used 17 observations. Both full cases used 3,008. Metadata order, mint entitlement and canonical VM observations are still trusted. A separate synthetic file-backed test covers two database closes.
+
 ## Legacy packet and cost limits
 
 One full run consumed 445,197–490,205 compute units per successful payout. Random addresses change the roots and observed compute. The 1,232-byte legacy packet ceiling leaves 40 bytes with an existing recipient associated token account (ATA).

@@ -2,6 +2,8 @@
 // every proof from a fresh book and reconcile only the observed VM receipts.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
+import { openRoster } from '../roster/journal.mjs';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { umi } from '../../../cards/probes/fixture.mjs';
@@ -20,9 +22,12 @@ const start = 1_800_000_000, first = start + 60, second = start + 181;
 const meme = 'fixture', priceLamports = 10_000_000n;
 const attributes = { model: 'Test', backdrop: 'Night', symbol: 'Star' };
 const book = new RewardBook();
-const issue = (kind, order, fields) => book.apply({
-  kind, order, eventId: 'initial' + order, slot: startSlot, at: start, id: meme, ...fields,
-});
+const initial = [];
+function issue(kind, order, fields) {
+  const entry = { kind, order, eventId: 'initial' + order, slot: startSlot, at: start, id: meme, ...fields };
+  book.apply(entry);
+  initial.push(entry);
+}
 issue('open', 0, { priceLamports, founding: true, opensAt: start });
 issue('launch', 1, { successful: true });
 for (const [i, assetId] of assets.entries()) {
@@ -78,15 +83,31 @@ if (!observations) {
   process.stdout.write(JSON.stringify({ start, cuts, createCollection, cards, transfer,
     buyerWrappers: wrappers(assets[0], buyer) }, (_, v) => typeof v === 'bigint' ? String(v) : v));
 } else {
+  // Retain the fixed-roster check as an independent comparison. The journal
+  // replays the same ordered receipts, reserving each root before its funding.
+  const db = new DatabaseSync(':memory:');
+  const config = { meme, mint, authority };
+  let journal = openRoster(db, config);
+  const reopen = () => { journal = openRoster(db, config, journal.checkpoint()); };
+  for (let i = 0; i < initial.length; i += 500) journal.append(...initial.slice(i, i + 500));
   const proofs = new Map();
   let count = 0, funded = 0n;
   const snapshot = s => Object.fromEntries(Object.entries(s).map(([k, value]) => [k, BigInt(value)]));
   for (const { kind, ...row } of observations) {
     if (kind === 'transfer') {
       book.apply({ kind, ...row });
+      journal.append({ kind, ...row });
     } else if (kind === 'fund') {
       const { leaves } = batch.preview(row.at);
-      batch.register({ ...row, balance: BigInt(row.balance), claimed: BigInt(row.claimed), total: BigInt(row.total) });
+      const account = { ...row, balance: BigInt(row.balance), claimed: BigInt(row.claimed), total: BigInt(row.total) };
+      batch.register(account);
+      journal.append({ kind: 'cut', at: row.at, slot: row.slot, order: 0,
+        seeds: [{ collectionId: meme, seed: row.seed }] });
+      if (!proofs.size) reopen();
+      const [pending] = journal.pending();
+      assert.equal(pending.account.distribution, row.distribution);
+      assert.equal(pending.account.root, row.root);
+      journal.append({ kind, ...account });
       proofs.set(row.distribution, new Map(leaves.map(l => [l.assetId, l])));
       funded += BigInt(row.total);
     } else {
@@ -97,26 +118,46 @@ if (!observations) {
         before: snapshot(row.before), after: snapshot(row.after) };
       assert.equal(batch.accept(receipt).executable, false);
       assert.throws(() => batch.accept(receipt), /Duplicate claim signature/);
+      assert.deepEqual(journal.proof(row.distribution, assetId), proof);
+      const event = { kind, ...receipt };
+      if (!count) {
+        const prior = journal.checkpoint();
+        journal.append(event); // Lose the seller's first acknowledgement before transfer.
+        assert.throws(() => openRoster(db, config, prior), /Unconfirmed/);
+        journal = openRoster(db, config, prior, [event]);
+      } else journal.append(event);
+      const paid = journal.checkpoint();
+      assert.deepEqual(journal.append(event), paid);
       count++;
     }
   }
+  reopen();
+  assert.deepEqual(journal.pending(), []);
   assert.equal(proofs.size, 2);
   assert.equal(count, 2 * assets.length + 1);
   for (const [distribution, leaves] of proofs) {
     for (const asset of assets) {
       const state = batch.counters(distribution, asset);
+      assert.deepEqual(journal.counters(distribution, asset), state);
       assert.equal(state.claim, leaves.get(asset).amount);
       assert.equal(state.distributionPaid, state.total);
     }
   }
   assert.equal(book.card(assets[0]).owner, buyer);
+  assert.equal(journal.cardBalance(assets[0], second).owner, buyer);
   for (const wallet of [...owners, buyer]) {
     assert.equal(book.stakeBalance(meme, wallet, second).liquid, BigInt(balances[wallet]));
+    assert.equal(journal.liquid(wallet, second), BigInt(balances[wallet]));
   }
   const { earned, paid, claimable } = book.audit(meme, second).cards;
   assert.equal(earned, funded);
   assert.equal(paid, earned);
   assert.equal(claimable, 0n);
+  const audit = journal.audit(second);
+  assert.equal(audit.paid, earned);
+  assert.equal(audit.outstanding + audit.reserved + audit.unassigned, 0n);
+  console.log('Roster recovered', journal.checkpoint().count, 'observations with no unpaid amount');
+  db.close();
   console.log('Reconciled', count, 'claims,', assets.length, 'Cards,', owners.length + 1,
     'wallets,', String(paid), 'base units');
 }

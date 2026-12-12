@@ -2,7 +2,7 @@
 
 **Offline reference, 13 December 2026.** [RosterLedger](ledger.mjs) replays one token's complete ordered history. It shares the [existing receipt checks](../ledger.mjs) and [proof format](../tree.mjs). Keep the original BatchLedger for the fixed-roster experiments only. Starting a new projection at a late mint loses prior funded balances.
 
-The [four local checks](roster.probe.mjs) use the installed Card probe dependencies. From the repository root run the existing seven checks and these four together.
+The [seven roster and recovery checks](roster.probe.mjs) use the installed Card probe dependencies. From the repository root run the fixed and variable roster suites together.
 
 ```powershell
 node --no-addons --test platform/studio/claims/batch/batch.probe.mjs platform/studio/claims/batch/roster/roster.probe.mjs
@@ -23,4 +23,12 @@ node --no-addons --test platform/studio/claims/batch/batch.probe.mjs platform/st
 - Ten full collections produced 10,000 historical positions across ten roots, with 85,622,258,771,923,532 base units observed as funded in the fixture. The buyer of an already retired Card retained a verified old claim after the eleventh launch. These counts include inactive positions. No lifetime cap is inferred from the simultaneous active-Card bound.
 - The [signed VM replay](../vm/README.md) separately covers one collection and two cuts. Multi-collection inputs here are synthetic. The VM lookup includes a particular collection. Recheck the table and packet for other collections. A 10,000-position fully claimed cut would retain 10.1616 simulated SOL for claim accounts alone at the VM's rent schedule.
 
-This reference keeps the complete history, leaves and proofs in memory. It assumes authentic observations, one ordered writer and a trusted external checkpoint. It cannot detect an operator supplying both a stale history and matching stale checkpoint. It supplies no persistence, custody, signature verification, finality, public proof store, automatic retries or release of abandoned reservations. A missing registration blocks further cuts until resolved. Immediate production access, on-chain costs and recovery therefore remain open.
+## Durable local recovery
+
+[openRoster](journal.mjs) reuses the SQLite transaction helper and RewardBook event codecs. Give it a dedicated Node DatabaseSync handle under ignored private storage and the same token configuration every time. Omit the third argument only for an empty journal. Keep the count and head from each committed append outside the database.
+
+- `journal.append(...events)` supports up to 1,000 ordered observations, 64 KiB per row and 4 MiB per append. Decimal strings on disk restore exact amounts. Exact repeats at the same slot and position are idempotent. Changed observations fail. A failed batch rolls back as a unit. Discard any writer that attempted a speculative update.
+- `openRoster(db, config, reviewedCheckpoint)` reconstructs all positions, pending funding and proofs from the beginning. If the final acknowledgement was lost, supply a fourth argument containing the exact, independently checked observations beyond that checkpoint. Missing or extra rows, edits, changed configuration and prior pins without the correct continuation fail. Reopening never supplies a missing transaction or creates a new payment. Never infer an approved continuation by trusting rows from the same affected database.
+- The file-backed test closes and reopens twice around a two-collection reservation, sale and buyer payout. A second test checks a partial-batch conflict, stale concurrent projection and successful recovery. A third alters ordering, encoding, amounts and heads. The signed single-collection VM checks use SQLite in memory and exercise a lost seller acknowledgement.
+
+Reopening still needs the complete history and builds all leaves in memory. This assumes authentic observations, one ordered writer and a trusted external checkpoint. It cannot detect a stale history paired with an equally stale checkpoint. It supplies no custody, independent chain verification, finality, public proof store, automatic retries or release of abandoned reservations. A missing registration blocks further cuts until resolved. Immediate production access, on-chain costs and long-term storage remain open.

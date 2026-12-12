@@ -63,3 +63,7 @@ fb57e1cd verified remotely. [Offline runner](../platform/studio/VM_CHECKS.md) ch
 ### Holder access and onboarding · 03:42
 
 379a5f7d verified remotely. Added [eligibility](http://127.0.0.1:4198/eligibility) rules, score tiers and a manual retry with private rank clearing, plus separate proposed founding mint and failed regular sale disclosures. `pnpm --dir platform/site build:studio` passed. `pnpm --dir platform/site test:studio` passed 6/6 across five widths, including an unavailable first load, throttled next page, revoked session and unranked wallet. No quota changes, subscriber delivery, polling or real list. Weekly usage 32%. Next complete the journal verification and review remaining delivery gaps.
+
+### Card journal and payout recovery · 03:44
+
+292973e9 verified remotely. [Card journal](../platform/studio/claims/batch/roster/README.md) restores the exact remaining distribution after two file closes, a transfer and a buyer payout. Conflicting batches roll back. A lost reply requires independently checked rows beyond the prior pin. Batch tests passed 14/14 and recovery rerun 3/3. Signed legacy and v0 VM runs each rebuilt 3,008 observations and reconciled 2,001 payouts, 689,114,278,089 base units, 101 recipients, zero unpaid. The stricter lost-acknowledgement path passed the three-Card and full legacy reruns, full suite still running. Single-collection signed evidence, synthetic multi-collection inputs, no live proof service. Next test explicit member consent for principal and reward withdrawals while retaining the custody blocker.

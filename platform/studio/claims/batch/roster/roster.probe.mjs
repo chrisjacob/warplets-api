@@ -4,6 +4,11 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { encode58 } from '../../../../server/base58.mjs';
 import { claimFor, verifyProof } from '../tree.mjs';
+import { mkdtempSync, unlinkSync, rmdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { openRoster } from './journal.mjs';
 import { RosterLedger } from './ledger.mjs';
 
 const hash = s => createHash('sha256').update(s).digest();
@@ -201,4 +206,108 @@ test('ten full launch cohorts keep 10,000 historical positions and old proofs af
   assert.equal(s.book.cardBalance(a, final).claimable, 0n);
   assert.equal(s.book.audit(final).funded, funded);
   t.diagnostic('10,000 funded positions in ten roots, total ' + funded + ' base units');
+});
+
+function interrupted() {
+  const s = example();
+  s.mint('A', 0, start);
+  s.launch('B', start + 120);
+  const at = start + 120 + 43200 + 60;
+  s.mint('B', 0, at - 60);
+  const [one, two] = s.cut(at);
+  s.fund(one, at);
+  const before = s.book.checkpoint();
+  const seller = s.book.cardBalance(a, at).owner;
+  s.post('transfer', at + 1, { assetId: a, from: seller, to: buyer, version: 1 });
+  const payment = s.receipt(one, a, at + 1);
+  s.book.append(payment);
+  const after = s.book.checkpoint();
+  s.fund(two, at + 2);
+  s.book.append(s.receipt(two, b, at + 2));
+  const events = s.book.events();
+  return { at, one, two, before, after, seller, payment, s,
+    first: events.slice(0, before.count), middle: events.slice(before.count, after.count),
+    last: events.slice(after.count) };
+}
+
+test('roster journal restores pending funding and paid ownership after two database closes', t => {
+  const dir = mkdtempSync(join(tmpdir(), '10x-roster-'));
+  const file = join(dir, 'synthetic.sqlite');
+  let db = new DatabaseSync(file);
+  t.after(() => { db.close(); unlinkSync(file); rmdirSync(dir); });
+  const { at, first, middle, last, one, two, before, after, seller, payment, s } = interrupted();
+  const writer = openRoster(db, config);
+  assert.deepEqual(writer.append(...first), before);
+  db.close();
+  db = new DatabaseSync(file);
+  assert.throws(() => openRoster(db, config), /checkpoint/);
+  assert.throws(() => openRoster(db, config, after), /checkpoint/);
+  assert.throws(() => openRoster(db, { ...config, mint: key('wrong') }, before));
+  const recovered = openRoster(db, config, before);
+  assert.deepEqual(recovered.pending(), [{ collectionId: 'B', cutAt: at, account: two }]);
+  assert.deepEqual(recovered.append(first.at(-1)), before);
+  assert.equal(recovered.proof(one.distribution, a).amount, payment.amount);
+  assert.throws(() => recovered.proof(two.distribution, b), /unfunded/);
+  assert.deepEqual(recovered.append(...middle), after);
+  db.close();
+  db = new DatabaseSync(file);
+  assert.throws(() => openRoster(db, config, before), /Unconfirmed/);
+  assert.throws(() => openRoster(db, config, before, [payment]), /Unconfirmed/);
+  assert.throws(() => openRoster(db, config, before, [...middle, ...last]), /checkpoint/);
+  assert.throws(() => openRoster(db, config, { ...before, head: after.head }, middle), /checkpoint/);
+  const paid = openRoster(db, config, before, middle);
+  assert.deepEqual(paid.checkpoint(), after);
+  assert.deepEqual(paid.append(...middle, payment), after);
+  assert.throws(() => paid.append({ ...payment, amount: 1n }), /Conflicting/);
+  assert.equal(paid.liquid(buyer, at + 1), payment.amount);
+  assert.equal(paid.liquid(seller, at + 1), 0n);
+  assert.equal(paid.audit(at + 1).reserved, two.total);
+  assert.deepEqual(paid.append(...last), s.book.checkpoint());
+  const final = openRoster(db, config, s.book.checkpoint());
+  assert.deepEqual(final.pending(), []);
+  assert.deepEqual(final.audit(at + 2), s.book.audit(at + 2));
+  assert.equal(final.audit(at + 2).outstanding, 0n);
+});
+
+test('roster journal rolls back a conflicting batch and stops serving an invalidated projection', t => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  const { first, middle, payment, before, at, after } = interrupted();
+  const writer = openRoster(db, config);
+  const stale = openRoster(db, config);
+  assert.deepEqual(writer.append(...first), before);
+  assert.throws(() => stale.pending(), /Stale/);
+  assert.throws(() => stale.append(...middle), /Stale/);
+  assert.throws(() => writer.append(...middle, { ...payment, order: payment.order + 1 }), /Duplicate/);
+  assert.throws(() => writer.audit(at + 1), /Reopen/);
+  assert.throws(() => writer.append(payment), /Reopen/);
+  const restored = openRoster(db, config, before);
+  assert.equal(restored.liquid(buyer, at + 1), 0n);
+  assert.throws(() => restored.append({ ...payment, amount: '1' }), /integer amount/);
+  assert.deepEqual(restored.append(...middle), after);
+});
+
+test('roster journal requires ordered canonical rows and independent source commitments', t => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  const { first, middle, before, after } = interrupted();
+  const writer = openRoster(db, config);
+  writer.append(...first, ...middle);
+  function reject(sql, pattern) {
+    const copy = db.prepare('SELECT * FROM studio_roster WHERE seq=?').get(after.count);
+    db.exec(sql + ' WHERE seq=' + after.count);
+    assert.throws(() => openRoster(db, config, after), pattern);
+    db.prepare('INSERT OR REPLACE INTO studio_roster VALUES(?,?,?,?,?)')
+      .run(copy.seq, copy.slot, copy.position, copy.request, copy.head);
+  }
+  reject("UPDATE studio_roster SET request=request||' '", /Noncanonical/);
+  reject("UPDATE studio_roster SET request=json_set(request,'$.amount','01')", /Invalid roster amount/);
+  reject("UPDATE studio_roster SET head='altered'", /entry mismatch/);
+  reject("UPDATE studio_roster SET position=1234", /sequence mismatch/);
+  reject("DELETE FROM studio_roster", /checkpoint/);
+  assert.deepEqual(openRoster(db, config, after).checkpoint(), after);
+  db.prepare('DELETE FROM studio_roster WHERE seq=?').run(before.count);
+  assert.throws(() => openRoster(db, config, after), /sequence mismatch/);
+  db.exec('CREATE TABLE unrelated(id INTEGER)');
+  assert.throws(() => openRoster(db, config, after), /isolated/);
 });

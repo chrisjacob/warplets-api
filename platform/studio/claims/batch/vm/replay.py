@@ -78,7 +78,8 @@ def phase(slot, at):
     assert clock.slot == slot
     clock.unix_timestamp = at
     vm.set_clock(clock)
-    order = 0
+    # Local metadata occupies position zero before the first signed operation.
+    order = 1
 
 
 def signed(label, instructions, payer=admin, failure=None):
