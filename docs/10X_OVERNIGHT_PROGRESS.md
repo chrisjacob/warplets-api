@@ -98,3 +98,7 @@ The owner requested continued product improvements before reset. Verified clean 
 ### Reward payment identity · 07:20 AEDT
 
 Plan verified at `9ff84f76`. Reproduced a Card claim credited again under a different event ID, and repeated Earn credits under aliases after SQLite replay. [Reward accounting](../platform/studio/rewards/README.md) now rejects identifier reuse across inbound credits, Card and Stake payouts, unstaking and the original or derived Earn payment references in either order. Intact histories retain existing hashes and exact retries. Review any conflicting history from original receipts. Unrelated fresh IDs still require trusted reconciliation. Ran 56 focused accounting, custody and community tests and 31 offline Card and claims probes, all passed. No reward formula or historic root changed.
+
+### Local session and access safeguards · 07:20 AEDT
+
+Verified reward checkpoint `23d9a091`. Studio cookies now use the API path and port-specific names. Separate previews retained the correct personal ranks through reloads and independent sign-out. Cookies can still be sent across ports on a shared host. Older Studio sessions require a new sign-in. The whitelist reader now fails promptly with a generic 503 and retry advice for unavailable evidence. Missing or empty lists remain unknown. Request limits and legacy auth are unchanged. Server and access tests 24/24, browser session cases 5/5 on synthetic data. Next, finish durable settlement checkpoints and baseline the existing browser load.

@@ -29,6 +29,20 @@ export function initWhitelist(db) {
   }
 }
 
+// The HTTP reader must never run schema DDL or wait on the CLI writer.
+// A new, empty file can precede the first import. Reopen it on the next check.
+export function initWhitelistReader(db) {
+  db.exec('PRAGMA busy_timeout=0; PRAGMA query_only=ON; PRAGMA trusted_schema=OFF');
+  const schema=db.prepare(`SELECT type,name FROM sqlite_schema
+    WHERE type IN ('table','view','trigger') OR name='studio_access_by_owner' LIMIT 6`).all();
+  if (!schema.length) return false;
+  const required=new Set(['table studio_access_batches','table studio_access_wallets',
+    'table studio_access_cards','table studio_access_ranks','index studio_access_by_owner']);
+  requireInput(schema.length===required.size && schema.every(row=>required.has(row.type+' '+row.name)),
+    'Expected a complete studio access database.');
+  return true;
+}
+
 function latest(db, launchId) {
   if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'studio_access_batches'").get()) return null;
   const row = db.prepare(`SELECT receipt FROM studio_access_batches

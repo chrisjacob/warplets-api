@@ -31,7 +31,7 @@ async function fixture(t, rankingLaunchId='founding') {
     try {unlinkSync(accessFile);} catch(e) {if(e.code!=='ENOENT')throw e;}
     rmdirSync(dir);
   });
-  return {get,post,accessFile,advance:ms=>{time+=ms;}};
+  return {get,post,accessFile,origin,advance:ms=>{time+=ms;}};
 }
 const check='/api/studio/eligibility';
 const challenge='/api/v1/auth/challenges';
@@ -94,8 +94,59 @@ test('exact public lookup, no stale default, safe missing state, no cohort or pr
   assert.equal((await post('/api/studio/holders',{wallet})).status,400);
 });
 
+async function unavailable(response) {
+  assert.equal(response.status,503);
+  assert.equal(response.headers.get('retry-after'),'1');
+  assert.equal(response.headers.get('cache-control'),'no-store');
+  assert.deepEqual(await response.json(),{error:{code:'unavailable',message:'Local evidence unavailable. Try again.'}});
+}
+
+test('read-only checks distinguish an empty file from unrelated or incomplete evidence',async t=>{
+  const {post,accessFile}=await fixture(t);
+  const {wallet}=account();
+  const db=new DatabaseSync(accessFile);
+  try {
+    assert.equal((await (await post(check,{wallet})).json()).eligible,null);
+    assert.equal((await (await post(holders,{})).json()).snapshotMs,null);
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM sqlite_schema').get().n,0);
+    db.exec('CREATE TABLE private_data (id INTEGER)');
+    await unavailable(await post(check,{wallet}));
+    await unavailable(await post(holders,{}));
+    assert.equal((await post(check,{wallet:'invalid'})).status,400);
+    assert.equal((await post(holders,{afterRank:-1})).status,400);
+    db.exec('ALTER TABLE private_data RENAME TO studio_access_batches');
+    await unavailable(await post(check,{wallet}));
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM sqlite_schema WHERE type='table'").get().n,1);
+  } finally { db.close(); }
+});
+
+test('a busy writer makes access temporarily unavailable, then the first import and updates are visible',async t=>{
+  const {post,accessFile}=await fixture(t);
+  const {wallet}=account();
+  const db=new DatabaseSync(accessFile);
+  try {
+    assert.equal((await (await post(check,{wallet})).json()).eligible,null);
+    initWhitelist(db);
+    const command={launchId:'founding',kind:'founding',operator:'qa',action:'import',
+      expectedVersion:0,requestId:'first',entries:[{wallet,cohort:'private'}]};
+    applyWhitelist(db,command);
+    assert.equal((await (await post(check,{wallet})).json()).eligible,true);
+    db.exec('BEGIN EXCLUSIVE');
+    try {
+      await unavailable(await post(check,{wallet}));
+      await unavailable(await post(holders,{}));
+    } finally { db.exec('ROLLBACK'); }
+    applyWhitelist(db,{...command,expectedVersion:1,requestId:'second',
+      entries:[{wallet,cohort:'private',flags:['review']}]});
+    const next=await (await post(check,{wallet})).json();
+    assert.equal(next.version,2);
+    assert.equal(next.eligible,false);
+    assert.equal((await post(holders,{})).status,200);
+  } finally { db.close(); }
+});
+
 test('origin-bound Ed25519 proof, isolated cookie, one use, logout and expiry',async t=>{
-  const {get,post,advance}=await fixture(t);
+  const {get,post,advance,origin}=await fixture(t);
   const {wallet,privateKey}=account();
   const issued=await (await post(challenge,{wallet})).json();
   const proof={nonce:issued.nonce,signature:encode58(sign(null,Buffer.from(issued.message),privateKey))};
@@ -103,20 +154,30 @@ test('origin-bound Ed25519 proof, isolated cookie, one use, logout and expiry',a
   const response=await post(verify,proof);
   assert.equal(response.status,200);
   const header=response.headers.get('set-cookie');
-  assert.match(header,/^tenx_studio_session=.*HttpOnly; SameSite=Strict/);
+  const prefix='tenx_studio_session_'+new URL(origin).port+'=';
+  assert.ok(header.startsWith(prefix));
+  assert.ok(header.endsWith('; HttpOnly; SameSite=Strict; Path=/api/; Max-Age=86400'));
   const cookie=header.split(';')[0];
   const {revision}=await response.json();
   assert.match(revision,/^[0-9a-f]{64}$/);
   assert.ok(!cookie.includes(revision));
   assert.equal((await post(verify,proof)).status,401);
-  assert.equal((await get('/api/v1/me',cookie.replace('studio','local'))).status,401);
+  for (const name of ['tenx_local_session=','tenx_studio_session=','tenx_studio_session_0='])
+    assert.equal((await get('/api/v1/me',cookie.replace(prefix,name))).status,401);
   assert.equal((await (await get('/api/v1/me',cookie)).json()).wallet,wallet);
   assert.equal((await post(check,{},{cookie})).status,200);
-  assert.equal((await post(logout,{revision},{cookie})).status,200);
+  const revoked=await post(logout,{revision},{cookie});
+  assert.equal(revoked.status,200);
+  assert.equal(revoked.headers.get('set-cookie'),prefix+'; HttpOnly; SameSite=Strict; Path=/api/; Max-Age=0');
   assert.equal((await get('/api/v1/me',cookie)).status,401);
   const late=await (await post(challenge,{wallet})).json();
   advance(300000);
   assert.equal((await post(verify,{nonce:late.nonce,signature:encode58(sign(null,Buffer.from(late.message),privateKey))})).status,401);
+  const next=await signIn(post,{wallet,privateKey});
+  advance(86_400_000-1);
+  assert.equal((await get('/api/v1/me',next.cookie)).status,200);
+  advance(1);
+  assert.equal((await get('/api/v1/me',next.cookie)).status,401);
 });
 
 test('a late challenge cannot displace a current session. Logout binds to one revision, even after same-wallet sign-in',async t=>{

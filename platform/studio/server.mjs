@@ -5,20 +5,19 @@ import {reviewExercise} from './earn/qa.mjs';
 import {createAnnouncements} from './announcements/announcements.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
-import {existsSync, readFileSync} from 'node:fs';
+import {existsSync, readFileSync, statSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {createLocalServer} from '../server/start.mjs';
 import {handleAuth, currentSession, consumeQuota} from '../server/auth.mjs';
 import {json, failure} from '../server/api.mjs';
-import {lookupEligibility, holderLeaderboard, ownHolderRank, initWhitelist} from './access/whitelist.mjs';
-import {id, integer} from './access/validation.mjs';
+import {lookupEligibility, holderLeaderboard, ownHolderRank, initWhitelistReader} from './access/whitelist.mjs';
+import {id, integer, walletKey} from './access/validation.mjs';
 
 const routes = new Set(['/','/memes','/cards','/stake','/earn','/eligibility']);
 const types = {js:'text/javascript',css:'text/css',webp:'image/webp',ttf:'font/ttf',svg:'image/svg+xml'};
 const build = new URL('../site/dist-studio/',import.meta.url);
 const accessPath = fileURLToPath(new URL('../.local/studio.sqlite',import.meta.url));
-const cookie = 'tenx_studio_session=';
 const denied = () => failure(403,'invalid_origin','Use the local studio origin.');
 const changed = () => failure(409,'session_changed','Refresh your wallet session.');
 const missing = () => failure(404,'not_found','Unavailable in the local studio.');
@@ -37,9 +36,9 @@ function serveStatic(request, path) {
   }})).catch(()=>match ? missing() : failure(503,'build_required','Build the studio first.'));
 }
 
-// The existing auth handler uses its original cookie name internally. Never
-// accept or overwrite the November preview cookie on another localhost port.
-function scopedRequest(request) {
+// Browsers share cookies across ports. Distinct names avoid collisions. Only
+// this preview's token is mapped to the shared handler's internal cookie name.
+function scopedRequest(request, cookie) {
   const headers = new Headers(request.headers);
   const token = (headers.get('cookie')??'').split(';').map(s=>s.trim()).find(s=>s.startsWith(cookie));
   headers.delete('cookie');
@@ -87,11 +86,11 @@ export function createStudio({accessFile=accessPath, launchId='founding', rankin
   // The first CLI import can arrive after the server has started. Only the
   // private CLI writes the file. An absent list is unknown, never a rejection.
   function reader() {
-    if (!access && accessFile && existsSync(accessFile)) {
+    if (!access && accessFile && statSync(accessFile,{throwIfNoEntry:false})) {
       const db = new DatabaseSync(accessFile,{readOnly:true});
       try {
-        initWhitelist(db);
-        access=db;
+        if (initWhitelistReader(db)) access=db;
+        else db.close();
       } catch (err) { db.close(); throw err; }
     }
     return access ?? identity;
@@ -101,7 +100,8 @@ export function createStudio({accessFile=accessPath, launchId='founding', rankin
     if (!path.startsWith('/api/')) return serveStatic(raw,path);
     if (raw.headers.has('origin') && raw.headers.get('origin') !== url.origin) return denied();
     if (url.search) return missing();
-    const request = scopedRequest(raw);
+    const cookie='tenx_studio_session_'+(url.port||'80')+'=';
+    const request = scopedRequest(raw,cookie);
     const time = now();
     if (path.startsWith('/api/v1/auth/') || path==='/api/v1/me' || path==='/api/v1/me/wallets') cleanup(time);
     const consent=await announcements.handle(identity,request,peer,time);
@@ -126,7 +126,8 @@ export function createStudio({accessFile=accessPath, launchId='founding', rankin
     const auth = await handleAuth(identity,request,peer,time);
     if (auth) {
       const set = auth.headers.get('set-cookie');
-      if (set) auth.headers.set('set-cookie',set.replace(/^tenx_local_session=/,cookie));
+      if (set) auth.headers.set('set-cookie',set.replace(/^tenx_local_session=/,cookie)
+        .replace(/; Path=\/(?=;|$)/,'; Path=/api/'));
       if (auth.ok && (path==='/api/v1/auth/verify' || path==='/api/v1/me')) {
         const owner=set ? new Request(request.url,{headers:{cookie:set.split(';')[0]}}) : request;
         const active=profile(identity,owner,time);
@@ -148,23 +149,30 @@ export function createStudio({accessFile=accessPath, launchId='founding', rankin
     try {body=await request.json();} catch {return invalid();}
     if (!body || typeof body !== 'object' || Array.isArray(body)) return invalid();
     const session=currentSession(identity,request,time);
+    let wallet,afterRank,own;
     try {
       if (path.endsWith('/eligibility')) {
         if (Object.keys(body).some(key=>key!=='wallet')) return invalid();
         if (!Object.hasOwn(body,'wallet') && !session) return failure(401,'sign_in','Connect your wallet.');
-        return json(lookupEligibility(reader(),launchId,Object.hasOwn(body,'wallet') ? body.wallet : session.wallet));
+        wallet=walletKey(Object.hasOwn(body,'wallet') ? body.wallet : session.wallet);
+      } else {
+        if (Object.keys(body).some(key=>!['afterRank','expectedWallet'].includes(key))) return invalid();
+        afterRank=integer(Object.hasOwn(body,'afterRank') ? body.afterRank : 0);
+        own=Object.hasOwn(body,'expectedWallet');
+        if (own && (!session || session.wallet!==body.expectedWallet)) return changed();
       }
-      if (Object.keys(body).some(key=>!['afterRank','expectedWallet'].includes(key))) return invalid();
-      const afterRank=integer(Object.hasOwn(body,'afterRank') ? body.afterRank : 0);
-      const own=Object.hasOwn(body,'expectedWallet');
-      if (own && (!session || session.wallet!==body.expectedWallet)) return changed();
+    } catch { return invalid(); }
+    try {
       const db=reader();
+      if (wallet) return json(lookupEligibility(db,launchId,wallet));
       const board=db===identity ? {source:'local-preview',executable:false,snapshotMs:null,items:[]}
         : holderLeaderboard(db,rankingLaunchId,afterRank,51);
       return json({...board,eligibilityLaunchId:launchId,items:board.items.slice(0,50),hasMore:board.items.length>50,
         own:own && board.snapshotMs ? ownHolderRank(db,rankingLaunchId,session.wallet) : null});
-    } catch (err) {
-      return err instanceof TypeError ? invalid() : failure(503,'unavailable','Local evidence unavailable.');
+    } catch {
+      access?.close();
+      access=undefined;
+      return failure(503,'unavailable','Local evidence unavailable. Try again.',{'retry-after':'1'});
     }
   }
   const server=createLocalServer(handler);

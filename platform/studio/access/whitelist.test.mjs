@@ -7,7 +7,7 @@ import { join, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { encode58 } from '../../server/base58.mjs';
 import {
-  initWhitelist, lookupEligibility, admissionState, applyWhitelist, previewWhitelist, holderLeaderboard, ownHolderRank,
+  initWhitelist, initWhitelistReader, lookupEligibility, admissionState, applyWhitelist, previewWhitelist, holderLeaderboard, ownHolderRank,
 } from './whitelist.mjs';
 import { auditWhitelist } from './audit.mjs';
 import { runAccessCommand } from './cli.mjs';
@@ -348,6 +348,19 @@ test('private CLI enforces preview digest, handles concurrent writers and audits
     assert.equal(lookupEligibility(reader, 'founding', cy).eligible, false);
     assert.deepEqual(run('audit', 'founding'), screened);
   } finally { reader.close(); }
+});
+
+test('the HTTP reader never waits for a writer or attempts schema repairs', t => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  initWhitelist(db);
+  applyWhitelist(db,batch(0,[row(alice)]));
+  assert.equal(db.prepare('PRAGMA busy_timeout').get().timeout,3000);
+  assert.equal(initWhitelistReader(db),true);
+  assert.equal(db.prepare('PRAGMA busy_timeout').get().timeout,0);
+  assert.equal(db.prepare('PRAGMA query_only').get().query_only,1);
+  assert.equal(lookupEligibility(db,'founding',alice).eligible,true);
+  assert.throws(()=>applyWhitelist(db,batch(1,[row(ben)])),/readonly/);
 });
 
 test('read-only empty DB is unknown and unrelated DBs are never initialized', t => {

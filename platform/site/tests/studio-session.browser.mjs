@@ -18,7 +18,7 @@ function account() {
   return { wallet, privateKey, label: wallet.slice(0, 5) + '…' + wallet.slice(-5) };
 }
 
-async function fixture(t, { paged = false, launchId = 'founding' } = {}) {
+async function fixture(t, { paged = false, launchId = 'founding', separatePorts = false } = {}) {
   const users = [account(), account()];
   const directory = mkdtempSync(join(tmpdir(), '10x-wallet-tabs-'));
   const accessFile = join(directory, 'list.sqlite');
@@ -37,16 +37,20 @@ async function fixture(t, { paged = false, launchId = 'founding' } = {}) {
     if (paged) applyWhitelist(db, { launchId: 'regular', kind: 'regular', action: 'import',
       entries: [{ wallet: users[1].wallet, cohort: 'private' }], operator: 'qa', requestId: 'expand', expectedVersion: 1 });
   } finally { db.close(); }
-  const server = createStudio({ accessFile, launchId, rankingLaunchId: 'regular' });
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const origin = 'http://127.0.0.1:' + server.address().port;
+  const servers = [], origins = [];
+  for (let i=0; i<(separatePorts ? 2 : 1); i++) {
+    const server = createStudio({ accessFile, launchId, rankingLaunchId: 'regular' });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    servers.push(server);
+    origins.push('http://127.0.0.1:' + server.address().port);
+  }
   const browser = await chromium.launch(process.env.BROWSER_EXE ?
     { executablePath: process.env.BROWSER_EXE, headless: true } : { channel: 'chrome', headless: true });
   const errors = [];
   t.after(async () => {
     await browser.close();
-    await new Promise(resolve => server.close(resolve));
+    await Promise.all(servers.map(server=>new Promise(resolve => server.close(resolve))));
     unlinkSync(accessFile);
     rmdirSync(directory);
     assert.deepEqual(errors, []);
@@ -55,12 +59,13 @@ async function fixture(t, { paged = false, launchId = 'founding' } = {}) {
   context.setDefaultTimeout(5_000);
   await context.route('**/*', route => {
     const url = new URL(route.request().url());
-    if (url.origin === origin && !url.search) return route.continue();
+    if (origins.includes(url.origin) && !url.search) return route.continue();
     errors.push('unexpected request');
     return route.abort();
   });
   const tabs = [];
-  for (const user of users) {
+  for (const [i,user] of users.entries()) {
+    const origin = origins[separatePorts ? i : 0];
     const page = await context.newPage();
     page.on('pageerror', e => errors.push(e.message));
     await page.exposeFunction('signFixture', bytes => {
@@ -101,6 +106,34 @@ async function connect({ page, user }) {
   await page.getByText(user.wallet, { exact: true }).click();
   await page.getByRole('button', { name: 'Sign message', exact: true }).click();
 }
+
+test('separate local previews keep independent API cookies and logout affects only one port', { timeout: 30_000 }, async t => {
+  const [a,b] = await fixture(t,{separatePorts:true});
+  const context = a.page.context();
+  const name = page => 'tenx_studio_session_' + new URL(page.url()).port;
+  const cookieNames = async url => (await context.cookies(url)).map(item=>item.name).sort();
+  for (const tab of [a,b]) {
+    await connect(tab);
+    await walletButton(tab.page,tab.user).waitFor();
+  }
+  const origin = new URL(a.page.url()).origin;
+  // Cookies on the API path are shared by the browser across both ports.
+  assert.deepEqual(await cookieNames(origin+'/api/v1/me'),[name(a.page),name(b.page)].sort());
+  for (const path of ['/', '/eligibility', '/assets/mark.svg'])
+    assert.deepEqual(await cookieNames(origin+path),[]);
+  for (const {page,user} of [a,b]) {
+    await page.reload();
+    await walletButton(page,user).waitFor();
+    await page.getByText('Holder ranking',{exact:true}).click();
+    await page.getByText(page===a.page ? /Your rank #2/ : /Your rank #1/).waitFor();
+  }
+  await walletButton(b.page,b.user).click();
+  await b.page.getByRole('button',{name:'Sign out'}).click();
+  await walletButton(b.page).waitFor();
+  assert.deepEqual(await cookieNames(origin+'/api/v1/me'),[name(a.page)]);
+  await a.page.reload();
+  await walletButton(a.page,a.user).waitFor();
+});
 
 test('cross-tab switching clears stale private state, late reads and old provider callbacks', { timeout: 30_000 }, async t => {
   const [a, b] = await fixture(t);
