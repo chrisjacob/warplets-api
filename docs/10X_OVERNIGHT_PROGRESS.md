@@ -108,3 +108,7 @@ fa2f9115 verified on origin. [Ranked examples](../platform/studio/earn/README.md
 ### Integrated presale VM · 02:52
 
 f228e21b verified on origin. [Single-mint cycle](10X_ACTIVATION_EVIDENCE.md#single-mint-payment-lock-and-release) joins actual local wallet transfers, operator review, atomic 1,133-byte treasury transfer, wrapping, pool and lock. Failed last instruction returned all 1,090 simulated SOL to 100 recipients. Regular and founding successes each returned 970 SOL, reconciled 102 signed vesting claims and all 1B tokens including reserved balances. Independent review found a day-30 cutoff in the bridge. Fixed it, proved day 365, bound the original escrow packet and strengthened rollback. Corrected a Python indentation regression before rerunning `-I -u platform/studio/activation/replay.py` and `cycle.py` successfully. Probes 52/52. Local only. Ordinary signer retains arbitrary custody. Next test versioned settlement and actual lookup-table availability in the isolated VM.
+
+### Versioned transactions · 02:55
+
+f51bb30f verified on origin. [V0 exercise](10X_METEORA_REPLAY.md#versioned-withdrawal-initialization-and-lock) repeated the native 40-wallet path twice. Missing, newly extended and altered-pin checks refused lookup. One-lamport shortfall rolled back. At equal budget settings 1,257 legacy bytes became 642 with a signed 21-address frozen table in memory. Vesting still paid before trading. Usage 24%. Next investigate whether funding the vesting distribution can fit in the same VM transaction, and how timing can still diverge.

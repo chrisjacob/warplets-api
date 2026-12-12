@@ -87,14 +87,18 @@ class Market:
         assert account.owner == pk(TOKEN)
         return int.from_bytes(account.data[64:72], "little")
 
-    def send(self, label, packets, payer=None, error=None):
-        payer = payer or self.admin
-        required = {payer}
+    @staticmethod
+    def instructions(packets):
         instructions = []
         for packet in packets:
             metas = [AccountMeta(pk(k["pubkey"]), k["isSigner"], k["isWritable"]) for k in packet["keys"]]
-            required.update(meta.pubkey for meta in metas if meta.is_signer)
             instructions.append(Instruction(pk(packet["program"]), b64decode(packet["data"]), metas))
+        return instructions
+
+    def send(self, label, packets, payer=None, error=None):
+        payer = payer or self.admin
+        instructions = self.instructions(packets)
+        required = {payer, *(m.pubkey for ix in instructions for m in ix.accounts if m.is_signer)}
         tx = Transaction.new_signed_with_payer(instructions, payer, [self.signers[p] for p in required],
                                                 self.vm.latest_blockhash())
         size = len(bytes(tx))
@@ -307,8 +311,8 @@ def pool_replay(codec):
     print("PASS DAMM, max bytes", market.max_bytes)
 
 
-def atomic_replay(codec):
-    market = Market(codec, [3 * SOL] * 40)
+def atomic_replay(codec, market_type=Market):
+    market = market_type(codec, [3 * SOL] * 40)
     actions = market.setup_sale()
     for buyer, row in zip(market.buyers, actions["rows"], strict=True):
         market.send("admit", row["approve"], buyer)

@@ -76,3 +76,17 @@ The forty-buyer run combined SDK creator withdrawal, pool initialization and per
 Trading was scheduled to open 60 seconds after close. At 30 seconds after close the first buyer claimed **115.740740740 tokens** while a swap still failed with `PoolDisabled`. Combining the instructions supports this particular happy path. It leaves separate withdrawal available and cannot bind vesting to actual trading, enforce a pool on every success or guarantee refunds after a failed launch.
 
 These are local results for two pinned devnet binaries. Source equivalence, mainnet behavior, upgrade controls, production account custody, priority fees, RPC latency, wallet UX, adversarial execution, fee changes and long-term recovery remain unverified. No production or live devnet action follows from a passing run.
+
+## Versioned withdrawal, initialization and lock
+
+[Offline execution](../platform/studio/meteora/versioned/replay.py) repeats the forty-wallet case using the same SDK instructions and solders 0.29.0 VM. Reviewed the [Solana v0 format](https://solana.com/docs/core/transactions/versioned-transactions), [lookup cookbook](https://solana.com/developers/cookbook/transactions/lookup-tables), [table instruction interface](https://docs.rs/solana-address-lookup-table-interface/latest/solana_address_lookup_table_interface/instruction/index.html) and installed solders bindings. Use the pinned replay environment from above.
+
+```powershell
+& .\platform\studio\cards\probes\.local\lab\Scripts\python.exe -I -u platform/studio/meteora/versioned/replay.py
+```
+
+The plain legacy transaction is 1,205 bytes. Adding a compute limit of 300,000 units and an illustrative price of one microlamport per unit makes it **1,257 bytes**, exceeding the 1,232-byte packet budget. No oversized transaction was submitted. Moving 21 non-signer, non-invoked addresses into one table and keeping the budget instructions resulted in **642 bytes**. A successful run consumed 147,401 compute units. These are fixture measurements, not recommended production limits or priority fees.
+
+The [lookup helper](../platform/studio/meteora/versioned/lookup.py) signs local create, extend and freeze transactions. The VM refused lookup before creation and in the same slot as extension. After advancing one slot it required the pinned account identity and contents, checked that the table was active and frozen and resolved all addresses before signing. A mismatched pin failed. Freezing prevents closure. The local account retained 5,957,760 lamports in this disposable run. No persistent table was created. A real table needs a separately reviewed authority, address publication and rent plan.
+
+The shortfall of one lamport still failed with 120 SOL preserved in the original vault. The exact amount passed simulation, execution, initial lock and duplicate rejection. Subsequent native presale vesting still paid 115,740,740,740 atoms thirty seconds before scheduled trading while the pool rejected a purchase. Message compression fixes the size issue for this example only. The custody, cap, eligibility and activation problems remain.
