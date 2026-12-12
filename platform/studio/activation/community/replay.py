@@ -82,7 +82,10 @@ def campaign(market, vesting, d, reserves, expected_pin, release_pin, pool):
                 ix = Instruction(TOKEN, pack("<BQB", 12, units, 9), [
                     meta(ata(mint, signer), True), meta(mint), meta(ata(mint, recipient), True),
                     meta(signer, False, True)])
-            tx, _ = send(vm, [ix], signer, market.signers)
+            payout = kind in ("unstake", "claimStake", "claimEarn")
+            payer = member if payout else signer
+            tx, _ = send(vm, [ix], payer, market.signers)
+            assert len(tx.signatures) == (2 if payout else 1) and tx.message.account_keys[0] == payer
             record.update(transaction=b64encode(bytes(tx)).decode("ascii"), after=snapshot())
             duplicate = vm.send_transaction(tx)
             assert isinstance(duplicate, FailedTransactionMetadata) and "AlreadyProcessed" in str(duplicate.err())

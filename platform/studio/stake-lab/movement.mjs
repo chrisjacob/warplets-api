@@ -11,24 +11,30 @@ const nativeMint='So11111111111111111111111111111111111111112';
 const spki=Buffer.from('302a300506032b6570032100','hex');
 const u64=(1n<<64n)-1n;
 
-function signedTransfer({authority,mint,source,destination,amount},transaction) {
+function signedTransfer({authority,mint,source,destination,amount,recipient},transaction,recipientPays) {
+  // Only the trusted workflow chooses which party must sign and pay the fee.
+  const expected=recipientPays?[recipient,authority]:[authority];
+  check(!recipientPays || recipient!==authority,'Beneficiary and vault must differ');
   const bytes=messageBytes(transaction);
-  check(bytes[0]===1 && bytes.length>65,'Expected one transfer signature');
-  const message=bytes.subarray(65);
+  const offset=1+64*expected.length;
+  check(bytes[0]===expected.length && bytes.length>offset,'Unexpected transfer signature count');
+  const message=bytes.subarray(offset);
   const signature=encode58(bytes.subarray(1,65));
-  const key=createPublicKey({key:Buffer.concat([spki,signerKey(authority)]),type:'spki',format:'der'});
-  check(verify(null,message,key,signatureBytes(signature)),'Invalid transfer signature');
-
+  for(const [i,signer] of expected.entries()) {
+    const key=createPublicKey({key:Buffer.concat([spki,signerKey(signer)]),type:'spki',format:'der'});
+    const sig=encode58(bytes.subarray(1+64*i,65+64*i));
+    check(verify(null,message,key,signatureBytes(sig)),'Invalid transfer signature');
+  }
   const decoded=decodeMessage(message);
-  check(decoded.version==='legacy' && decoded.signers.length===1 &&
-    decoded.accounts[0].address===authority && decoded.instructions.length===1,
-    'Expected one owner-paid legacy transfer');
+  check(decoded.version==='legacy' && decoded.signers.length===expected.length &&
+    expected.every((address,i)=>decoded.signers[i]===address) && decoded.instructions.length===1,
+    'Unexpected transfer signers or instructions');
   // decodeMessage rejects duplicate accounts. The two writable token
   // accounts may occupy either order in the compiled key list.
-  const writable=new Set([authority,source,destination]);
-  const approved=new Set([...writable,mint,tokenProgram]);
+  const writable=new Set([expected[0],source,destination]);
+  const approved=new Set([...writable,authority,mint,tokenProgram]);
   check(decoded.accounts.length===approved.size && decoded.accounts.every(a=>
-    approved.has(a.address) && a.signer===(a.address===authority) && a.writable===writable.has(a.address)),
+    approved.has(a.address) && a.signer===expected.includes(a.address) && a.writable===writable.has(a.address)),
     'Unexpected transfer accounts or privileges');
   const [ix]=decoded.instructions;
   const addresses=[source,mint,destination,authority];
@@ -75,7 +81,7 @@ function balances({mint,source,destination,authority,recipient},cut) {
   };
 }
 
-export function verifyTransfer(plan,observation) {
+function verifyMovement(plan,observation,recipientPays) {
   fields(plan,['mint','authority','source','destination','recipient','amount']);
   fields(observation,['transaction','before','after']);
   const {mint,authority,source,destination,recipient,amount}=plan;
@@ -88,7 +94,7 @@ export function verifyTransfer(plan,observation) {
       'Invalid transfer address');
     decode58(address,32);
   }
-  const signature=signedTransfer(plan,observation.transaction);
+  const signature=signedTransfer(plan,observation.transaction,recipientPays);
   const before=balances(plan,observation.before),after=balances(plan,observation.after);
   for (const role of ['mint','source','destination'])
     check(before[role].bytes.equals(after[role].bytes),'Unexpected non-balance change');
@@ -97,4 +103,14 @@ export function verifyTransfer(plan,observation) {
   check(before.source.amount-after.source.amount===amount &&
     after.destination.amount-before.destination.amount===amount,'Transfer delta mismatch');
   return signature;
+}
+
+export function verifyTransfer(plan,observation) {
+  return verifyMovement(plan,observation,false);
+}
+
+// A local evidence policy, not a vault restriction. The beneficiary signs
+// the exact checked transfer as fee payer. No detached authorization is used.
+export function verifyRecipientPaidTransfer(plan,observation) {
+  return verifyMovement(plan,observation,true);
 }

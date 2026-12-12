@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {generateKeyPairSync,sign} from 'node:crypto';
 import {decode58,encode58} from '../../server/base58.mjs';
-import {tokenProgram,verifyTransfer} from './movement.mjs';
+import {tokenProgram,verifyRecipientPaidTransfer,verifyTransfer} from './movement.mjs';
 
 // Ephemeral synthetic signer, no imported key or network. Layout chosen
 // independently of the verifier so signed counterexamples test its policy.
@@ -16,15 +16,16 @@ const word=n=>{const b=Buffer.alloc(8);b.writeBigUInt64LE(n);return b;};
 const checked=Buffer.concat([Buffer.of(12),word(amount),Buffer.of(9)]);
 const standard={program:4,accounts:[1,3,2,0],data:checked};
 
-function wire({header=[1,0,2],addresses=keys,instructions=[standard],hash=6,v0=false}={}) {
+function wire({header=[1,0,2],addresses=keys,instructions=[standard],hash=6,v0=false,signers=[privateKey]}={}) {
   const message=Buffer.concat([
     Buffer.from([...(v0?[128]:[]),...header,addresses.length]),
     ...addresses.map(a=>decode58(a,32)),Buffer.alloc(32,hash),Buffer.of(instructions.length),
     ...instructions.flatMap(({program,accounts,data})=>[Buffer.from([program,accounts.length,...accounts,data.length]),data]),
     ...(v0?[Buffer.of(0)]:[]),
   ]);
-  const signature=sign(null,message,privateKey);
-  return {signature:encode58(signature),transaction:Buffer.concat([Buffer.of(1),signature,message]).toString('base64')};
+  const signatures=signers.map(key=>sign(null,message,key));
+  return {signature:encode58(signatures[0]),
+    transaction:Buffer.concat([Buffer.of(signatures.length),...signatures,message]).toString('base64')};
 }
 
 function fixture(owner=recipient) {
@@ -153,4 +154,36 @@ test('mint supply and both exact account deltas are independent of packet validi
   for(const snapshot of [observation.before,observation.after])
     snapshot.mint.data=edit(snapshot.mint.data,b=>b.writeBigUInt64LE(amount,36));
   assert.throws(()=>verifyTransfer(plan,observation),/exceed mint supply/);
+});
+
+test('recipient-signed withdrawal requires the exact payer and separate read-only vault signer',()=>{
+  const user=generateKeyPairSync('ed25519');
+  const address=encode58(user.publicKey.export({format:'der',type:'spki'}).subarray(-32));
+  const {plan,observation,signature:unilateral}=fixture(address);
+  const config={header:[2,1,2],addresses:[address,...keys],signers:[user.privateKey,privateKey],
+    instructions:[{program:5,accounts:[2,4,3,1],data:checked}]};
+  const {signature,transaction}=wire(config);
+  const record={...observation,transaction};
+  assert.equal(verifyRecipientPaidTransfer(plan,record),signature);
+  assert.throws(()=>verifyTransfer(plan,record),/signature count/);
+  // A correctly signed, normal owner transfer is insufficient evidence of beneficiary consent.
+  assert.equal(verifyTransfer(plan,observation),unilateral);
+  assert.throws(()=>verifyRecipientPaidTransfer(plan,observation),/signature count/);
+  assert.throws(()=>verifyRecipientPaidTransfer({...plan,recipient:authority},record),/must differ/);
+  for (const index of [1,65]) {
+    const damaged=edit(transaction,b=>{b[index]^=1;});
+    assert.throws(()=>verifyRecipientPaidTransfer(plan,{...observation,transaction:damaged}),/signature/);
+  }
+  for (const change of [
+    {signers:[privateKey,user.privateKey]},{signers:[privateKey,privateKey]},
+    {signers:[user.privateKey,user.privateKey]},{header:[2,0,2]},
+    {addresses:[authority,address,...keys.slice(1)]},
+    {instructions:[...config.instructions,...config.instructions]},
+    {instructions:[{...config.instructions[0],accounts:[2,4,3,0]}]},
+    {instructions:[{...config.instructions[0],data:Buffer.concat([Buffer.of(12),word(amount+1n),Buffer.of(9)])}]},
+    {v0:true},
+  ]) {
+    const wrong=wire({...config,...change});
+    assert.throws(()=>verifyRecipientPaidTransfer(plan,{...observation,transaction:wrong.transaction}));
+  }
 });

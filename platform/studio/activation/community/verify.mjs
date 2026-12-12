@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {BurnJournal} from '../../burn/verify.mjs';
-import {verifyTransfer,readClassicAccount} from '../../stake-lab/movement.mjs';
+import {verifyTransfer,verifyRecipientPaidTransfer,readClassicAccount} from '../../stake-lab/movement.mjs';
 import {fields,digest,walletKey,integer} from '../../access/validation.mjs';
 import {RESERVES,SUPPLY,sum} from '../../economics.mjs';
 import {campaign} from './scenario.mjs';
@@ -73,7 +73,8 @@ function review({source,expectedPin,owners,records,planPin}) {
       } else {
         const [from,to]=routes[kind];
         const cut=s=>({mint:s.mint,source:s[from],destination:s[to]});
-        signature=verifyTransfer({mint,amount:quantity,authority:owners[from],source:addresses[from],
+        const verify=kind==='stake'?verifyTransfer:verifyRecipientPaidTransfer;
+        signature=verify({mint,amount:quantity,authority:owners[from],source:addresses[from],
           recipient:owners[to],destination:addresses[to]},
         {transaction,before:cut(record.before),after:cut(record.after)});
         state[from]-=quantity;

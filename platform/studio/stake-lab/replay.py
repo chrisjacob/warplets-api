@@ -113,6 +113,7 @@ keys = dict(mint=str(mint), founder=str(founder.pubkey()), member=str(member.pub
             issuer=str(issuer.pubkey()), custodian=str(custodian.pubkey()), distributor=str(distributor.pubkey()))
 records = []
 counterexamples = 0
+consent_sizes = []
 for event in json.loads(node("scenario.mjs", keys)):
     clock = vm.get_clock()
     clock.slot, clock.unix_timestamp = event["slot"], event["at"]
@@ -129,21 +130,31 @@ for event in json.loads(node("scenario.mjs", keys)):
         assert isinstance(vm.simulate_transaction(signed(custodian, [extra])), SimulatedTransactionInfo)
         counterexamples += 1
     ix = move(source, destination, int(event["amount"]))
-    tx = signed(roles[source], [ix])
+    if kind in ("unstake", "claimStake"):
+        tx = signed(roles[wallet], [ix], [roles[source]])
+        assert len(tx.signatures) == 2 and tx.message.account_keys[0] == roles[wallet].pubkey()
+        consent_sizes.append(len(bytes(tx)))
+    else:
+        tx = signed(roles[source], [ix])
     execute(tx)
     after = snapshot()
     execute(tx, "AlreadyProcessed")
     # Re-signing the same payout is a different transaction, despite identical business meaning.
     if kind == "claimStake" and wallet == "founder":
-        again = signed(distributor, [ix])
+        # A vault owner can omit the member entirely. Even the two-signer
+        # policy cannot stop a beneficiary and distributor repeating a payout.
+        unilateral = signed(distributor, [ix])
+        assert isinstance(vm.simulate_transaction(unilateral), SimulatedTransactionInfo)
+        again = signed(roles[wallet], [ix], [distributor])
         assert again.signatures != tx.signatures
         assert isinstance(vm.simulate_transaction(again), SimulatedTransactionInfo)
-        counterexamples += 1
+        counterexamples += 2
     assert snapshot() == after
     records.append(dict(slot=clock.slot, at=clock.unix_timestamp, transaction=b64encode(bytes(tx)).decode(),
                         before=before, after=after))
 
-assert counterexamples == 2
+assert counterexamples == 3
+print("Recipient-signed exits and claims", len(consent_sizes), "max bytes", max(consent_sizes))
 print(node("verify.mjs", dict(keys=keys, records=records)).strip())
 print("4 rejected transactions including atomic rollback. Exact duplicates rejected.")
-print("2 simulation-only custody gaps reproduced. Per-wallet over-release and freshly signed double payout.")
+print("3 simulation-only custody gaps. Over-release, unilateral and cosigned duplicate payout.")

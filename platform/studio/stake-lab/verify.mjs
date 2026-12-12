@@ -9,7 +9,7 @@ import { RESERVES, SUPPLY, sum } from '../economics.mjs';
 import { BurnJournal } from '../burn/verify.mjs';
 import { openJournal } from '../rewards/journal.mjs';
 import { scenario, stringify } from './scenario.mjs';
-import { readClassicAccount, tokenProgram, verifyTransfer } from './movement.mjs';
+import { readClassicAccount, tokenProgram, verifyRecipientPaidTransfer, verifyTransfer } from './movement.mjs';
 
 const { keys, records } = JSON.parse(readFileSync(0, 'utf8'));
 const { mint, founder, member, issuer, custodian, distributor } = keys;
@@ -40,7 +40,8 @@ async function transfer(e, record) {
   const plan = { mint, authority: owners[from], recipient: owners[to], amount: e.amount,
     source: initial[from].address, destination: initial[to].address };
   const cut = snapshot => ({ mint: snapshot.mint, source: snapshot[from], destination: snapshot[to] });
-  const signature = verifyTransfer(plan, { transaction: record.transaction,
+  const verify = ['unstake', 'claimStake'].includes(e.kind) ? verifyRecipientPaidTransfer : verifyTransfer;
+  const signature = verify(plan, { transaction: record.transaction,
     before: cut(record.before), after: cut(record.after) });
   const expected = amounts(record.before);
   expected[from] -= e.amount;
@@ -131,9 +132,11 @@ db.close();
 // obligation, and a second observation reporting no movement.
 const sample = events.find(e => e.kind === 'claimStake');
 const receipt = records.find(r => r.slot === sample.slot);
-const bad = Buffer.from(receipt.transaction, 'base64');
-bad[1] ^= 1;
-await assert.rejects(transfer(sample, { ...receipt, transaction: bad.toString('base64') }), /Invalid transfer signature/);
+for (const index of [1,65]) {
+  const bad = Buffer.from(receipt.transaction, 'base64');
+  bad[index] ^= 1;
+  await assert.rejects(transfer(sample, { ...receipt, transaction: bad.toString('base64') }), /Invalid transfer signature/);
+}
 await assert.rejects(transfer({ ...sample, amount: sample.amount + 1n }, receipt), /Amount mismatch/);
 await assert.rejects(transfer(sample, { ...receipt, after: receipt.before }), /Transfer delta mismatch/);
 console.log(stringify({ observed, recovered, paid: stake.paid, burned: stake.toBurn,
