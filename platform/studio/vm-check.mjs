@@ -30,6 +30,7 @@ const extended = [
   ['meteora/boundary/compare.py'],
   ['meteora/eight/compare.py'],
   ['meteora/atomic-open/replay.py'],
+  ['meteora/atomic-vesting/replay.py'],
   ['escrow/vm/replay.py'],
   ['meteora/early/compare.py'],
   ['meteora/eligibility/compare.py'],

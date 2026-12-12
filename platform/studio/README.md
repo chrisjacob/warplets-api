@@ -30,7 +30,7 @@ pnpm --dir platform/beacon install --frozen-lockfile --ignore-scripts
 node platform/studio/check.mjs probes
 ```
 
-For signed in-memory program exercises in a prepared local lab, run `node platform/studio/vm-check.mjs --check` to verify the prerequisites, then `node platform/studio/vm-check.mjs --full` for all 26 cases. [Offline VM checks](VM_CHECKS.md) lists the inputs and the shorter command. The checks never install dependencies or load external wallets.
+For signed in-memory program exercises in a prepared local lab, run `node platform/studio/vm-check.mjs --check` to verify the prerequisites, then `node platform/studio/vm-check.mjs --full` for all 27 cases. [Offline VM checks](VM_CHECKS.md) lists the inputs and the shorter command. The checks never install dependencies or load external wallets.
 
 For narrower direct checks, select from the following commands.
 
