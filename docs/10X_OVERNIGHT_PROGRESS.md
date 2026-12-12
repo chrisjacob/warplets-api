@@ -31,3 +31,7 @@ e202eeab verified on origin. Private regular demonstrations now support genuinel
 ### Card proof to rewards · 02:03
 
 6397490c verified remotely. [Card proof adapter](../platform/studio/cards/integration/README.md) requires the BLS-verified result before the shared journal posts a draw. Checks include in-flight transfer and inventory races, last quota after 999 trusted issues, delayed activation, paired upgrades, Earn eligibility and SQLite rollback. Optional `node platform/studio/check.mjs probes` passed 43/43. The historical round authenticates entropy only. Publication, ordering and payment are unverified. The adapter's pending handles remain volatile. A separate recovery experiment is underway. Next integrate the founding review.
+
+### Founding sale · 02:04
+
+e3dfa58b verified remotely. [Founding operator](../platform/studio/operators/founding.md) binds a prior notice reference, admission versions, grouped screening and recorded reviews. Holds cannot revoke protected funding. Exercise only. `node platform/studio/operators/founding-demo.mjs` produced successful early settlement, deadline failure and full recovery with 250 exact event retries. `node --test --test-concurrency=1 platform/studio/operators/*.test.mjs platform/studio/sale.test.mjs` passed 28/28 including 10,001 distinct curated wallets and a leap anniversary. Notice frozen by opening is a local assumption. Actual publication, safe early settlement, year-long custody and recovery remain unproved. Next bind the notice to the same independent price, manifest and activation checks.
