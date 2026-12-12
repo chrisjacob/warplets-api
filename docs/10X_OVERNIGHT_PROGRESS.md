@@ -68,3 +68,7 @@ e3dfa58b verified remotely. [Founding operator](../platform/studio/operators/fou
 ### Founder QA and reporting · 02:26
 
 6e601bcf verified remotely. [Evidence reader and correction](10X_EARN_EVIDENCE.md). `node platform/studio/earn/qa.mjs` reconciled four entries to two winners and 102 points after an exclusion, a complete rerun and a withdrawal. All responses, observations and approvals synthetic. No benchmark or network scoring. Earn and server checks 40/40. Strict studio build and four Chromium cases passed including the new public technical-correction example. Next improve launch disclosures, cost-aware private assessment admission and recovery measurements.
+
+### Seven days of Earn load · 02:32
+
+91f692f3 verified on origin. Repeated [cohort-capacity.spec.mjs](../platform/studio/rewards/README.md) at 4,200 entries and STUDIO_VOLUME=70000 with a 3,456 MiB Node heap limit. Both passed interruption, complete replay and tamper checks. The full week had 10,000 repeat wallets, 90,007 events and 100 winners, 159 seconds and peak 2,586,852 KiB RSS. Local in-memory synthetic data only. Keep this off request paths. Usage 21%. Next exercise withdrawals, pending activation and claim timing in the local launch preview.

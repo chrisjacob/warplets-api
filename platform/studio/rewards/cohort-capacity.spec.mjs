@@ -6,7 +6,10 @@ import {openCombinedJournal} from './journal.mjs';
 import {DAY} from '../economics.mjs';
 import {submission,stake,start,reviewPlan,evaluation,qaAt,settleAt,close,address} from '../earn/fixtures.mjs';
 
-const count=process.env.STUDIO_VOLUME==='10000'?10_000:4200, meme='10X';
+const volume=process.env.STUDIO_VOLUME;
+const count=volume==='70000'?70_000:volume==='10000'?10_000:4200, meme='10X';
+const wallets=Math.min(count,10_000);
+const progress=stage=>console.log(JSON.stringify({stage,entries:count,wallets,peakKiB:process.resourceUsage().maxRSS}));
 test('large weekly QA and settlement each remain one replayable decision',t=>{
   const db=new DatabaseSync(':memory:');
   t.after(()=>db.close());
@@ -19,14 +22,10 @@ test('large weekly QA and settlement each remain one replayable decision',t=>{
     frame(start,'open',{id:meme,priceLamports:10000000n,founding:true,opensAt:start}),
     frame(start,'launch',{id:meme,successful:true}),
   ];
-  const posts=[];
-  for(let i=0;i<count;i++) {
-    const post=submission(i,{at:start+DAY});
-    delete post.cards;
-    const {wallet}=post,amount=post.stake.units;
+  for(let i=0;i<wallets;i++) {
+    const wallet=address(i),amount=stake(start,wallet).units;
     input.push(frame(start,'credit',{wallet,meme,amount,source:'received',evidence:'in'+i}),
       frame(start,'stake',{wallet,meme,amount}));
-    posts.push(post);
   }
   const apply=events=>{
     const answers=[];
@@ -34,11 +33,27 @@ test('large weekly QA and settlement each remain one replayable decision',t=>{
     return answers;
   };
   apply(input);
-  const entries=apply(posts.map(p=>earn('submit',p))).map(r=>r.result);
+  input.length=0;
+  const entries=[];
+  for (let day=0;day<count/wallets;day++) {
+    for (let offset=0;offset<wallets;offset+=500) {
+      const batch=[];
+      for(let i=offset;i<Math.min(wallets,offset+500);i++) {
+        const post=submission(i+day*wallets,{wallet:address(i),at:start+60+day*DAY});
+        post.link.authorId=post.post.authorId=String(i+1);
+        delete post.cards;
+        batch.push(earn('submit',post));
+      }
+      entries.push(...apply(batch).map(r=>r.result));
+    }
+    progress('admitted-day-'+(day+1));
+  }
+  assert.equal(entries.length,count);
   j.append([earn('open',{at:close,start:close})]);
   const plan=reviewPlan(entries);
   const results=j.jobs(plan).map(job=>evaluation(job));
   const review=earn('review',{...plan,results});
+  progress('prepared');
   const snapshot=j.checkpoint();
   assert.throws(()=>j.append([review,review]),/single event/);
   assert.deepEqual(j.checkpoint(),snapshot);
@@ -47,6 +62,8 @@ test('large weekly QA and settlement each remain one replayable decision',t=>{
   assert.throws(()=>j.checkpoint(),/Reopen/);
   assert.equal(db.prepare('SELECT count(*) AS n FROM studio_reward_pages').get().n,0);
   db.exec('DROP TRIGGER interrupt');
+  progress('rolled-back');
+  j=null;
   j=openCombinedJournal(db,{expectedHead:snapshot.head});
   assert.deepEqual(j.checkpoint(),snapshot);
   const receipt=j.append([review]);
@@ -55,7 +72,8 @@ test('large weekly QA and settlement each remain one replayable decision',t=>{
   assert.equal(receipt.count,snapshot.count+1);
   assert.deepEqual(j.append([review]),receipt);
   j.append([earn('approve',{id:'approval',start,operator:'review',at:qaAt,reviewDigest})]);
-  const proofs=Array.from({length:count},(_,i)=>stake(settleAt,address(i)));
+  progress('reviewed');
+  const proofs=Array.from({length:wallets},(_,i)=>stake(settleAt,address(i)));
   const settle=earn('settle',{at:settleAt,start,reviewDigest,proofs});
   const paid=j.append([settle]);
   const stored=db.prepare('SELECT seq,COUNT(*) AS pages,SUM(length(payload)) AS bytes FROM studio_reward_pages GROUP BY seq ORDER BY seq').all();
@@ -64,6 +82,8 @@ test('large weekly QA and settlement each remain one replayable decision',t=>{
   const report=j.report(start);
   assert.equal(report.submissions,count);
   assert.equal(report.winners,100);
+  progress('settled');
+  j=null;
   const restored=openCombinedJournal(db,{expectedHead:paid.head});
   assert.deepEqual(restored.report(start),report);
   assert.deepEqual(restored.append([settle]),paid);
@@ -74,5 +94,6 @@ test('large weekly QA and settlement each remain one replayable decision',t=>{
   wrong[0]^=1;
   db.prepare('UPDATE studio_reward_pages SET payload=? WHERE seq=? AND part=0').run(wrong,paid.count);
   assert.throws(()=>restored.append([settle]),/changed cohort/);
-  t.diagnostic(JSON.stringify({count,stored,events:paid.count,winners:report.winners}));
+  progress('restored');
+  t.diagnostic(JSON.stringify({count,wallets,stored,events:paid.count,winners:report.winners}));
 });

@@ -44,7 +44,9 @@ node --test platform/studio/rewards/pages.test.mjs
 node --test platform/studio/rewards/cohort-capacity.spec.mjs
 $env:STUDIO_VOLUME='10000'
 node --test platform/studio/rewards/cohort-capacity.spec.mjs
+$env:STUDIO_VOLUME='70000'
+node --max-old-space-size=3456 --test platform/studio/rewards/cohort-capacity.spec.mjs
 Remove-Item Env:STUDIO_VOLUME
 ```
 
-The optional capacity drill builds local ledgers, simulates an interrupted third-page insert, reopens the prior checkpoint, verifies a complete approval, settles once, replays every event and rejects an altered page. It uses synthetic assessments and synthetic stake for every entrant, zero provider calls. With 10,000 entries the review took 17 pages (4,449,092 bytes) and the settlement took 15 (3,799,181 bytes). All 30,007 events reconciled and exactly 100 winners remained. These results describe a single local exercise.
+The optional capacity drill builds local ledgers, simulates an interrupted third-page insert, reopens the prior checkpoint, verifies a complete approval, settles once, replays every event and rejects an altered page. It uses synthetic assessments and synthetic stake for every entrant, zero provider calls. With 10,000 entries the review took 17 pages (4,449,092 bytes) and the settlement took 15 (3,799,181 bytes). All 30,007 events reconciled and exactly 100 winners remained. For the seven-day limit test, 10,000 recurring synthetic wallets each submitted one distinct item per day. All 90,007 events reconciled with one current stake proof per wallet at settlement, a 120-page review (31,209,092 bytes), 15-page settlement (3,799,181 bytes) and exactly 100 winners. The full test on Node 22.22.3 took 159 seconds and reported peak RSS of 2,586,852 KiB. Run it explicitly on a machine with sufficient free memory. This is much too heavy for a request handler. The exercise used an in-memory local database with small fabricated posts and no raw media or provider responses. It establishes neither production capacity nor a hosting cost.
