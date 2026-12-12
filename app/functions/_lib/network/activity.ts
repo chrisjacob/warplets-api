@@ -140,6 +140,7 @@ async function readNextActivity(env:WalletEnv,limit:number) {
 }
 
 export async function importNetworkActivity(env:WalletEnv,limit=bounded(env.NETWORK_ACTIVITY_BATCH,20,100)) {
+  if (env.NETWORK_INGEST_ENABLED === 'false') return {status:'disabled'};
   if(!Number.isSafeInteger(limit)||limit<1||limit>100)throw Error('Invalid activity batch');
   const owner=crypto.randomUUID(),now=Date.now();
   const lease=await env.WARPLETS.prepare(`INSERT INTO network_leases(name,owner,expires_at) VALUES('activity',?,?) ON CONFLICT(name) DO UPDATE SET owner=excluded.owner,expires_at=excluded.expires_at WHERE network_leases.expires_at<? RETURNING owner`).bind(owner,now+600_000,now).first<{owner:string}>();

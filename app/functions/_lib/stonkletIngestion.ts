@@ -22,6 +22,7 @@ import {
 import { ingestCmcMarketIfDue, loadCmcMarket, mergeCmcMetrics, type CmcIngestResult, type StonkletCmcEnv } from "./stonkletCmc.js";
 import { loadLocalStonkletHistory, mergeStonkletHistoryPoints, persistStonkletHistory } from "./stonkletHistory.js";
 import { claimStonkletWork, releaseStonkletWork } from "./stonkletWorkLease.js";
+import { stonkletMarketRefreshPaused } from "./stonkletRefreshControl.js";
 
 const FLAP_PORTAL = "0xe2cE6ab80874Fa9Fa2aAE65D277Dd6B8e65C9De0";
 const GET_TOKEN_V8_SAFE_SELECTOR = "0x62fafcca";
@@ -374,6 +375,7 @@ async function readCachedSnapshots(env: StonkletMarketIngestEnv): Promise<Stonkl
 }
 
 export async function refreshStonkletDemoMarket(env: StonkletMarketIngestEnv, prior: readonly StonkletDemoSnapshot[] = [], suppliedStockMetrics?: Map<string, MarketMetrics>): Promise<StonkletDemoSnapshot[]> {
+  if (stonkletMarketRefreshPaused(env)) return staleSnapshots(prior.length ? prior : await readCachedSnapshots(env));
   const mapped = STONKLETS_CATALOG.flatMap((entry) => entry.demoToken ? [{ pairId: entry.id, token: entry.demoToken }] : []);
   const states = await fetchFlapStates(mapped.map(({ token }) => token), env);
   const now = new Date().toISOString();
@@ -462,6 +464,7 @@ export async function refreshStonkletDemoMarket(env: StonkletMarketIngestEnv, pr
 
 export async function loadStonkletDemoMarket(env: StonkletMarketIngestEnv, suppliedStockMetrics?: Map<string, MarketMetrics>): Promise<StonkletDemoSnapshot[]> {
   const prior = await readCachedSnapshots(env);
+  if (stonkletMarketRefreshPaused(env)) return staleSnapshots(prior);
   if (allFresh(prior)) return prior;
   const lease = await claimStonkletWork(env.WARPLETS, KV_KEY, 60);
   if (!lease) return snapshotsDuringRefresh(prior);
@@ -491,6 +494,8 @@ export async function loadStonkletRangeChart(
   const staleSeconds = Math.max(60 * 60, cacheSeconds * 4);
   const cacheKey = `stonklets:range-chart:v2:${pairId}:${entry.demoToken.contractAddress.toLowerCase()}:${range}`;
   const prior = await env.WARPLETS_KV?.get<CachedRangeChart>(cacheKey, "json").catch(() => null) ?? null;
+  const paused = stonkletMarketRefreshPaused(env);
+  if (paused && prior) return { ...prior.value, status: prior.value.status === "unavailable" ? "unavailable" : "stale" };
   if (prior && Date.now() - prior.storedAt < cacheSeconds * 1000) return prior.value;
   try {
     const snapshots = marketSnapshotsByPair(suppliedSnapshots ?? await loadStonkletDemoMarket(env));
@@ -499,7 +504,7 @@ export async function loadStonkletRangeChart(
     const local = await loadLocalStonkletHistory(env.WARPLETS, historyKey(pairId, entry.demoToken.contractAddress), range);
     let provider: ChartPoint[] = [];
     let providerFailed = false;
-    if (snapshot?.state.lifecycle === "migrated") {
+    if (!paused && snapshot?.state.lifecycle === "migrated") {
       try {
         provider = await geckoChart(entry.demoToken, range);
         if (provider.length < 2) providerFailed = true;
@@ -522,10 +527,10 @@ export async function loadStonkletRangeChart(
       periodChange: periodChangeFromChart(points),
       coverageStart: new Date(points[0]!.time * 1000).toISOString(),
       coverageEnd: new Date(points.at(-1)!.time * 1000).toISOString(),
-      status: providerFailed || snapshot?.metrics.status === "stale" ? "stale" : "live",
+      status: paused || providerFailed || snapshot?.metrics.status === "stale" ? "stale" : "live",
       updatedAt: snapshot?.metrics.updatedAt ?? new Date().toISOString(),
     };
-    await env.WARPLETS_KV?.put(cacheKey, JSON.stringify({ storedAt: Date.now(), value } satisfies CachedRangeChart), { expirationTtl: staleSeconds }).catch(() => undefined);
+    if (!paused) await env.WARPLETS_KV?.put(cacheKey, JSON.stringify({ storedAt: Date.now(), value } satisfies CachedRangeChart), { expirationTtl: staleSeconds }).catch(() => undefined);
     return value;
   } catch (error) {
     console.warn(JSON.stringify({ message: "stonklets_range_chart_error", pair: pairId, range, error: error instanceof Error ? error.message : String(error) }));
@@ -546,6 +551,7 @@ export async function loadStonkletPeriodChanges(
 }
 
 export async function ingestStonkletMarketIfDue(env: StonkletMarketIngestEnv): Promise<{ status: "disabled" | "fresh" | "ingested"; snapshots?: number; cmc: CmcIngestResult }> {
+  if (stonkletMarketRefreshPaused(env)) return { status: "disabled", cmc: { status: "disabled" } };
   const cmc = await ingestCmcMarketIfDue(env);
   if (!/^(1|true|yes)$/i.test(env.STONKLETS_MARKET_INGEST_ENABLED?.trim() ?? "")) return { status: "disabled", cmc };
   const interval = Math.max(1, Math.min(60, Number(env.STONKLETS_MARKET_INGEST_INTERVAL_MINUTES) || 5));
