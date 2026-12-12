@@ -54,3 +54,7 @@ Rewards ec1d6e8c pushed. [Private journal](../platform/studio/rewards/README.md)
 ## SPL burn rehearsal · 01:05
 
 Recovery checkpoint 6031587b pushed. [Burn evidence](10X_BURN_EVIDENCE.md). `node --test platform/studio/burn/verify.test.mjs` 5/5, `node --no-addons --test platform/studio/burn/sdk.probe.mjs` 3/3 and isolated Python LiteSVM burn/replay.py passed. Checked 1B synthetic mint, revoked authorities, three matching supply reductions, insufficient, wrong-signer and replay cases. IDs and signatures are disposable simulation evidence only. Real CPI/PDA or multisig custody, finality and durable on-chain receipt uniqueness remain unproved. Next verify Earn cohort evidence.
+
+## Earn · 01:06
+
+Burn evidence 38f6db20 verified remotely. [Earn evidence](10X_EARN_EVIDENCE.md). Local global daily dedup, X/Farcaster fixture identity, raw rubric and image/text requests, deterministic rejection, frozen influence, top 100, factual QA, burn residue, claims and replay. Offline price parsing and cached-price quality checks. `node --test --test-reporter=spec platform/studio/earn/*.test.mjs platform/studio/access/*.test.mjs platform/earn/supported-post.test.mjs platform/ai-review/review.test.mjs` 46/46 passed after correcting matching ID in negative author fixture. `node platform/studio/earn/demo.mjs` two winners and two budgets at 480/10,000 points. No model evaluation, social or signed oracle integration. Hold X real rewards on policy grounds, all others pending authorization and evidence. Account usage 7%. Next cross-component scenario and local review flows.
