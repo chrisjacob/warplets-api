@@ -1,0 +1,7 @@
+# Founding reward campaign
+
+This offline case starts with the full history of 102 vesting receipts for a founding sale with 100 qualifying wallets. It exists to reconcile the community reserves through the same book as the presale credits. It uses zero minted Cards and one staker. The selected participant stakes one million claimed units on day 31, posts in the following week, withdraws half and exits either one second before or one second after weekly settlement. A hypothetical US$0.00003 price at both checkpoints values the remaining half at US$15.
+
+Run `node --test platform/studio/activation/community/scenario.test.mjs` from the checkout root. The tests bind a deterministic synthetic history to an independent hash. They check credit ordering, no repeated payments, exact principal, every overlapping UTC week, a deliberately empty Card pool, payments and unused amounts. The closed book is replayed from SQLite and all remaining supply must reconcile, including the separate rounding reserve. The early exit removes the Earn award, preserves the already accrued Stake payment and returns all principal.
+
+The example uses one synthetic Farcaster post, a fabricated 80-point answer for the one eligible input and no real review, price, wallet, signing or provider. The schedule uses synthetic seconds as slot labels. In a real system admission, stake, price, release authority and finalized outcomes all need independent proof. This reference computes obligations only.

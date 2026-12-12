@@ -35,3 +35,7 @@ d8ddab92 verified remotely. [Versioned claims](../platform/studio/claims/batch/v
 ### Draw and payment evidence · 03:22
 
 6383b613 verified remotely. [Paid mint and pair](../platform/studio/cards/probes/README.md) signed VM runs, original 1,000 mints and 35 targeted tests passed. Repeated proof-bound updates used 445 and 706 bytes. A forced journal failure recovered against the same paid observation. Rejected reveal still leaves a paid mint. Upgrade conversion, live entropy, authority and durable receipt retention remain unresolved. Next extend the successful founding lifecycle into Stake, Earn and unused reserve reconciliation on that same local mint.
+
+### Full-term book · 03:24
+
+ac518d73 verified remotely. [Founding campaign](../platform/studio/activation/community/README.md) recovers the combined journal and reconciles the entire issue including empty Card and Stake intervals and all Earn weeks. Three reference tests pass with a one-second settlement boundary and tampered history failures. No price, model or platform calls. Weekly usage 30%. Next project actual signed VM checks from the same issuer and verify the recovery and rollover changes.

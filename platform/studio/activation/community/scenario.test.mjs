@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DAY,RESERVES,SUPPLY,TOKEN,sum} from '../../economics.mjs';
+import {launch} from '../../settlement/fixture.mjs';
+import {label} from '../../operators/demo.mjs';
+import {campaign,vestedPin} from './scenario.mjs';
+
+function example() {
+  const claims=[],mint=label(200),releasePin='c'.repeat(64);
+  let total=0n;
+  const allocation=RESERVES.presale/100n;
+  function paid(i,elapsed,amount,claimed) {
+    total+=amount;
+    claims.push({wallet:label(i),at:launch+elapsed,amount:String(amount),claimed:String(claimed),
+      distributionPaid:String(total),balance:String(RESERVES.presale-total),signature:'claim'+claims.length});
+  }
+  paid(1,1,1n,1n);
+  paid(1,15*DAY,allocation/2n-1n,allocation/2n);
+  for(let i=1;i<=100;i++) paid(i,30*DAY,i===1?allocation/2n:allocation,allocation);
+  return {mint,releasePin,claims};
+}
+
+test('full emission term uses only paid vested balances and preserves rounding after all three burns',()=>{
+  const source=example(),pin=vestedPin(source);
+  const result=campaign(source,pin);
+  assert.equal(result.executable,false);
+  assert.deepEqual(result,campaign(source,pin));
+  assert.equal(result.steps.length,10);
+  assert.ok(result.weeks>=44);
+  const checks=result.steps.filter(s=>s.kind==='inspect');
+  assert.deepEqual(checks.map(s=>BigInt(s.principal)),[1_000_000n*TOKEN,500_000n*TOKEN]);
+  assert.ok(BigInt(result.earnPaid)>0n);
+  const burns=result.steps.filter(s=>s.kind==='burn');
+  assert.equal(BigInt(burns[0].amount),RESERVES.cards);
+  assert.equal(BigInt(burns[1].amount)+BigInt(result.stakePaid)+BigInt(result.roundingReserve),RESERVES.stake);
+  assert.equal(BigInt(burns[2].amount)+BigInt(result.earnPaid),RESERVES.earn);
+  assert.equal(sum(burns.map(s=>BigInt(s.amount)))+BigInt(result.supply),SUPPLY);
+});
+
+test('exiting one second before settlement invalidates Earn while principal and earned stake survive',()=>{
+  const source=example();
+  const result=campaign(source,vestedPin(source),{exitEarly:true});
+  assert.equal(result.earnPaid,'0');
+  assert.ok(BigInt(result.stakePaid)>0n);
+  assert.equal(result.steps.find(s=>s.category==='earn').amount,String(RESERVES.earn));
+  assert.equal(result.steps.find(s=>s.kind==='claimStake').principal,'0');
+  assert.equal(result.steps.some(s=>s.kind==='claimEarn'),false);
+});
+
+test('another sale, missing, repeated, inconsistent or out-of-order vesting observations cannot authorize the plan',()=>{
+  const source=example(),pin=vestedPin(source);
+  for(const patch of [{mint:label(201)},{releasePin:'b'.repeat(64)},{claims:source.claims.slice(1)}])
+    assert.throws(()=>campaign({...source,...patch},pin),/Unreviewed/);
+  for(const change of [{signature:'claim0'},{claimed:'3'},{at:launch},{at:launch+32*DAY},{balance:'1'}]) {
+    const bad=example();
+    Object.assign(bad.claims[1],change);
+    assert.throws(()=>campaign(bad,vestedPin(bad)));
+  }
+});
