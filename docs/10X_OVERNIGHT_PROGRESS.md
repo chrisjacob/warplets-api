@@ -74,3 +74,7 @@ Integration a90b52e3 verified on origin. [Local runbook](../platform/studio/READ
 ## Independent settlement review · 01:14
 
 Walkthroughs b3b6c272 verified remotely. [Options and reproduction](10X_SETTLEMENT_OPTIONS.md) covers native, fixed allocation, audited extension and $100 fallback. `node --test platform/studio/settlement/review.test.mjs` passed 12/12 including 550 generated cases, exhaustive small raises, altered balanced results, digest mismatch and 12,000 wallets. The verifier requires independently authenticated input and cannot enforce on-chain custody. No fallback selected. Next current-owner claims.
+
+## Current-owner claim proof · 01:15
+
+Independent verifier 4298db66 verified on origin. [Claim evidence](10X_CLAIM_EVIDENCE.md) records the SDK and pinned Rewards/Core program results. `node --test platform/studio/claims/funded.test.mjs` 4/4 and a repeat with the isolated Python `-I -u platform/studio/claims/replay.py` passed. Seller's partial claim, buyer claiming two funded cuts in reverse order, old owner rejection and full rollback tested locally. Increment each fixed root by earned minus previously funded. One real leaf, ten siblings, 1,192 bytes. Simulator rent alone across ten cuts and 1,000 first claims per cut would tie up 10.1616 SOL. Neither cost, cross-collection scale, lifetime public proof availability nor custody is approved. No live signatures. Next check the isolated devnet boundary, wallet races and launch quote rounding.
