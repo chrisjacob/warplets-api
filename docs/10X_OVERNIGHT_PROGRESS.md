@@ -114,3 +114,7 @@ Batch 1f4ec16f verified on origin. [Fee comparison](../platform/studio/meteora/s
 ## Independent journal review · 01:25
 
 Fee evidence 95b90f52 verified on origin. A counterexample allowed a generic credit to consume units that had merely emitted. Split its ceiling from actual sale and Earn receipts. Earn-only events now advance the minimum query time for balance, audit and evaluator jobs. `node --test --test-reporter=spec platform/studio/rewards/*.test.mjs platform/studio/example.test.mjs platform/studio/claims/funded.test.mjs` passed 28/28. Earlier inadmissible synthetic inputs must be rebuilt. Independent presale review also found ambiguous release fields, misleading pending refund state and Card snapshot consistency gaps. Fix those before continuing the catalogue.
+
+## Sale review · 01:27
+
+Journal fix 2d98d65a verified remotely. Rejected contradictory pool and recovery fields, illegal activation horizon, stranded opening snapshot and retroactive gaps in complete Card observations. Balances now use an allocation index and expose pending excess separately. `node --test --test-reporter=spec platform/studio/operators/*.test.mjs platform/studio/sale.test.mjs platform/studio/access/*.test.mjs platform/studio/example.test.mjs` passed 31/31. General admission is distinct from eligibility at the next commitment or close. Account 11% used. Moving to the synthetic collection and token archive.

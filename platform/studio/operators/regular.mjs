@@ -81,9 +81,15 @@ export class RegularRehearsal {
       requireInput(event.complete === true && slot > (this.#cut?.slot ?? 0), 'Incomplete or stale Card cut.');
       // A trusted full fixture must account for every previously observed NFT.
       // Omission is unknown, never implicit transfer, expiry or abandonment.
+      if (!this.#head?.snapshotMs) requireInput(at === opensAt, 'Freeze the opening snapshot first.');
       const assets = new Set(cards.map(card => card.asset));
       for (const row of this.#db.prepare('SELECT asset FROM studio_access_cards WHERE launch_id=?')
-        .iterate(event.saleId)) requireInput(assets.has(row.asset), 'Missing Card evidence.');
+        .iterate(event.saleId)) requireInput(assets.delete(row.asset), 'Missing Card evidence.');
+      if (this.#cut) {
+        for (const item of cards) {
+          requireInput(!assets.has(item.asset) || item.mintedAt >= this.#cut.at, 'Unreported historical Card.');
+        }
+      }
       const receipt = this.#write(event, kind, { slot, cards, at, evidence, latestIndex: this.#latestIndex, ...overflow });
       this.#cut = Object.freeze({ slot, at });
       return receipt;

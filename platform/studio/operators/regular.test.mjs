@@ -191,3 +191,16 @@ test('failed attempt leaves the prior successful index intact and carries no com
   assert.equal(failed.run.demand().qualifying, 0);
   assert.equal(failed.run.balance(owner, later).refundable, SOL);
 });
+
+test('complete opening evidence cannot be stranded or retroactively extended',t=>{
+  const {run,apply}=session(t);
+  apply('observe',cut(1,[card]));
+  assert.throws(()=>apply('observe',cut(2,[card]),start+1),/opening snapshot/);
+  apply('snapshot',{slot:1,histories:[history(holder)],evidence:'history'});
+  const previous=run.version;
+  const extra={...card,asset:label(1003),wallet:other};
+  assert.throws(()=>apply('observe',cut(2,[card,extra]),start+1),/historical Card/);
+  assert.equal(run.version,previous);
+  apply('observe',cut(2,[card,{...extra,mintedAt:start}]),start+1);
+  assert.equal(run.admission(other).eligible,true);
+});

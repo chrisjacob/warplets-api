@@ -117,3 +117,27 @@ test('do not open with stale, future or unrepresentable references',()=>{
   for(const observedAt of [start-DAY-1,start+1]) assert.throws(()=>new Sale({...terms,observedAt}));
   assert.throws(()=>new Sale({...terms,usdMicrosPerSol:1n}),/price/);
 });
+
+test('contradictory release evidence is never accepted and pending excess cannot be spent',()=>{
+  const sale=seed(40);
+  sale.observe(event('deposit',start,{wallet:'w0',amount:SOL}),eligible);
+  sale.observe(event('close',close),eligible);
+  const before=sale.balance('w0',close);
+  assert.equal(before.refund,SOL);
+  assert.equal(before.pendingRefund,SOL);
+  assert.equal(before.refundable,0n);
+  const recovery={noPool:true,finalized:true,recovered:40n*SOL};
+  for(const kind of ['activate','recover']) {
+    assert.throws(()=>sale.observe(event(kind,close,{...pool,...recovery})),/fields/);
+  }
+  assert.throws(()=>sale.observe(event('activate',253370764799,pool)),/UTC/);
+  assert.equal(sale.demand().status,'awaiting-pool');
+  sale.observe(event('activate',close,pool));
+  assert.equal(sale.balance('w0',close).pendingRefund,0n);
+  assert.equal(sale.balance('w0',close).refundable,SOL);
+  for(const kind of ['refund','claim','withdraw']) {
+    assert.throws(()=>sale.observe(event(kind,close+DAY,{wallet:'w0',amount:1n,noPool:true})),/fields/);
+  }
+  sale.observe(event('refund',close,{wallet:'w0',amount:SOL}));
+  assert.equal(sale.balance('w0',close).refundable,0n);
+});

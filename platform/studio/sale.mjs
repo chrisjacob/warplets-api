@@ -2,6 +2,25 @@
 import {DAY, requireAmount, requireTime, vested} from './economics.mjs';
 import {openingTerms, settle} from './presale.mjs';
 import {canonicalJson} from '../security/canonical.mjs';
+import {fields, integer} from './access/validation.mjs';
+
+const transfer=['wallet','amount'];
+const shapes=new Map([
+  ['deposit',[transfer,['slot','asset']]],['withdraw',[transfer]],['refund',[transfer]],['claim',[transfer]],
+  ['close',[[],['slot']]],
+  ['activate',[['lpQuote','lpTokens','permanentlyLocked','authoritiesRevoked','finalized']]],
+  ['recover',[['recovered','noPool','finalized']]],
+]);
+
+function validate(event) {
+  const shape=shapes.get(event.kind);
+  check(shape,'Unknown sale event');
+  const [required,options=[]]=shape;
+  fields(event,['saleId','kind','eventId','at',...required],['expectedVersion',...options]);
+  if (Object.hasOwn(event,'expectedVersion')) integer(event.expectedVersion);
+  if (Object.hasOwn(event,'slot')) integer(event.slot,1);
+  if (Object.hasOwn(event,'asset')) id(event.asset);
+}
 
 function check(ok, message) {
   if (!ok) throw Error(message);
@@ -36,6 +55,13 @@ export class Sale {
   #current = 0n;
   #last;
   #result;
+  #allocations=new Map();
+
+  #recordSettlement(result) {
+    const index=new Map(result.allocations.map(row=>[row.wallet,row]));
+    this.#allocations=index;
+    this.#result=result;
+  }
   #launch = null;
   #closed = null;
   #status = 'open';
@@ -71,14 +97,15 @@ export class Sale {
   }
 
   #balance(wallet, at) {
-    const row = this.#result?.allocations.find(r=>r.wallet===wallet);
+    const row = this.#allocations.get(wallet);
     const tokens = row?.tokens ?? 0n;
     const claimed = this.#claimed.get(wallet) ?? 0n;
     const released = this.#launch === null ? 0n : vested(tokens,this.#launch,at);
     const refund = row?.refund ?? 0n;
     const returned = this.#refunds.get(wallet) ?? 0n;
-    return {tokens, released, claimed, claimable:released-claimed, refund, returned,
-      refundable:refund-returned, executable:false};
+    const pendingRefund=this.#status==='awaiting-pool'?refund:0n;
+    return {tokens, released, claimed, claimable:released-claimed, refund, returned, pendingRefund,
+      refundable:refund-returned-pendingRefund, executable:false};
   }
 
   balance(wallet, at) {
@@ -94,6 +121,7 @@ export class Sale {
     const {eventId, at, kind, wallet, amount} = event;
     const {saleId, terms, deadline, noticeAt} = this.#config;
     check(event.saleId === saleId, 'Wrong sale');
+    validate(event);
     const encoded = {...event};
     for (const field of ['amount','lpQuote','lpTokens','recovered']) {
       if (Object.hasOwn(encoded,field)) encoded[field] = String(requireAmount(encoded[field]));
@@ -123,7 +151,7 @@ export class Sale {
       check(!early || (noticeAt !== null && at >= noticeAt), 'Outside published close policy');
       const result = this.#preview(lookup);
       check(!early || result.success, 'Early success conditions unmet');
-      this.#result = result;
+      this.#recordSettlement(result);
       this.#closed = at;
       this.#status = result.success ? 'awaiting-pool' : 'refunding';
     } else if (kind === 'activate') {
@@ -131,6 +159,7 @@ export class Sale {
       check(event.finalized === true && event.permanentlyLocked === true && event.authoritiesRevoked === true &&
         event.lpQuote === this.#result.lpQuote && event.lpTokens === this.#result.lpTokens,
         'Incomplete launch evidence');
+      requireTime(at + 30*DAY);
       this.#launch = at;
       this.#status = 'launched';
     } else if (kind === 'recover') {
@@ -138,7 +167,7 @@ export class Sale {
         event.recovered === this.#result.accepted && event.noPool === true, 'Unproved recovery');
       // Keep the eligibility cut and feasible raise visible after recovery.
       const {feasible, qualifying, accepted} = this.#result;
-      this.#result = {...this.#preview(()=>false), feasible, qualifying, recovered:accepted};
+      this.#recordSettlement({...this.#preview(()=>false), feasible, qualifying, recovered:accepted});
       this.#status = 'refunding';
     } else if (kind === 'claim' || kind === 'refund') {
       // Refund excess only after confirmed launch or complete failure evidence.
