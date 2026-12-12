@@ -35,7 +35,7 @@ The [handover](10X_OVERNIGHT_PROGRESS.md) identifies the exact base, branch and 
 
 ## Integrated local evidence
 
-The final implementation at `51c54c3e6c668043a8afa63f296986dafa749282` passed the core, SDK and [VM](../platform/studio/VM_CHECKS.md) suites. See the [handover](10X_OVERNIGHT_PROGRESS.md) for counts and historical regressions. These cases use disposable identities. The transaction counts below describe separate runs and should not be added as independent coverage.
+The resumed implementation at `c5275cec428a6761f2f31ab70b8dd6949d5217d0` passed the core, SDK and [VM](../platform/studio/VM_CHECKS.md) suites. See the [handover](10X_OVERNIGHT_PROGRESS.md) for counts and historical regressions. These cases use disposable identities. The transaction counts below describe separate runs and should not be added as independent coverage.
 
 - In the successful [founding case](../platform/studio/activation/community/README.md), 100 depositors contributed 1,090 simulated SOL. The verified book sent 120 into permanent initial liquidity and returned 970. A separate regular rollback returned all 1,090. Both successful sale types paid 400 million vested tokens in 102 claims. Ordinary runs included a year-late claimant.
 - The continuation used that same founding mint for principal, Stake, one synthetic Earn award, two exits and all three idle burns. Both price windows checked the same pool and vaults. All 44 weekly budgets reconciled. One staker, no Cards, no subsequent trading. A fixed-price flat-market demonstration does not establish manipulation resistance. Exact ending supply and unpaid balances are in the [campaign table](../platform/studio/activation/community/README.md#signed-movements-on-the-original-mint).
