@@ -148,3 +148,7 @@ c4247831 verified remotely. Tree construction now checks payload bytes against t
 ### Manual launch safeguards · 03:12
 
 2db5e455 verified remotely. Local quote lifetime no longer substitutes for post-wallet evidence. UI distinguishes pre-send expiry from unresolved submission, shows the fee ceiling, large rounding and net price impact. Updated the old recovery fixture to use a fresh read. `node --test platform/studio/launch/*.test.mjs platform/studio/launch-qa/*.test.mjs` passed 24/24 including 9,100 attempts. Strict build and five-width browser suite passed 4/4. Real submission remains disabled. Next checkpoint the ownership replay and condense progress.
+
+### Holder and Card eligibility · 03:12
+
+7630db17 verified remotely. [Regular replay](../platform/studio/operators/replay/README.md) derives five complete inventory cuts from accepted book events. Reconciles 39 holder histories. The 40th qualifies only via a reactivated Card. Resale requires 40 SOL refunded. Reacquisition restores 40 qualifiers pending pool evidence under the existing local assumption. Demo and 47/47 tests across access history, operator replay, regular, book and Cards passed. Synthetic, 10K observation limit, deadline evidence and external trust remain constraints. Next run integrated verification and write gate report.
