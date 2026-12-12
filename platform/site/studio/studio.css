@@ -137,3 +137,29 @@ footer .link{margin:0 0 0 auto}
 #example dd{font-size:.95em}
 
 .box .rounding{color:#ffdf95;background:#2c230f;border-left:3px solid currentColor;padding:12px 14px;margin:16px 0;font-weight:600}
+
+.archive{column-gap:clamp(30px,5vw,85px)}
+.archive .box h3{font-size:clamp(38px,4vw,62px)}
+.archive .box .link{margin-top:18px}
+.deck{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(9px,1vw,16px);margin:22px 0 10px}
+.print{--tone:#bb9aff;position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;align-items:start;aspect-ratio:4/5;border-radius:12px;padding:10% 9%;overflow:hidden;color:#090b0a;background:var(--tone);text-align:left;box-shadow:0 0 0 1px #000}
+.print.Nova{--tone:#ffc670}
+.print.Aurora{--tone:#7bfdd2}
+.print:before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-radial-gradient(ellipse 82% 48% at 73% 100%,transparent 0 10px,#03040340 11px,transparent 12px 18px);transform:rotate(-25deg) scale(1.35)}
+.print.Nova:before{transform:rotate(100deg) scale(1.5)}
+.print.Aurora:before{transform:rotate(35deg) scale(1.4)}
+.print strong{font:italic 900 clamp(42px,5.7vw,86px)/.92 var(--face);letter-spacing:-.04em}
+.print span{font-weight:800;font-size:clamp(10px,1vw,14px);letter-spacing:.025em;text-transform:uppercase}
+.print[aria-pressed=true]{box-shadow:0 0 0 2px var(--black),0 0 0 5px var(--green)}
+.print:focus-visible{outline:3px solid white;outline-offset:6px}
+.print:hover{filter:brightness(1.08)}
+@media(min-width:620px) and (max-width:900px){.print strong{font-size:72px}}
+@media(max-width:400px){.deck{grid-template-columns:repeat(2,minmax(0,1fr))}.print strong{font-size:56px}}
+@media(max-width:520px){.archive dl div{flex-direction:column;gap:5px}.archive dd{text-align:left}.archive .box h3{font-size:38px}}
+
+.edition-stats{margin-top:18px}
+.archive .jump{display:none}
+#card-details,#edition{scroll-margin-top:24px}
+.print[aria-pressed=true]:after{content:"✓";position:absolute;bottom:9%;right:8%;font:900 16px/1 system-ui}
+@media(max-width:850px){.archive .jump{display:inline-flex}.archive .edition-stats{margin-top:8px}.archive .box .jump{margin-top:0}}
+@media(max-width:420px){.archive dl div{padding:10px 0}.archive .deck{gap:11px}}

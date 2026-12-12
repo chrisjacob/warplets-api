@@ -7,7 +7,7 @@ type Report={submissions:number;winners:number;points:number;denominator:number;
 type Example={simulation:true;executable:false;timeline:Step[];review:Report;multiToken:Report;
   card:{levelAtSubmission:number;prior:string;transferred:string;paid:string;remaining:string}};
 
-function quantity(units:string) {
+export function quantity(units:string) {
   const n=BigInt(units);
   const digits=String(n%1_000_000_000n).padStart(9,'0').replace(/0+$/,'');
   return (n/1_000_000_000n).toLocaleString('en-US')+(digits?'.'+digits:'');

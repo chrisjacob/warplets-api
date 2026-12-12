@@ -119,6 +119,10 @@ Fee evidence 95b90f52 verified on origin. A counterexample allowed a generic cre
 
 Journal fix 2d98d65a verified remotely. Rejected contradictory pool and recovery fields, illegal activation horizon, stranded opening snapshot and retroactive gaps in complete Card observations. Balances now use an allocation index and expose pending excess separately. `node --test --test-reporter=spec platform/studio/operators/*.test.mjs platform/studio/sale.test.mjs platform/studio/access/*.test.mjs platform/studio/example.test.mjs` passed 31/31. General admission is distinct from eligibility at the next commitment or close. Account 11% used. Moving to the synthetic collection and token archive.
 
-## Archive read model · 01:29
+## Archive read model · 01:28
 
 Sale review 0059172a verified remotely. [Archive fixture](../platform/studio/history.mjs). `node --test --test-reporter=spec platform/studio/history.test.mjs platform/studio/server.test.mjs` 10/10 passed for eleven launch successes, one refund, age and mint timing, ownership and per-token reserve reconciliation. Precomputed at startup. Six selected examples per synthetic collection plus a very late mint, no approved artwork, market inventory or live activity. Next let the browser inspect the underlying balances and archive.
+
+## Browse history · 01:30
+
+Archive ef7563db verified remotely. [Preview links](../platform/studio/README.md) connect the collection browser to the matching token reserve. Typographic samples only. `pnpm --dir platform/site build:studio` and `node --test platform/site/tests/studio.browser.mjs` passed for 320–1440px, including deep links, the transferred Card's partial balance, multi-token switch, paired material, late mint and failed month. Checked screenshots and added narrow screen shortcuts. Next market state handling, launch decision display and integrated verification.

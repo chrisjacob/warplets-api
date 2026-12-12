@@ -45,6 +45,12 @@ test('studio responsive routes, quote controls, eligibility and message-only aut
       assert.equal(await page.evaluate(()=>Array.from(document.images).every(im=>im.loading==='lazy'||im.naturalWidth>0)),true);
       if(out&&[390,1440].includes(width)) await page.screenshot({path:join(out,(route.slice(1)||'home')+'-'+width+'.png'),fullPage:route!=='/'});
       if(route==='/memes') {
+        const archive=page.locator('#history');
+        await page.locator('#history-launch').selectOption('8');
+        await archive.getByRole('heading',{name:'Refunded'}).waitFor();
+        await page.locator('#history-launch').selectOption('11');
+        await archive.getByText(/Emissions complete/).waitFor();
+        assert.equal(await archive.getByRole('link').getAttribute('href'),'/cards?sample=10X#collection');
         assert.match(copy,/120 SOL ACCEPTED/i);
         await page.locator('#scenario').selectOption('3');
         await page.getByText('0 SOL accepted',{exact:true}).waitFor();
@@ -84,6 +90,21 @@ test('studio responsive routes, quote controls, eligibility and message-only aut
       }
       if(route==='/cards') {
         await page.getByText('Buyer claims',{exact:true}).waitFor();
+        const deck=page.locator('#collection');
+        await page.locator('#edition').waitFor();
+        if(out&&[390,1440].includes(width)) await deck.screenshot({path:join(out,'collection-'+width+'.png')});
+        assert.equal(await page.locator('#token-balance option').count(),9);
+        await page.locator('#token-balance').selectOption('0');
+        await deck.getByText('Unclaimed $SIM03',{exact:true}).waitFor();
+        assert.equal(await deck.getByText('Inspect this reserve →').getAttribute('href'),'/memes?sample=SIM03#history');
+        await deck.getByText(/Collection statistics/).click();
+        await deck.getByText('6 / 1,000',{exact:true}).waitFor();
+        await deck.getByRole('button',{name:'SIM11-01, Level 1X'}).click();
+        await deck.getByText(/Pairing would cost/).waitFor();
+        await page.locator('#edition').selectOption('10');
+        await deck.getByRole('button',{name:'10X-07, Level 1X'}).click();
+        await deck.getByText(/No accrued rewards/).waitFor();
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,'archive width');
         await page.locator('#age').press('ArrowRight');
         await page.getByText('Reward Period Complete',{exact:true}).waitFor();
         await page.getByRole('checkbox').check();
@@ -110,6 +131,13 @@ test('studio responsive routes, quote controls, eligibility and message-only aut
       }
     }
     if(width===390){
+      await page.goto(origin+'/cards?sample=10X#collection');
+      await page.locator('#edition').waitFor();
+      assert.equal(await page.locator('#edition').inputValue(),'10');
+      await page.getByText('Inspect this reserve →').click();
+      await page.locator('#history-launch').waitFor();
+      assert.equal(await page.locator('#history-launch').inputValue(),'11');
+      await page.goto(origin+'/eligibility');
       await page.exposeFunction('signFixture',bytes=>{
         const data=Buffer.from(bytes);
         assert.ok(data.toString().startsWith(origin+' requests a 10X.MEME wallet signature.\nAction: Sign in to the local preview\n'));

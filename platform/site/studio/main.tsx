@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { EligibilityPage, Wallet } from './wallet';
 import { ExamplePanel } from './examples';
+import { Archive } from './archive';
 import { Demand, Facts, Trading } from './launch';
 import hero from './assets/warplet-exponential.webp';
 import cardArt from './assets/cards-campaign.webp';
@@ -62,7 +63,7 @@ function Memes(){
         <p>Founding target, hard deadline and early close depend on settlement verification. No countdown has started.</p>
       </details>
     </div><Supply/></section>
-    <Demand/><Trading/>
+    <Demand/><Trading/><Archive/>
   </>;
 }
 const levels=[489,256,128,64,32,16,8,4,2,1];
@@ -75,6 +76,7 @@ function Cards(){
       <h1>10X Cards<span>.</span></h1>
       <p className="lead">1,000 collectibles. Ten Levels. Each active, minted Card earns a Level-weighted share from every meme still releasing Card rewards.</p>
       <p>The founding mint may open before $10X. Utility begins only if the token launches successfully, which may never happen. Buying a Card does not grant automatic entry to its own presale.</p>
+      <a className="link" href="#collection">Browse sample Cards →</a>
       <details><summary>Mint price and ownership</summary>
         <p>Each collection will have one fixed SOL price plus buyer-paid network and mint costs. Price and marketplace links are pending. The planned primary limit is ten lifetime mints per wallet per collection. Secondary ownership is unrestricted.</p>
         <p>Regular mints are planned about 12 hours after a successful launch. Unsold Cards keep their original price. A late mint receives only the utility still remaining.</p>
@@ -98,6 +100,7 @@ function Cards(){
         <label className="ack"><input type="checkbox" checked={reroll} onChange={e=>setReroll(e.target.checked)}/>Also reroll Model, Backdrop and Symbol on the second Card</label>
         <strong>Upgrade fee · US${level*(reroll?2:1)}</strong></>:<p>{age>=10?'This collection has completed ten cycles. Your collectible and existing balance remain yours.':'10X is the highest Level.'}</p>}
     </div></section>
+    <Archive cards/>
     <ExamplePanel section="cards"/>
   </>;
 }
