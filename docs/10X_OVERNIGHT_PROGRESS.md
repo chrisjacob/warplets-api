@@ -88,3 +88,7 @@ b1e28485 remotely verified. A reissued confirmation could disable the earlier un
 ### Interactive close and launch · 02:39
 
 af260d1b remotely verified. [Presale disclosure](../platform/studio/launch/README.md) now runs the operator state machine in the browser. Tested a one-lamport threshold change at forty wallets, pending and failed activation, concentration, refunds, original vesting clock and exact accepted SOL feeding the opening quote. Inspected 390 and 1,440 px captures. `node platform/studio/check.mjs` 242/242. Strict `build:studio` passed and `test:studio` repeated 4/4 at five widths. Usage 21%. Next make individual Earn calculations auditable without releasing private content, and exercise registered history inputs.
+
+### Registered holdings and backfill · 02:45
+
+4e7a2b7b verified remotely. [History reconstruction](../platform/studio/access/history/README.md) covers claimed stake, vesting exclusion, partial sales, late registration and replay into a reviewed regular snapshot. A one-atom sale and recovery in the same second breaks eligibility. A stake move inside a transaction preserves it. Independent pins cannot establish provider coverage. No indexer running. Reviewed this and the separate similarity work. `node --test platform/studio/access/history/*.test.mjs platform/studio/access/*.test.mjs platform/studio/earn/integrity/*.test.mjs` 29/29. Next checkpoint Earn and exercise one synthetic mint from commitments to claims.
