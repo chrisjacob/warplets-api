@@ -66,6 +66,7 @@ export class RewardBook {
   get latestIndex() { return this.#ledger.latestIndex; }
   get lastTime() { return this.#at; }
   card(assetId) {return this.#ledger.getCard(id(assetId));}
+  ownedCards(owner) {return this.#ledger.ownedCards(id(owner));}
   collection(key) {return this.#ledger.collection(id(key));}
 
   #reserve(meme,at) {

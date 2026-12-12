@@ -126,3 +126,7 @@ test('calendar months clamp in UTC, partial weeks and inactive spans conserve ea
     assert.equal(budget(key,start,0,start),0n);
   }
 });
+
+test('rejects an emission interval that cannot fit the supported UTC time domain',()=>{
+  assert.throws(()=>emissionEnd(253370764799),/Invalid UTC/);
+});

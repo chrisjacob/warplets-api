@@ -6,10 +6,10 @@ import { digest } from './access/validation.mjs';
 import { auditWhitelist } from './access/audit.mjs';
 import { Sale } from './sale.mjs';
 import { DAY, RESERVES, SOL, TOKEN } from './economics.mjs';
-import { EarnLedger } from './earn/cohort.mjs';
+
 import { address, submission, start, close, reviewPlan, evaluation, qaAt, settleAt } from './earn/fixtures.mjs';
 import { decodePythSolUsd, decodeJupiterPrice } from './earn/prices.mjs';
-import { openJournal } from './rewards/journal.mjs';
+import { openCombinedJournal } from './rewards/journal.mjs';
 
 const meme='10X';
 const founder=address(0), member=address(10), buyer=address(11);
@@ -55,11 +55,16 @@ function fixtureStake(journal,at) {
 }
 
 function exercise(db,sale) {
-  const journal=openJournal(db,{founder});
+  let journal=openCombinedJournal(db,{founder});
   let n=0;
   const add=(kind,at,data)=>{
     const order=++n;
     return journal.append([{kind,at,slot:at,order,eventId:'demo'+order,...data}]).receipts[0];
+  };
+  const record=(action,body)=>{
+    const order=++n;
+    const event={kind:'earn',action,body,order,slot:body.at,eventId:'demo'+order};
+    return journal.append([event]).receipts[0].result;
   };
   const day=i=>start+i*DAY;
   const timeline=[];
@@ -74,9 +79,8 @@ function exercise(db,sale) {
       draw:{proofId:digest(['fixture',assetId]),ticket:0,attributes:{model:'Example',backdrop:'Orbit',symbol:'Moon'}}});
   }
   const activation=sale.demand().launchedAt;
+  record('open',{at:start,start});
   add('launch',activation,{id:meme,successful:true});
-  const earn=new EarnLedger();
-  earn.open({at:start,start,memes:[{id:meme,launch:activation}]});
   for (const [wallet,quantity] of [[founder,200_000n],[member,100_000n]]) {
     const amount=quantity*TOKEN;
     const receipt=sale.observe({kind:'claim',at:day(1),saleId:launchId,eventId:'vest'+quantity,wallet,amount});
@@ -87,17 +91,15 @@ function exercise(db,sale) {
   add('upgrade',day(2),{owner:member,primary:'A',secondary:'B',primaryVersion:1,secondaryVersion:1,
     paidUsd:1n,draw:{proofId:digest('demo-pair'),ticket:0}});
   capture(day(2),'Accrue for a day');
-  function submit(ledger,postIndex,at) {
+  function submit(postIndex,at) {
     const entry=submission(postIndex,{at,wallet:member});
     // Same verified author and wallet, different post each week.
     entry.link.authorId=entry.post.authorId='11';
     entry.stake=fixtureStake(journal,at);
-    entry.cards.latestIndex=journal.latestIndex;
-    entry.cards.items=['A','B'].map(key=>journal.card(key)).filter(card=>card.owner===member)
-      .map(({level,mintedAt,launchIndex,launchedAt})=>({level,mintedAt,launchIndex,launchedAt}));
-    return ledger.submit(entry);
+    delete entry.cards; // Always derive from the shared ownership cut.
+    return record('submit',entry);
   }
-  const submitted=submit(earn,10,day(2));
+  const submitted=submit(10,day(2));
   // A transfer changes the claimant but never rewrites the submission multiplier.
   const before=journal.cardBalance(meme,'A',day(3));
   add('transfer',day(3),{assetId:'A',from:member,to:buyer,version:before.version});
@@ -105,17 +107,16 @@ function exercise(db,sale) {
   add('claimCard',day(3),{assetId:'A',meme,wallet:buyer,version:after.version,amount:after.claimable});
   const claimed=journal.cardBalance(meme,'A',day(3));
   // The second week must already be open while week one's posts mature.
-  earn.open({at:close,start:close});
+  record('open',{at:close,start:close});
   const plan=reviewPlan([submitted]);
-  const results=earn.jobs(plan).map(job=>evaluation(job));
-  const {reviewDigest}=earn.review({...plan,results});
-  earn.approve({id:'qa',operator:'reviewer',at:qaAt,start,reviewDigest});
-  earn.settle({at:settleAt,start,reviewDigest,proofs:[fixtureStake(journal,settleAt)]});
-  const award=earn.claim({at:settleAt,id:'award',sessionWallet:member,wallet:member,meme,amount:earn.balance(member,meme)});
-  add('credit',award.at,{meme:award.meme,wallet:award.wallet,amount:award.amount,evidence:award.id,source:'claimed-earn'});
+  const results=journal.jobs(plan).map(job=>evaluation(job));
+  const {reviewDigest}=record('review',{...plan,results});
+  record('approve',{id:'qa',operator:'reviewer',at:qaAt,start,reviewDigest});
+  record('settle',{at:settleAt,start,reviewDigest,proofs:[fixtureStake(journal,settleAt)]});
+  record('claim',{at:settleAt,id:'award',sessionWallet:member,wallet:member,meme,amount:journal.earnBalance(member,meme)});
   capture(settleAt,'Claim the weekly award');
-  const continuing=EarnLedger.replay(earn.journal(),earn.checkpoint());
-  const next=submit(continuing,12,settleAt+1);
+  journal=openCombinedJournal(db,{founder,expectedHead:journal.checkpoint().head});
+  const next=submit(12,settleAt+1);
   add('unstake',day(12),{meme,wallet:member,amount:40_000n*TOKEN});
   capture(day(12),'Withdraw 40%');
   const harvest=journal.stakeBalance(meme,member,day(13)).claimable;
@@ -123,12 +124,11 @@ function exercise(db,sale) {
   add('unstake',day(13),{meme,wallet:member,amount:60_000n*TOKEN});
   capture(day(13),'Claim rewards and exit');
   const {head}=journal.checkpoint();
-  const restored=openJournal(db,{founder,expectedHead:head});
-  const restoredEarn=EarnLedger.replay(continuing.journal(),continuing.checkpoint());
+  const restored=openCombinedJournal(db,{founder,expectedHead:head});
   const audited=restored.audit(meme,day(13));
   return toJson({
     simulation:true,executable:false,launchId,activation,
-    demand:sale.demand(),timeline,review:restoredEarn.report(start),
+    demand:sale.demand(),timeline,review:restored.report(start),
     card:{nextSubmissionLevel:next.level,levelAtSubmission:submitted.level,prior:before.claimable,transferred:after.claimable,
       paid:claimed.paid,remaining:claimed.claimable},
     audit:{head,idleStake:audited.stake.toBurn,stakePaid:audited.stake.paid,cardPaid:audited.cards.paid},

@@ -59,6 +59,7 @@ function traits(value) {
 export class CardLedger {
   #collections = new Map();
   #cards = new Map();
+  #owners = new Map();
   #events = new Map();
   #proofs = new Set();
   #latestIndex = 0;
@@ -110,6 +111,15 @@ export class CardLedger {
     requireCard(card, 'Unknown Card');
     const { launchIndex, launchedAt } = this.#find(card.collectionId);
     return Object.freeze({ ...card, launchIndex, launchedAt });
+  }
+
+  ownedCards(owner) {
+    return Array.from(this.#owners.get(checkId(owner)) ?? [], key => this.getCard(key));
+  }
+
+  #assign(assetId, owner) {
+    if (!this.#owners.has(owner)) this.#owners.set(owner, new Set());
+    this.#owners.get(owner).add(assetId);
   }
 
   activeCards(at) {
@@ -189,6 +199,7 @@ export class CardLedger {
       c.counts.set(minter, count + 1);
       this.#proofs.add(draw.proofId);
       this.#cards.set(assetId, card);
+      this.#assign(assetId, owner);
       return this.getCard(assetId);
     });
   }
@@ -205,6 +216,9 @@ export class CardLedger {
       const card = this.#owned(assetId, from, version);
       requireCard(checkId(to) !== from, 'Same owner');
       this.#cards.set(assetId, { ...card, owner: to, version: natural(version + 1) });
+      this.#owners.get(from).delete(assetId);
+      if (!this.#owners.get(from).size) this.#owners.delete(from);
+      this.#assign(assetId, to);
       return this.getCard(assetId);
     });
   }

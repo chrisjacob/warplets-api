@@ -15,15 +15,18 @@ const evaluationOptions = ['model', 'promptVersion'];
 const journalFormat = 'studio.earn.v2';
 
 // Distinguish decimal strings and BigInts before canonical hashing.
-function fingerprint(value) {
-  const data = JSON.parse(JSON.stringify(value, (_, v) => {
+export function encodePrivate(value) {
+  return JSON.parse(JSON.stringify(value, (_, v) => {
     if (typeof v === 'bigint') return 'n:' + v;
     if (typeof v === 'string') return 's:' + v;
     if (typeof v === 'number') integer(v);
     check(v !== undefined, 'Undefined event field.');
     return v;
   }));
-  return digest([journalFormat, data]);
+}
+
+function fingerprint(value) {
+  return digest([journalFormat, encodePrivate(value)]);
 }
 
 // Local synchronous simulation of trusted evidence. Never mount as a raw

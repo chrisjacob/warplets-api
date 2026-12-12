@@ -27,7 +27,7 @@ export function emissionEnd(launch) {
   const day = d.getUTCDate();
   d.setUTCMonth(d.getUTCMonth() + 11, 0);
   d.setUTCDate(Math.min(day, d.getUTCDate()));
-  return d.getTime()/1000;
+  return requireTime(d.getTime()/1000);
 }
 
 export function linear(total, start, end, at) {
