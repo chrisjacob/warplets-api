@@ -21,7 +21,13 @@ const adapters = {
     check(typeof post.postId === 'string' && /^0x[a-f0-9]{40}$/.test(post.postId) &&
       post.postId.startsWith(parsed.id) && !Object.hasOwn(post, 'editIds'),
     'Require the complete matching cast hash.');
-    return ['farcaster:' + post.postId];
+    const aliases = ['farcaster:' + post.postId];
+    // Keep the full hash first for the stable rank tie key. A shortened URL
+    // must not resolve to two different casts even after a handle change.
+    if (parsed.id !== post.postId) {
+      aliases.push('farcaster-url:' + parsed.canonicalUrl, 'farcaster-prefix:' + post.authorId + '/' + parsed.id);
+    }
+    return aliases;
   },
 };
 

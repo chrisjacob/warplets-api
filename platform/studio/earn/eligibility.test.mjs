@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DAY, TOKEN } from '../economics.mjs';
+import { DAY, SUPPLY, TOKEN } from '../economics.mjs';
+import { capturePost } from './eligibility.mjs';
 import { EarnLedger, stakeEligible } from './cohort.mjs';
 import { address, fixtureWeek, stake, start, submission } from './fixtures.mjs';
 
@@ -77,6 +78,74 @@ test('global daily admission and edit-chain dedup extend across platforms, memes
   later.post.text = original.post.text;
   assert.throws(() => ledger.submit(later), /Duplicate/);
   ledger.submit(submission(31, { wallet: alice, at: next }));
+});
+
+test('Farcaster short links reserve the canonical URL, author prefix and full hash without changing the tie key', () => {
+  const ledger = new EarnLedger();
+  ledger.open(fixtureWeek());
+  const first = submission(1);
+  const canonical = capturePost(first.post, first.link, first.wallet, start);
+  first.post.url = 'https://warpcast.com/Fixture/0x00000000?utm_source=test';
+  const short = capturePost(first.post, first.link, first.wallet, start);
+  assert.equal(short.aliases[0], canonical.aliases[0]);
+  ledger.submit(first);
+  const linked = submission(2);
+  linked.post.url = 'https://farcaster.xyz/fixture/0x00000000';
+  const previous = ledger.checkpoint();
+  assert.throws(() => ledger.submit(linked), /Duplicate/);
+  linked.post.url = 'https://farcaster.xyz/renamed/0x00000000';
+  linked.link.authorId = linked.post.authorId = first.post.authorId;
+  assert.throws(() => ledger.submit(linked), /Duplicate/);
+  linked.post.url = 'https://farcaster.xyz/renamed/' + first.post.postId;
+  linked.post.postId = first.post.postId;
+  assert.throws(() => ledger.submit(linked), /Duplicate/);
+  assert.deepEqual(ledger.checkpoint(), previous);
+  // A genuinely different fully resolved cast can still be submitted.
+  ledger.submit(submission(2));
+  const copy = EarnLedger.replay(ledger.journal(), ledger.checkpoint());
+  assert.deepEqual(copy.checkpoint(), ledger.checkpoint());
+});
+
+test('submission rejects inconsistent prices and excess stake before consuming the post or UTC day', () => {
+  const ledger = new EarnLedger();
+  ledger.open(fixtureWeek());
+  const first = submission(1);
+  first.stake.units = SUPPLY - 100n * TOKEN;
+  ledger.submit(first);
+  const previous = ledger.checkpoint();
+  const second = submission(2);
+  second.stake.units = 10n * TOKEN;
+  second.stake.price.usd = '1.00';
+  assert.throws(() => ledger.submit(second), /source block/);
+  second.stake.price.blockId--;
+  assert.throws(() => ledger.submit(second), /same finalized slot/);
+  const corrected = submission(2);
+  corrected.stake.units++;
+  assert.throws(() => ledger.submit(corrected), /Aggregate stake/);
+  assert.deepEqual(ledger.checkpoint(), previous);
+  corrected.stake.units--;
+  ledger.submit(corrected);
+  assert.equal(ledger.checkpoint().count, previous.count + 1);
+});
+
+test('stake slots advance across weeks and a source block cannot be repriced at a later cut', () => {
+  const ledger = new EarnLedger();
+  ledger.open(fixtureWeek());
+  ledger.submit(submission(1));
+  const later = submission(2, { at: start + 1 });
+  later.stake.price.blockId = start;
+  later.stake.price.usd = '0.100000000000000001';
+  assert.throws(() => ledger.submit(later), /source block/);
+  later.stake.price.usd = '0.1';
+  ledger.submit(later);
+  const next = start + 7 * DAY;
+  ledger.open({ start: next, at: next });
+  const stale = submission(3, { at: next });
+  for (const slot of [start, start + 1]) {
+    stale.stake.slot = stale.cards.slot = stale.stake.price.blockId = slot;
+    assert.throws(() => ledger.submit(stale), /finalized stake slot/);
+  }
+  ledger.submit(submission(3, { at: next }));
 });
 
 test('capture the highest active minted Level at submission and ignore unactivated or completed levels', () => {

@@ -1,5 +1,5 @@
 import { freeze } from '../../ai-review/review-core.mjs';
-import { DAY, compare, emissionEnd, requireAmount, requireTime } from '../economics.mjs';
+import { DAY, SUPPLY, compare, emissionEnd, requireAmount, requireTime } from '../economics.mjs';
 import { digest, fields, id, integer, list, requireInput as check, walletKey } from '../access/validation.mjs';
 import { capturePost, highestLevel, stakeEligible } from './eligibility.mjs';
 import { calculateAwards, position, schedule, WEEK } from './awards.mjs';
@@ -37,6 +37,8 @@ export class EarnLedger {
   #days = new Set();
   #posts = new Set();
   #content = new Set();
+  #sourcePrices = new Map();
+  #stakeCut = { slot: 0 };
   #balances = new Map();
   #receipts = new Map();
   #journal = [];
@@ -129,6 +131,44 @@ export class EarnLedger {
     });
   }
 
+  // Called only after stakeEligible or calculateAwards validated every proof.
+  // The latter also enforces one proof per position and one price per meme.
+  // Stage all changes so a rejected proof cannot pin a new quote or use a slot.
+  #recordStakeCut(proofs) {
+    if (!proofs.length) return;
+    const { at, slot } = proofs[0];
+    const previous = this.#stakeCut;
+    check(slot > previous.slot || (slot === previous.slot && at === previous.at),
+      'Stale or inconsistent finalized stake slot.');
+    const cut = slot === previous.slot ? previous :
+      { at, slot, units: new Map(), totals: new Map(), prices: new Map() };
+    const totals = new Map();
+    const updates = [];
+    for (const { wallet, meme, price, units } of proofs) {
+      const source = [price.source, meme, price.blockId].join('/');
+      const [whole, fraction = ''] = price.usd.split('.');
+      const exact = BigInt(whole + fraction.padEnd(18, '0'));
+      check(!this.#sourcePrices.has(source) || this.#sourcePrices.get(source) === exact,
+        'Conflicting price for the same source block.');
+      const priceHash = digest(price);
+      check(!cut.prices.has(meme) || cut.prices.get(meme) === priceHash,
+        'Conflicting price evidence at the same finalized slot.');
+      const key = position(wallet, meme);
+      check(!cut.units.has(key) || cut.units.get(key) === units, 'Conflicting stake at the same finalized slot.');
+      const total = (totals.get(meme) ?? cut.totals.get(meme) ?? 0n) + (cut.units.has(key) ? 0n : units);
+      check(total <= SUPPLY, 'Aggregate stake exceeds token supply.');
+      totals.set(meme, total);
+      updates.push({ source, exact, meme, priceHash, key, units });
+    }
+    for (const row of updates) {
+      this.#sourcePrices.set(row.source, row.exact);
+      cut.prices.set(row.meme, row.priceHash);
+      cut.units.set(row.key, row.units);
+      cut.totals.set(row.meme, totals.get(row.meme));
+    }
+    this.#stakeCut = cut;
+  }
+
   submit(command) {
     return this.#record('submit', command, c => id(c.id), (c, admissionDigest) => {
       fields(c, ['id', 'wallet', 'meme', 'at', 'post', 'link', 'stake', 'cards']);
@@ -145,6 +185,7 @@ export class EarnLedger {
       const level = highestLevel(c.cards, c.wallet, c.at, c.stake.slot);
       const { at, wallet, meme } = c;
       const tie = digest(capture.aliases[0]);
+      this.#recordStakeCut([c.stake]);
       week.entries.set(c.id, { id: c.id, at, wallet, meme, level, capture, tie, admissionDigest });
       week.latestSubmissionSlot = Math.max(week.latestSubmissionSlot, c.stake.slot);
       this.#days.add(day);
@@ -238,6 +279,7 @@ export class EarnLedger {
         week.approval === c.reviewDigest && !week.pending, 'Too early or QA incomplete.');
       const allocation = calculateAwards(week, this.#memes, c.proofs, c.at);
       const settlementDigest = fingerprint([week.policy, week.approval, commandDigest, allocation]);
+      this.#recordStakeCut(c.proofs);
       for (const { meme, awards } of allocation.budgets) {
         for (const award of awards) {
           const key = position(award.wallet, meme);

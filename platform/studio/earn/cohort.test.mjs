@@ -203,6 +203,40 @@ test('reject impossible aggregate stake per meme and count each wallet once acro
   assert.equal(ledger.settle(args).winners.length, 4);
 });
 
+test('a failed cross-meme settlement cannot pin a quote or mutate another balance', () => {
+  const { ledger, args } = ready([
+    { entry: submission(1), raw: 80 }, { entry: submission(2, { meme: 'Y' }), raw: 70 },
+  ], { memes: [{ id: '10X', launch: start }, { id: 'Y', launch: start }] });
+  const before = ledger.checkpoint();
+  const bad = structuredClone(args);
+  bad.proofs[1].price.blockId = start;
+  bad.proofs[1].price.usd = '0.12';
+  assert.throws(() => ledger.settle(bad), /source block/);
+  assert.deepEqual(ledger.checkpoint(), before);
+  assert.equal(ledger.balance(address(1), '10X'), 0n);
+  args.proofs[0].price.usd = '0.11';
+  const receipt = ledger.settle(args);
+  assert.equal(receipt.winners.length, 2);
+  assert.equal(ledger.settle(args), receipt);
+  assert.deepEqual(EarnLedger.replay(ledger.journal(), ledger.checkpoint()).report(start), ledger.report(start));
+});
+
+test('overlapping weeks share one finalized stake cut at the same slot without double counting', () => {
+  const wallet = address(1);
+  const { ledger, args } = ready([{ entry: submission(1), raw: 80 }], {},
+    book => book.open({ start: close, at: close }));
+  const current = submission(2, { at: settleAt, wallet });
+  current.stake.units = SUPPLY;
+  ledger.submit(current);
+  assert.throws(() => ledger.settle(args), /Conflicting stake/);
+  assert.equal(ledger.balance(wallet, '10X'), 0n);
+  args.proofs[0].units = SUPPLY;
+  assert.equal(ledger.settle(args).winners.length, 1);
+  const extra = submission(3, { at: settleAt });
+  assert.throws(() => ledger.submit(extra), /Aggregate stake/);
+  assert.equal(ledger.balance(wallet, '10X') > 0n, true);
+});
+
 test('explicit v2 checkpoint rejects prior fixture histories before replay', () => {
   const { ledger } = ready();
   const checkpoint = ledger.checkpoint();
