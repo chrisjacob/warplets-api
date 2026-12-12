@@ -1,6 +1,7 @@
 type Entry = {wallet:string;committed:bigint;eligible:boolean};
-type Reference = {usdMicrosPerSol:bigint;observedAt:number};
-export function openingTerms(usdMicrosPerSol:bigint,observedAt:number):Readonly<Reference & {
+type Precision = {mantissa?:bigint;exponent?:number;rounded?:boolean};
+type Reference = {usdMicrosPerSol:bigint;observedAt:number} & Precision;
+export function openingTerms(usdMicrosPerSol:bigint,observedAt:number,reference?:Precision):Readonly<Reference & {
   minCommit:bigint;maxCommit:bigint;minRaise:bigint;maxRaise:bigint;
 }>;
 export function maximumRaise(commitments:bigint[],ceiling:bigint):bigint;

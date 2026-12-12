@@ -1,6 +1,6 @@
 // Reference producer only. The independent verifier never loads this module.
 import {settle} from '../presale.mjs';
-import {SOURCE, RESULT, lines, entry, header, encode, check} from './format.mjs';
+import {SOURCE, RESULT, PRECISE_RESULT, lines, entry, header, encode, check} from './format.mjs';
 
 function witness(rows, accepted) {
   if (!accepted) return [0, 0n];
@@ -31,9 +31,9 @@ export async function propose(buffers) {
     rows.push(row);
     prior = row.wallet;
   }
-  const {sale,cut,observedAt,usdMicrosPerSol} = metadata;
+  const {sale,cut,observedAt,usdMicrosPerSol,mantissa} = metadata;
   const {accepted,feasible,allocations} = settle(rows, metadata);
-  const out = [encode([RESULT,sale,cut,observedAt,usdMicrosPerSol,feasible,accepted,...witness(rows,accepted)])];
+  const out = [encode([mantissa?PRECISE_RESULT:RESULT,sale,cut,observedAt,mantissa??usdMicrosPerSol,feasible,accepted,...witness(rows,accepted)])];
   for (const [i,allocation] of allocations.entries()) {
     const {wallet,committed,accepted,refund,tokens} = allocation;
     check(wallet === rows[i].wallet, 'Reference allocations out of order');

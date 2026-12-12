@@ -5,13 +5,28 @@ const DIVISOR = 40n; // one percent of original supply = 1/40 of the sale
 export const TOKEN_CAP = SUPPLY / 100n;
 
 // Boundary accepts a previously validated SOL reference. No live feed or oracle confidence implied.
-export function openingTerms(usdMicrosPerSol, observedAt) {
+export function openingTerms(usdMicrosPerSol, observedAt, reference={}) {
   requireTime(observedAt);
   requireAmount(usdMicrosPerSol, true);
-  const usd = dollars => dollars * 1_000_000n * SOL;
-  const lower = dollars => (usd(dollars) + usdMicrosPerSol - 1n) / usdMicrosPerSol;
-  const upper = dollars => usd(dollars) / usdMicrosPerSol;
-  const terms = {usdMicrosPerSol, observedAt, minCommit: lower(10n), maxCommit: upper(10_000n),
+  // The original fixtures provide exact microdollars. When a Pyth mantissa is
+  // available preserve it through settlement. Round only the lamport limits.
+  const {mantissa,exponent,rounded}=reference;
+  const exact=mantissa!==undefined || exponent!==undefined;
+  let rate=usdMicrosPerSol, scale=1_000_000n;
+  if (exact) {
+    requireAmount(mantissa,true);
+    if (!Number.isInteger(exponent) || exponent < -18 || exponent > 18 || mantissa>=1n<<63n)
+      throw RangeError('Invalid source precision');
+    rate=mantissa*10n**BigInt(Math.max(0,exponent));
+    scale=10n**BigInt(Math.max(0,-exponent));
+    if ((rate*1_000_000n+scale/2n)/scale!==usdMicrosPerSol)
+      throw RangeError('Source price conflicts with displayed reference');
+  } else if (rounded) throw RangeError('Missing original price precision');
+  const usd = dollars => dollars * scale * SOL;
+  const lower = dollars => (usd(dollars) + rate - 1n) / rate;
+  const upper = dollars => usd(dollars) / rate;
+  const terms = {usdMicrosPerSol, observedAt,...(exact?{mantissa,exponent}:{}),
+    minCommit: lower(10n), maxCommit: upper(10_000n),
     minRaise: lower(4_000n), maxRaise: upper(40_000n)};
   if (terms.maxCommit < terms.minCommit || terms.maxRaise < terms.minRaise || terms.maxRaise >= 2n**64n) throw RangeError('Unrepresentable price');
   return Object.freeze(terms);
@@ -74,7 +89,7 @@ function proportional(rows, total) {
 // One finalized aggregate per wallet. Missing eligibility blocks settlement.
 // An explicit ineligible entry is fully refundable in this model.
 export function settle(entries, reference) {
-  const terms = openingTerms(reference.usdMicrosPerSol, reference.observedAt);
+  const terms = openingTerms(reference.usdMicrosPerSol, reference.observedAt, reference);
   const seen = new Set();
   const rows = entries.map(({wallet, committed, eligible}) => {
     if (typeof wallet !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(wallet) || seen.has(wallet))

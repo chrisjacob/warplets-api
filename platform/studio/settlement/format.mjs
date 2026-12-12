@@ -2,6 +2,8 @@
 // of the frozen source ledger, checked against an independently supplied hash.
 export const SOURCE = '10x-ledger-v1';
 export const RESULT = '10x-result-v1';
+export const PRECISE_SOURCE = '10x-ledger-v2';
+export const PRECISE_RESULT = '10x-result-v2';
 export const MAX_ROWS = 100_000;
 export const U64 = (1n << 64n) - 1n;
 export const encode = fields => fields.join('\t') + '\n';
@@ -23,10 +25,16 @@ export function identifier(text) {
 }
 
 export function header(fields, expected) {
-  check(fields[0] === expected && fields.length === (expected === SOURCE ? 5 : 9), 'Invalid header');
+  const precise=fields[0]===(expected===SOURCE?PRECISE_SOURCE:PRECISE_RESULT);
+  check((precise||fields[0]===expected) && fields.length === (expected === SOURCE ? 5 : 9), 'Invalid header');
   const sale = identifier(fields[1]);
   const cut = identifier(fields[2]);
   const observedAt = Number(natural(fields[3], 253370764799n));
+  if(precise) {
+    const mantissa=natural(fields[4],(1n<<63n)-1n);
+    check(mantissa>0n,'Missing opening rate');
+    return {sale,cut,observedAt,usdMicrosPerSol:(mantissa+50n)/100n,mantissa,exponent:-8};
+  }
   const usdMicrosPerSol = natural(fields[4]);
   check(usdMicrosPerSol > 0n, 'Missing opening rate');
   return {sale, cut, observedAt, usdMicrosPerSol};

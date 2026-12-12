@@ -1,14 +1,15 @@
 // One-pass, bounded independent verifier. Do not import the proposer or settle.
 // A successful review is evidence about arithmetic relative to a pinned input.
 import {createHash} from 'node:crypto';
-import {SOURCE, RESULT, U64, MAX_ROWS, lines, entry, header, encode, natural, check} from './format.mjs';
+import {SOURCE, RESULT, PRECISE_SOURCE, U64, MAX_ROWS, lines, entry, header, encode, natural, check} from './format.mjs';
 
 const SALE = 400_000_000n * 1_000_000_000n; // Nine decimal fixture.
 const SIZE = 40n; // One percent of supply is one fortieth of this sale.
 const min = (a,b) => a < b ? a : b;
 
-function terms(rate) {
-  const unit = 1_000_000_000_000_000n; // micros per USD times lamports per SOL
+function terms({mantissa,usdMicrosPerSol}) {
+  const rate=mantissa??usdMicrosPerSol;
+  const unit = mantissa?100_000_000_000_000_000n:1_000_000_000_000_000n;
   const down = dollars => dollars * unit / rate;
   const up = dollars => (dollars * unit + rate - 1n) / rate;
   const low = up(10n), high = down(10_000n), floor = up(4_000n), ceiling = down(40_000n);
@@ -37,7 +38,7 @@ function rounding(label) {
 
 function start(fields) {
   const metadata = header(fields, RESULT);
-  const bounds = terms(metadata.usdMicrosPerSol);
+  const bounds = terms(metadata);
   const feasible = natural(fields[5], bounds.ceiling);
   const accepted = natural(fields[6], bounds.ceiling);
   check(accepted === (feasible >= bounds.floor ? feasible : 0n), 'Wrong success decision');
@@ -62,7 +63,7 @@ export async function verify(buffers, expectedLedgerSha256) {
     manifest.update(encode(fields));
     if (!spec) {
       spec = start(fields);
-      ledger.update(encode([SOURCE,...fields.slice(1,5)]));
+      ledger.update(encode([spec.metadata.mantissa?PRECISE_SOURCE:SOURCE,...fields.slice(1,5)]));
       continue;
     }
     check(fields.length === 6, 'Invalid allocation row');

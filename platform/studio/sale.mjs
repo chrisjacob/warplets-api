@@ -66,9 +66,9 @@ export class Sale {
   #closed = null;
   #status = 'open';
 
-  constructor({saleId, opensAt, founding = false, usdMicrosPerSol, observedAt, noticeAt = null}) {
+  constructor({saleId, opensAt, founding = false, usdMicrosPerSol, observedAt, noticeAt = null, mantissa, exponent, rounded}) {
     requireTime(opensAt);
-    const terms = openingTerms(usdMicrosPerSol, observedAt);
+    const terms = openingTerms(usdMicrosPerSol, observedAt, {mantissa,exponent,rounded});
     check(typeof founding === 'boolean' && observedAt <= opensAt && opensAt-observedAt <= DAY, 'Invalid opening');
     const deadline = founding ? anniversary(opensAt) : requireTime(opensAt + 2*DAY);
     if (noticeAt !== null) check(founding && requireTime(noticeAt) >= opensAt && noticeAt < deadline,

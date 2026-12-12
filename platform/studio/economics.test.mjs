@@ -130,3 +130,27 @@ test('calendar months clamp in UTC, partial weeks and inactive spans conserve ea
 test('rejects an emission interval that cannot fit the supported UTC time domain',()=>{
   assert.throws(()=>emissionEnd(253370764799),/Invalid UTC/);
 });
+
+test('Pyth precision affects only the final integer rounding, never monetary caps through a display value',()=>{
+  for (const mantissa of [10_000_000_001n,10_000_000_049n,10_000_000_050n,10_000_000_099n,8_765_432_109n]) {
+    const rate={mantissa,exponent:-8};
+    const micros=(mantissa+50n)/100n;
+    const exact=openingTerms(micros,1,rate);
+    for(const [name,dollars,lower] of [
+      ['minCommit',10n,true],['maxCommit',10_000n,false],['minRaise',4000n,true],['maxRaise',40_000n,false],
+    ]) {
+      const delta=exact[name]*mantissa-dollars*SOL*100_000_000n;
+      assert.ok(lower?delta>=0n&&delta<mantissa:delta<=0n&&delta>-mantissa);
+    }
+    const rows=Array.from({length:50},(_,i)=>({wallet:'w'+i,eligible:true,committed:exact.maxCommit}));
+    assert.equal(settle(rows,exact).accepted,exact.maxRaise);
+    assert.throws(()=>settle([{...rows[0],committed:exact.minCommit-1n}],exact),/outside/);
+    assert.throws(()=>settle([{...rows[0],committed:exact.maxCommit+1n}],exact),/outside/);
+    assert.throws(()=>openingTerms(micros+1n,1,rate),/conflicts/);
+  }
+  assert.throws(()=>openingTerms(1n,1,{rounded:true}),/Missing/);
+  assert.throws(()=>openingTerms(1n,1,{mantissa:1n}),/precision/);
+  assert.throws(()=>openingTerms(1n,1,{exponent:-8}));
+  assert.throws(()=>openingTerms(1n,1,{mantissa:1n,exponent:19}));
+  assert.throws(()=>openingTerms(1n,1,{mantissa:1n<<63n,exponent:-8}));
+});

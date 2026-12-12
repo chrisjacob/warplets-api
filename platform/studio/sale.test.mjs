@@ -141,3 +141,13 @@ test('contradictory release evidence is never accepted and pending excess cannot
   sale.observe(event('refund',close,{wallet:'w0',amount:SOL}));
   assert.equal(sale.balance('w0',close).refundable,0n);
 });
+
+test('the exact opening observations survive until sale close, without rounding through UI microdollars',()=>{
+  const raw=10_000_000_050n;
+  const sale=seed(50,{...terms,mantissa:raw,exponent:-8,rounded:true,usdMicrosPerSol:100_000_001n},20n*SOL);
+  assert.equal(sale.terms.terms.mantissa,raw);
+  const expected=40_000n*100_000_000n*SOL/raw;
+  sale.observe(event('close',close),eligible);
+  assert.equal(sale.demand().accepted,expected);
+  assert.notEqual(expected,40_000n*1_000_000n*SOL/100_000_001n);
+});

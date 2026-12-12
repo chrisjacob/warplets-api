@@ -219,3 +219,19 @@ test('12,000-wallet reproducible fixture verifies in bounded chunks', async t =>
   assert.equal(report.accepted,400n*SOL);
   assert.equal(report.manifestSha256,'f7f44ba0bdf0f2f1d8ef8888f20d161bb74578286cbafd353c660a0f10151efd');
 });
+
+test('v2 price at 8 decimal places stays exact and version-bound in both proposer and verifier',async()=>{
+  const raw=10_000_000_050n;
+  const source=ledger(same(50,20n*SOL),raw).replace('10x-ledger-v1','10x-ledger-v2');
+  const result=await propose(chunks(source,2));
+  assert.ok(result.startsWith('10x-result-v2'));
+  const report=await verify(chunks(result,1),sha(source));
+  assert.equal(report.mantissa,raw);
+  assert.equal(report.exponent,-8);
+  assert.equal(report.accepted,40_000n*100_000_000n*SOL/raw);
+  const other=source.replace('10x-ledger-v2','10x-ledger-v1');
+  await assert.rejects(verify(bytes(result),sha(other)),/digest mismatch/);
+  await assert.rejects(verify(bytes(result.replace('10x-result-v2','10x-result-v1')),sha(source)));
+  await assert.rejects(propose(bytes(source.replace(String(raw),String(1n<<63n)))),/bound/);
+  await assert.rejects(propose(bytes(source.replace('ledger-v2','ledger-v3'))),/header/);
+});

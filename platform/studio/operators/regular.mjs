@@ -32,8 +32,8 @@ export class RegularRehearsal {
   #closed = false;
   #seen = new Map();
 
-  constructor({ saleId, opensAt, usdMicrosPerSol, observedAt, latestIndex }) {
-    this.#sale = new Sale({ saleId: id(saleId), opensAt, usdMicrosPerSol, observedAt });
+  constructor({ saleId, opensAt, usdMicrosPerSol, observedAt, latestIndex, mantissa, exponent, rounded }) {
+    this.#sale = new Sale({ saleId: id(saleId), opensAt, usdMicrosPerSol, observedAt, mantissa, exponent, rounded });
     this.#latestIndex = integer(latestIndex, 1);
     this.#at = opensAt;
     this.#db = new DatabaseSync(':memory:');
