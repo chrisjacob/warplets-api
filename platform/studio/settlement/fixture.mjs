@@ -29,6 +29,7 @@ export async function closedSale(mint=label(3000),saleId='regular',participants)
     new RegularRehearsal({...price,saleId,opensAt,latestIndex:5});
   let next=0;
   const funding=[];
+  const first=500_000_010, last=first+1;
   const record=(kind,at,data)=>{
     const event={saleId,eventId:'step'+next++,expectedVersion:operator.version,kind,at,...data};
     if (['deposit','withdraw','close'].includes(kind)) funding.push(structuredClone(event));
@@ -46,19 +47,19 @@ export async function closedSale(mint=label(3000),saleId='regular',participants)
     if (founding) {
       notice=record('import',publishedAt,{entries:orders.map(({wallet})=>entry(wallet))});
     } else {
-      record('observe',opensAt,cut(10,[asset]));
-      record('snapshot',opensAt,{slot:10,histories,evidence:'fixture'});
+      record('observe',opensAt,cut(first,[asset]));
+      record('snapshot',opensAt,{slot:first,histories,evidence:'fixture'});
     }
-    for (const order of orders) record('deposit',opensAt,{slot:10,...order});
-    if (!founding) record('observe',closedAt,cut(11,[asset]));
-    const {accessDigest}=record('close',closedAt,{slot:11,eventId:closeId});
+    for (const order of orders) record('deposit',opensAt,{slot:first,...order});
+    if (!founding) record('observe',closedAt,cut(last,[asset]));
+    const {accessDigest}=record('close',closedAt,{slot:last,eventId:closeId});
     const source=encode([PRECISE_SOURCE,saleId,closeId,price.observedAt,price.mantissa])+
       orders.sort((a,b)=>compare(a.wallet,b.wallet)).map(({wallet,amount})=>encode([wallet,amount,1])).join('');
     const {fundingDigest}=fundingBook(funding,operator.terms);
     const pins={saleId,opensAt,closeId,accessDigest,fundingDigest,registrySha256,envelopeSha256:price.envelopeSha256,
       ledgerSha256:sha(source),mint,...(founding?{noticeDigest:notice.noticeDigest}:{})};
     const manifest=Buffer.from(await propose([Buffer.from(source)]));
-    return {operator,opening,source,pins,manifest};
+    return {operator,opening,source,pins,manifest,funding};
   } catch(error) {
     operator.dispose();
     throw error;

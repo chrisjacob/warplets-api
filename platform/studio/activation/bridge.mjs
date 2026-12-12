@@ -2,11 +2,12 @@
 // The VM establishes landing. Signature checks alone cannot establish finality.
 import assert from 'node:assert/strict';
 import {createInterface} from 'node:readline';
-import {movement} from './movement.mjs';
+import {movementBatch} from './movement.mjs';
 export {movement} from './movement.mjs';
 import {digest,fields,walletKey} from '../access/validation.mjs';
 import {closedSale,launch} from '../settlement/fixture.mjs';
-import {reviewClose} from '../settlement/clearance.mjs';
+import {reviewClose,reviewRefunds} from '../settlement/clearance.mjs';
+import {refundDigest} from '../settlement/refunds.mjs';
 import {allocations} from '../vesting/allocations.mjs';
 import {buildPlan} from '../vesting/tree.mjs';
 import {SOL,RESERVES} from '../economics.mjs';
@@ -18,28 +19,28 @@ import {vestedPin} from './community/scenario.mjs';
 const total=1090n*SOL;
 
 async function exercise(receive,send) {
-  const {mint,creator,escrow,saleId,deposits,reserveOwners}=await receive();
+  const {mint,creator,escrow,saleId,roster,deposits,depositPin,reserveOwners}=await receive();
   fields(reserveOwners,['cards','stake','earn']);
   const authorities=Object.values(reserveOwners).map(walletKey);
   assert.equal(deposits.length,100);
-  const wallets=deposits.map(d=>walletKey(d.wallet));
+  const wallets=roster.map(walletKey);
   assert.equal(new Set([walletKey(mint),walletKey(creator),walletKey(escrow),...wallets,...authorities]).size,106);
   const signatures=new Set();
-  for(const [i,{wallet,packet}] of deposits.entries())
-    movement(packet,wallet,escrow,wallet,(i<10?100n:1n)*SOL,signatures);
-
-  const {operator,opening,manifest,pins}=await closedSale(mint,saleId,wallets);
+  const {operator,opening,manifest,pins,funding}=await closedSale(mint,saleId,wallets);
   try {
+    movementBatch(funding.slice(0,-1),deposits,{escrow,sponsor:creator,pin:depositPin},signatures);
     const review=await reviewClose(operator,opening,[manifest],pins);
     const accepted=BigInt(review.quote);
     assert.equal(accepted,120n*SOL);
     assert.equal(operator.demand().current,total);
     assert.equal(BigInt(review.refunds)+accepted,total);
-    const closePin=digest(['10x.cycle.v2',mint,creator,escrow,reserveOwners,review.reviewDigest,[...signatures]]);
+    const closePin=digest(['10x.cycle.v3',mint,creator,escrow,reserveOwners,review.reviewDigest,depositPin]);
     send({closePin,accepted:String(accepted),closedAt:review.closedAt});
     const result=await receive();
     assert.equal(result.closePin,closePin);
-    let plan=null,market=null;
+    const returns=[];
+    const reconcile=()=>reviewRefunds(operator,opening,[manifest],pins,refundDigest(pins.fundingDigest,returns));
+    let plan=null,market=null,refundReview;
     if(result.outcome==='activated') {
       // A v1 summary alone cannot distinguish an escrow-funded transaction
       // from a standalone activation. Replay the packet against this book.
@@ -68,7 +69,12 @@ async function exercise(receive,send) {
       assert.equal(result.outcome,'rolled-back');
       assert.equal(result.noPool,true);
       assert.equal(result.held,String(total));
-      operator.observe({saleId,kind:'recover',at:launch,eventId:'recovered',finalized:true,noPool:true,recovered:accepted});
+      const recovery={saleId,kind:'recover',at:launch,eventId:'recovered',finalized:true,noPool:true,recovered:accepted};
+      returns.push(recovery);
+      operator.observe(recovery);
+      const initial=await reconcile();
+      assert.equal(initial.outcome,'recovered');
+      assert.equal(initial.outstanding,result.held);
     }
     const refunds=[];
     for(const wallet of wallets) {
@@ -84,17 +90,24 @@ async function exercise(receive,send) {
     let returned=0n,distributed=0n,last=launch;
     const observe=(signature,kind,at,wallet,amount)=>{
       const event={saleId,eventId:digest([releasePin,signature]),kind,at,wallet,amount};
+      if (kind==='refund') returns.push(event);
       const receipt=operator.observe(event);
       assert.equal(operator.observe(event),receipt);
       assert.equal(receipt.sale.delta,amount);
     };
-    for (const [i,row] of refunds.entries()) {
-      const amount=BigInt(row.amount);
-      const signature=movement(paid.refunds[i],escrow,row.wallet,creator,amount,signatures);
-      observe(signature,'refund',launch,row.wallet,amount);
+    const expected=refunds.map(({wallet,amount})=>({kind:'refund',wallet,amount:BigInt(amount),
+      at:launch,slot:review.closedSlot+1}));
+    const transfers=movementBatch(expected,paid.refunds,{escrow,sponsor:creator,pin:paid.refundPin},signatures);
+    for (const [i,{wallet,amount}] of expected.entries()) {
+      observe(transfers[i],'refund',launch,wallet,amount);
       returned+=amount;
     }
     assert.equal(returned,plan?total-accepted:total);
+    if (!plan) {
+      refundReview=await reconcile();
+      assert.ok(refundReview.complete && refundReview.paid===result.held && refundReview.outstanding==='0');
+    }
+    const evidence=digest(['10x.cycle.returns.v1',releasePin,paid.refundPin,refundReview?.reviewDigest??null]);
     for (const {signature,wallet,at,amount,claimed,distributionPaid,balance} of paid.claims) {
       // Eligibility continues after the last vesting second. Sale enforces
       // chronology and the remaining entitlement, with no extra claim cliff.
@@ -113,7 +126,7 @@ async function exercise(receive,send) {
       assert.equal(row.refundable+row.pendingRefund+row.claimable,0n);
       assert.equal(row.claimed,row.tokens);
     }
-    send({saleId,outcome:result.outcome,deposits:deposits.length,refunds:refunds.length,
+    send({saleId,outcome:result.outcome,evidence,refundReview,deposits:deposits.length,refunds:refunds.length,
       returned:String(returned),claims:paid.claims.length,distributed:String(distributed),
       ...(market?{market,vestedPin:vestedPin({mint,releasePin,market,reserveOwners,claims:paid.claims})}:{}),
       simulated:true,executable:false,custodyVerified:false});

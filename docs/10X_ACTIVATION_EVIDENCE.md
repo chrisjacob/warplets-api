@@ -68,7 +68,7 @@ This path exercises the same 100-wallet bid distribution after three days and re
 
 ## Single-mint payment, lock and release
 
-[Local VM](../platform/studio/activation/cycle.py) and [private book](../platform/studio/activation/bridge.mjs) use a fresh synthetic market per case. Run from the repository root with the same pinned DAMM images, [Rewards image](../platform/studio/claims/pins.json), optional Card/market SDK dependencies and isolated solders 0.29.0 environment. No RPC calls or exported key material. The command keeps accounts in memory. It runs the earlier native Presale Vault tests before the new cases.
+[Local VM](../platform/studio/activation/cycle.py) and [private book](../platform/studio/activation/bridge.mjs) use a fresh synthetic market per case. Run from the repository root with the same pinned DAMM images, [Rewards image](../platform/studio/claims/pins.json), optional Card/market SDK dependencies and isolated solders 0.29.0 environment. No RPC calls or exported key material. The command keeps accounts in memory. The full VM suite runs the earlier native Presale Vault tests separately.
 
 ```powershell
 node --no-addons --test platform/studio/activation/movement.probe.mjs
@@ -76,6 +76,8 @@ node --no-addons --test platform/studio/activation/movement.probe.mjs
 ```
 
 The new test substitutes an ordinary synthetic system account for the missing capped escrow. One hundred disposable wallets send 1,090 SOL to it in the VM. The book verifies each signed transfer and checks the complete founder or regular access cut, signed synthetic price and allocation commitment. The VM then signs a single transaction for exactly 120 SOL from that account to the creator, wrapping, creating the 400M-token DAMM pool and permanently locking the initial position. The three signers are the synthetic treasury, creator and position mint. The creator covers fees and rent. The instruction prefix is mandatory for this exercise. The book rechecks the original packet against the treasury that received the deposits. A standalone receipt cannot substitute for these bytes.
+
+The VM fixes the bidder roster before signing and retains the ordered signature, slot and time digest of each batch. The private book checks the complete packet sequence against that roster and the reviewed funding history. The VM compares the exact refund list with its original roster before simulated payouts and checks source, destination and fee payer deltas. The rollback path verifies the original manifest before payments and again at zero outstanding balance. The [failed-sale case](../platform/studio/settlement/transfers/README.md) exercises a separate deadline failure after Card eligibility changes. The two tests use distinct trusted local logs. Neither authenticates an external source.
 
 | Simulated branch | What happened |
 | --- | --- |

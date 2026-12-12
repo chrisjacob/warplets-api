@@ -12,11 +12,11 @@ from solders.keypair import Keypair
 from solders.pubkey import Pubkey
 from solders.system_program import transfer, TransferParams
 from solders.token import ID as TOKEN
-from solders.transaction_metadata import FailedTransactionMetadata
 
 HERE = Path(__file__).resolve().parent
 lab = run_path(str(HERE.parent / "meteora" / "replay" / "replay.py"))
 vesting = run_path(str(HERE.parent / "vesting" / "distribution.py"))
+Payments = run_path(str(HERE / "payments.py"))["Payments"]
 activate = run_path(str(HERE / "pool.py"))["activate"]
 Market, SOL, START, ALLOCATION = (lab[k] for k in ("Market", "SOL", "START", "ALLOCATION"))
 send, account, ata, meta = (vesting[k] for k in ("send", "account", "ata", "meta"))
@@ -32,16 +32,6 @@ def request(pipe, row):
 
 def instruction(source, destination, amount):
     return transfer(TransferParams(from_pubkey=source, to_pubkey=destination, lamports=amount))
-
-
-def payment(market, source, destination, amount, payer):
-    vm = market.vm
-    before = vm.get_balance(destination) or 0
-    tx, _ = send(vm, [instruction(source, destination, amount)], payer, market.signers)
-    assert vm.get_balance(destination) == before + amount
-    duplicate = vm.send_transaction(tx)
-    assert isinstance(duplicate, FailedTransactionMetadata) and "AlreadyProcessed" in str(duplicate.err())
-    return b64encode(bytes(tx)).decode("ascii")
 
 
 def funding(source, destination, amount):
@@ -79,17 +69,19 @@ def exercise(codec, pipe, sale, failure=False, community=False):
     reserve_keys = {name: Keypair() for name in ("cards", "stake", "earn")}
     owners = {name: key.pubkey() for name, key in reserve_keys.items()}
     market.signers.update({key.pubkey(): key for key in [treasury, *keys, *reserve_keys.values()]})
-    deposits = []
+    roster = [str(key.pubkey()) for key in keys]
+    deposits = Payments(market.vm, market.signers)
+    deposits.at(500000010, opens)
     for i, key in enumerate(keys):
         owner = key.pubkey()
         market.vm.airdrop(owner, 105 * SOL)
         cost = (100 if i < 10 else 1) * SOL
-        wire = payment(market, owner, escrow, cost, owner)
-        deposits.append(dict(wallet=str(owner), packet=wire))
+        deposits.pay(owner, escrow, cost, owner)
     assert market.vm.get_balance(escrow) == 1090 * SOL
-    market.time(START - 60)
+    deposits.at(500000011, START - 60)
     close = request(pipe, dict(mint=str(mint), creator=str(admin), escrow=str(escrow),
-                               saleId=sale, deposits=deposits, reserveOwners={k: str(v) for k, v in owners.items()}))
+                               saleId=sale, roster=roster, deposits=deposits.observations, depositPin=deposits.pin(),
+                               reserveOwners={k: str(v) for k, v in owners.items()}))
     assert close["closedAt"] == START - 60 and int(close["accepted"]) == 120 * SOL
     print("reviewed", sale, "100 deposits, 1090 SOL in custody")
     result = activate(lab, market, sale, funding(escrow, admin, int(close["accepted"])), failure)
@@ -103,10 +95,15 @@ def exercise(codec, pipe, sale, failure=False, community=False):
         assert result["receipt"]["mint"] == str(mint)
         observation = dict(outcome="activated", **result)
     release = request(pipe, dict(closePin=close["closePin"], **observation))
-    refunds = []
-    for row in release["refunds"]:
+    payouts = Payments(market.vm, market.signers)
+    payouts.at(500000012, START)
+    refunds = release["refunds"]
+    # Check the private book against the original roster before VM payment.
+    expected = [(100 if i < 10 else 1) * SOL for i in range(100)] if failure else [97 * SOL] * 10
+    assert refunds == [dict(wallet=roster[i], amount=str(n)) for i, n in enumerate(expected)]
+    for row in refunds:
         wallet = Pubkey.from_string(row["wallet"])
-        refunds.append(payment(market, escrow, wallet, int(row["amount"]), admin))
+        payouts.pay(escrow, wallet, int(row["amount"]), admin)
     assert not market.vm.get_balance(escrow)
     claims = []
     if failure:
@@ -147,7 +144,11 @@ def exercise(codec, pipe, sale, failure=False, community=False):
         assert remaining_pool + purchased + ALLOCATION + sum(v for _, v in reserves.values()) == 10**18
         print("100 claimants, packet", max(d.sizes), "CU", min(d.costs), max(d.costs),
               "reserve accounts 100M/50M/50M, issuer 0")
-    verified = request(pipe, dict(releasePin=release["releasePin"], refunds=refunds, claims=claims))
+    verified = request(pipe, dict(releasePin=release["releasePin"], refunds=payouts.observations,
+                                  refundPin=payouts.pin(), claims=claims))
+    if failure:
+        assert verified["refundReview"]["complete"] and verified["refundReview"]["outstanding"] == "0"
+        assert int(verified["refundReview"]["paid"]) == held
     assert int(verified["returned"]) == held and not verified["executable"] and not verified["custodyVerified"]
     assert int(verified["distributed"]) == (0 if failure else ALLOCATION)
     reference = verified.pop("market", None)
