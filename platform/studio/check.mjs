@@ -26,7 +26,8 @@ function units(dir) {
 const probes=[
   'activation/movement.probe.mjs','burn/sdk.probe.mjs','cards/probes/sdk.probe.mjs','cards/verified-draw.spec.mjs',
   'cards/integration/journal.spec.mjs','cards/recovery/replay.spec.mjs',
-  'claims/batch/batch.probe.mjs','farcaster/authorship.probe.mjs','meteora/sdk.probe.mjs',
+  'claims/batch/batch.probe.mjs','claims/batch/roster/roster.probe.mjs',
+  'farcaster/authorship.probe.mjs','meteora/sdk.probe.mjs',
   'meteora/schedule/schedules.probe.mjs','oracle/addresses.probe.mjs','vesting/tree.probe.mjs',
 ];
 const files=mode==='core'?units(root).sort():probes;

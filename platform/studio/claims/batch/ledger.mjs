@@ -1,11 +1,26 @@
-// One local projection per full meme roster. The caller must supply trusted
-// account observations. This class cannot authenticate a signer or send a claim.
+// Fixed-roster fixture only. Replacing it after a mint discards prior funding.
+// Use roster/ for changing membership or multiple distributions in a cut.
 import { fields, id, integer, list, requireInput as check } from '../../access/validation.mjs';
 import { requireAmount, requireTime } from '../../economics.mjs';
 import { follows } from '../../rewards/book.mjs';
 import { accountsFor, buildTree, claimFor, verifyProof } from './tree.mjs';
 
 export class BatchLedger {
+  #history;
+  constructor(book, config) {
+    this.#history = new FundingHistory(book, config, ({ at }) => this.preview(at));
+    for (const asset of list(config.assets, 1000)) this.#history.include(asset);
+  }
+  preview(at) { return buildTree(this.#history.increments(at)); }
+  register(r) { return this.#history.register(r); }
+  counters(...args) { return this.#history.counters(...args); }
+  accept(r) { return this.#history.accept(r); }
+}
+
+// Shared internal accounting. The enclosing projection selects a trusted
+// local tree. Observers supply evidence only. Neither path signs or sends.
+export class FundingHistory {
+  #select;
   #book;
   #meme;
   #mint;
@@ -15,15 +30,17 @@ export class BatchLedger {
   #seen = new Set();
   #cursor = { at: 0, slot: 0, order: 0 };
 
-  constructor(book, { meme, mint, authority, assets }) {
+  constructor(book, { meme, mint, authority }, select) {
     this.#book = book;
+    this.#select = select;
     this.#meme = id(meme);
     this.#mint = id(mint);
     this.#authority = id(authority);
-    for (const asset of list(assets, 1000)) {
-      check(!this.#cards.has(id(asset)), 'Duplicate Card');
-      this.#cards.set(asset, { funded: 0n, paid: 0n });
-    }
+  }
+
+  include(asset) {
+    check(!this.#cards.has(id(asset)), 'Duplicate Card');
+    this.#cards.set(asset, { funded: 0n, paid: 0n });
   }
 
   #sequence({ at, slot, order }) {
@@ -34,7 +51,7 @@ export class BatchLedger {
 
   // Rebuild only during explicit local registration or inspection. Outstanding
   // balances stay with their original distribution, including after transfer.
-  preview(at) {
+  increments(at) {
     check(requireTime(at) >= this.#cursor.at, 'Stale cut');
     const increments = [];
     let earned = 0n;
@@ -47,7 +64,7 @@ export class BatchLedger {
     }
     check(earned === this.#book.audit(this.#meme, at).cards.earned, 'Incomplete funded roster');
     check(increments.length > 0, 'No new allocation');
-    return buildTree(increments);
+    return increments;
   }
 
   register(observation) {
@@ -58,16 +75,32 @@ export class BatchLedger {
     const { distribution, vault } = accountsFor(this.#mint, this.#authority, r.seed);
     check(r.mint === this.#mint && r.authority === this.#authority && r.distribution === distribution &&
       r.vault === vault, 'Unexpected funding accounts');
-    const { root, total, leaves } = this.preview(r.at);
+    const { root, total, leaves } = this.#select(r);
     check(r.root === root && r.total === total && r.balance === total && r.claimed === 0n,
       'Wrong root or incremental funding');
     const allocations = new Map();
+    let allocated = 0n;
     for (const { assetId, amount } of leaves) {
-      this.#cards.get(assetId).funded += amount;
+      const card = this.#cards.get(assetId);
+      const state = this.#book.cardBalance(this.#meme, assetId, r.at);
+      check(card && !allocations.has(assetId) && state.paid === card.paid && state.earned >= card.funded + amount,
+        'Reconcile Card history');
       allocations.set(assetId, { amount, paid: 0n });
+      allocated += requireAmount(amount, true);
     }
+    check(allocated === requireAmount(total, true), 'Invalid distribution total');
+    for (const [assetId, { amount }] of allocations) this.#cards.get(assetId).funded += amount;
     this.#distributions.set(distribution, { root, vault, total, paid: 0n, allocations });
     this.#cursor = next;
+  }
+
+  totals() {
+    let funded = 0n, paid = 0n;
+    for (const dist of this.#distributions.values()) {
+      funded += dist.total;
+      paid += dist.paid;
+    }
+    return { funded, paid };
   }
 
   counters(distribution, assetId) {

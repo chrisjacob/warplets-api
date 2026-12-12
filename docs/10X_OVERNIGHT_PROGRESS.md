@@ -43,3 +43,7 @@ ac518d73 verified remotely. [Founding campaign](../platform/studio/activation/co
 ### Shared token verification · 03:27
 
 c75631d6 verified remotely. Signed SPL transfer verification now independently checks payer, program and account permissions, mint state and exact debit/credit. Stake tests 7/7. Existing stake VM reconciled 18 observations, with one rounding atom and interrupted-write recovery. Neither local verification nor successful signature validation establishes custody. Next validate the ten-collection funding reference and the full campaign.
+
+### Changing Card inventory · 03:27
+
+2cd40f52 verified remotely. [Roster projection](../platform/studio/claims/batch/roster/README.md) prevents a fresh fixed ledger from being used to reissue historical funding. Fixed and variable batch tests passed 11/11 including 10,000 historical positions across ten roots, delayed admission and recovery of a partially registered cut. Signed single-collection v0 compatibility passed 2,001 payouts. The variable ledger is in memory. Trust pins and funding are external. Next checkpoint the successful same-mint campaign and review the main integration risks.
