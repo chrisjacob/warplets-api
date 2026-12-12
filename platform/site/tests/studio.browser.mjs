@@ -127,6 +127,10 @@ test('studio responsive routes, quote controls, eligibility and message-only aut
         await slider.press('End');
         await slider.press('ArrowLeft');
         await page.getByText('9.9% fee',{exact:true}).waitFor();
+        await panel.getByText('Price impact excluding fees',{exact:true}).waitFor();
+        await input.fill('0.000000002');
+        await panel.getByText(/rounding raises the effective fee from 9.9% to 50%/).waitFor();
+        await input.fill('1');
         await page.getByText(/quote expired/).waitFor();
         await page.getByRole('button',{name:'Play 90-second simulation'}).click();
         await page.getByRole('button',{name:'Stop simulation'}).click();
@@ -140,6 +144,11 @@ test('studio responsive routes, quote controls, eligibility and message-only aut
         await panel.getByText('16s',{exact:true}).waitFor();
         await change.selectOption('exact-finish');
         await page.getByText('1% fee',{exact:true}).waitFor();
+        await panel.getByText(/Stopped before sending/).waitFor();
+        assert.equal(await panel.getByText('Local fee ceiling',{exact:true}).locator('..').locator('dd').innerText(),'1%');
+        await latency.selectOption('pending');
+        await panel.getByText(/A second trade could fill too/).waitFor();
+        assert.doesNotMatch(await panel.locator('.simulation-outcome').innerText(),/Stopped|Review a new quote/);
         await latency.selectOption('competition');
         await page.getByText(/falls below the original minimum/).waitFor();
         await latency.selectOption('unknown');

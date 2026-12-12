@@ -127,7 +127,9 @@ const outcomes:Record<string,string>={
   'within-limits':'The example stays within the original limits.',
   'no-wallet-consent':'Stopped. The simulated wallet declined.',
   'fee-ceiling':'Stopped. The fee exceeds the original limit.',
-  'stale-quote':'Stopped. The quote expired. Review a new quote.',
+  'stale-quote':'Stopped before sending. The quote expired. Review a new quote.',
+  'stale-observation':'Stopped before sending. Current pool and block height evidence is missing.',
+  'unconfirmed-after-expiry':'Status unknown after sending. Quote expiry cannot cancel the transaction. Check the original signature before signing again. A second trade could fill too.',
   'expired-blockhash':'Stopped. The blockhash expired before submission.',
   'minimum-output':'Stopped. The new output falls below the original minimum.',
   'unconfirmed':'Status unknown. Check the original transaction before any retry.',
@@ -179,6 +181,9 @@ function Trading({reserve}:{reserve:bigint|null}) {
   const result=quote?rehearseBuy(quote,scenario,ack):null;
   const ceiling=second===90?1n:90n;
   const blocked=quote&&quote.feeLamports*100n>ceiling*quote.spendLamports;
+  // Explain rounding of at least one basis point even below the enforced local limit.
+  const rounded=quote&&10000n*(quote.feeLamports*quote.feeDenominator-quote.spendLamports*quote.feeNumerator)
+    >=quote.spendLamports*quote.feeDenominator;
   return <section id="trading" className="split block">
     <div><p className="kicker">Public launch simulator</p><h2>The first 90 seconds.</h2>
       <p>Explore the proposed fee drop from 90% to 1%. The default shows normal trading after launch protection. Earlier purchases can cost substantially more.</p>
@@ -212,7 +217,8 @@ function Trading({reserve}:{reserve:bigint|null}) {
         <option value="competition">Another buy · 6 SOL</option>
         <option value="decline">Wallet declines</option>
         <option value="expired">Expired blockhash</option>
-        <option value="congestion">Network delay · 16s</option>
+        <option value="congestion">Delay before send · 16s</option>
+        <option value="pending">No confirmation at 16s · sent at 0.5s</option>
         <option value="unknown">Lost response after send</option>
       </select>
     </div>
@@ -221,15 +227,16 @@ function Trading({reserve}:{reserve:bigint|null}) {
         {blocked&&<p className="rounding" role="alert">{quote.feeNumerator*100n>ceiling*quote.feeDenominator?
           'Blocked. The scheduled rate is above the '+String(ceiling)+'% limit.':
           'Blocked. Whole-lamport rounding takes this fee above the '+String(ceiling)+'% limit.'}</p>}
+        {rounded&&!blocked&&<p className="rounding">Whole-lamport rounding raises the effective fee from {fixed(quote.feePercent,7)}% to {fixed(quote.effectiveFeePercent,6)}% on this amount.</p>}
         {result&&!blocked&&<p className="simulation-outcome">{outcomes[result.status]??'Simulation unavailable. No transaction.'}</p>}
         <Facts items={[
-          ['Scheduled rate',fixed(quote.feePercent,7)+'%'],
+          ['Scheduled rate',fixed(quote.feePercent,7)+'%'],['Local fee ceiling',String(ceiling)+'%'],
           ['Next drop',quote.nextStepSeconds===null?'Finished':quote.nextStepSeconds+'s'],
           ['Protection left',quote.remainingSeconds+'s'],['Trading fee',units(quote.feeLamports,9)+' SOL'],
           ['Net spend',units(quote.netLamports,9)+' SOL'],['Market FDV',units(quote.marketFdvLamports,9)+' SOL'],
           ['Original entry FDV with fee',units(quote.entryFdvLamports,9)+' SOL'],
           ['Original expected $10X',units(quote.expectedUnits,9)],['Minimum $10X',units(quote.minimumUnits,9)],
-          ['Original price impact',fixed(quote.impactPercent,6)+'%'],
+          ['Price impact excluding fees',fixed(quote.impactPercent,6)+'%'],
           ['Scenario delay',(result!.delayMs/1000)+'s'],
           ['Example quote age',result?.expiryMs?(result.delayMs/1000)+'s':'Unavailable'],
           ['Example validity',result?.expiryMs?result.expiryMs/1000+'s':'No valid quote'],['Transaction','Disabled'],
@@ -239,7 +246,7 @@ function Trading({reserve}:{reserve:bigint|null}) {
           <Facts items={[['Rechecked $10X',units(result.expectedUnits,9)],
             ['Rechecked entry FDV with fee',units(entryFdv(amount,result.expectedUnits),9)+' SOL']]}/>
         </>}
-        <p className="small">Each example starts at the beginning of the displayed second with fixed reserves. The headline includes lamport rounding and rounds up to six decimal places. Entry FDV uses total spend divided by tokens received, multiplied by the original supply. Network costs are excluded. No live quote or trade.</p></>:<>
+        <p className="small">Each example starts at the beginning of the displayed second with fixed reserves. The headline includes lamport rounding and rounds up to six decimal places. Entry FDV uses total spend divided by tokens received, multiplied by the original supply. Price impact compares the net spend with the pool price before the trade. The fee ceiling and timer only govern local review. Network costs are excluded. No live quote or trade.</p></>:<>
         <h3>{noNet?'100% fee':fixed(rate.feePercent,7)+'% scheduled'}</h3>
         <p id="quote-error" role="alert" className="rounding">{noNet?
           'Blocked. Rounding takes the entire spend as a fee. No tokens would be received.':

@@ -86,7 +86,7 @@ test('An explicit ceiling, separate high-fee acknowledgement and mock wallet con
   const plan = review(protection);
   assert.throws(() => plan.recheck(m,m.observedMs,false), /consent/);
   assert.throws(() => plan.recheck(m,m.observedMs,true), /review-closed/);
-  assert.equal(review(protection).recheck(m,m.observedMs,true).executable, false);
+  assert.equal(review(protection).recheck({...m,contextSlot:1235},m.observedMs,true).executable, false);
   const end = pool();
   assert.equal(previewBuy({...spend, schedule:'sdk'}).feePercent, 1.000008);
   assert.throws(() => reviewBuy({...end, schedule:'sdk'}, request, end.observedMs), /fee-ceiling/);
@@ -110,10 +110,33 @@ test('Stale inputs, quote changes and blockhash expiry fail without widening the
   assert.throws(() => fresh().recheck({...m, tokenReserveUnits:1n}, now, true), /conflicting-slot/);
   const next = {...m, contextSlot:1235, blockHeight:803};
   assert.throws(() => fresh().recheck({...next, blockHeight:804}, now, true), /expired-blockhash/);
-  assert.equal(intent.recheck(next, now + 949, true).quoteAgeMs, 949);
+  assert.equal(intent.recheck({...next, observedMs:now+949}, now + 949, true).quoteAgeMs, 949);
   assert.throws(() => intent.recheck(m, now + 949, true), /regressed/);
   const normal = pool();
   assert.throws(() => reviewBuy(normal, request, normal.observedMs + 15_000), /stale/);
+});
+
+test('An unexpired quote cannot substitute for a fresh wallet, submission or inclusion observation', () => {
+  const m = pool();
+  const now = m.observedMs;
+  const fresh = () => reviewBuy(m, {...request,lastValidBlockHeight:m.blockHeight}, now);
+  const last = now + 14_999;
+  for (const [current,at] of [
+    [m,now], [m,last], [{...m,contextSlot:1235,observedMs:now+1},last],
+  ]) {
+    const review = fresh();
+    assert.throws(() => review.recheck(current,at,true), /stale-observation/);
+    assert.throws(() => review.recheck({...m,observedMs:last},last,true), /review-closed/);
+  }
+  const review = fresh();
+  // A fresh read can report the same slot and an inclusive last-valid height.
+  const wallet = {...m,observedMs:now+20};
+  assert.equal(review.recheck(wallet,now+20,true).quoteAgeMs,20);
+  assert.throws(() => review.recheck(wallet,now+21,true), /stale-observation/);
+  const live = fresh();
+  assert.equal(live.recheck({...m,observedMs:last},last,true).quoteAgeMs,14_999);
+  assert.equal(live.recheck({...m,contextSlot:1235,observedMs:last},last,true).contextSlot,1235);
+  assert.throws(() => live.recheck({...m,contextSlot:1235,observedMs:last+1},last+1,true), /stale-quote/);
 });
 
 test('Repricing honors the original minimum through competing buys, sells and caller mutation', () => {
@@ -125,14 +148,15 @@ test('Repricing honors the original minimum through competing buys, sells and ca
   m.quoteReserveLamports = 125n * SOL;
   assert.equal(plan.limits.source.quoteReserveLamports, 120n * SOL);
   assert.equal(plan.limits.slippageBps, 100);
-  const next = {...m, contextSlot:1235};
+  const next = {...m, contextSlot:1235, observedMs:now+50};
   assert.throws(() => plan.recheck(next, now + 50, true), /minimum-output/);
   assert.throws(() => plan.recheck({...next, quoteReserveLamports:120n * SOL}, now+60,true), /review-closed/);
   const fresh = reviewBuy(pool(), request, now);
   const tolerated = fresh.recheck({...next, quoteReserveLamports:121n * SOL}, now + 50, true);
   assert.ok(tolerated.expectedUnits < plan.quote.expectedUnits);
   assert.equal(tolerated.minimumUnits, plan.quote.minimumUnits);
-  const favorable = fresh.recheck({...m, contextSlot:1236, quoteReserveLamports:90n * SOL}, now + 60, true);
+  const favorable = fresh.recheck({...m, contextSlot:1236, observedMs:now+60,
+    quoteReserveLamports:90n * SOL}, now + 60, true);
   assert.ok(favorable.expectedUnits > plan.quote.expectedUnits);
   assert.equal(favorable.minimumUnits, plan.quote.minimumUnits);
 });

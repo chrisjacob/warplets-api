@@ -144,3 +144,7 @@ c4247831 verified remotely. Tree construction now checks payload bytes against t
 ### Signed bulk Card payouts · 03:11
 
 482e9888 verified remotely. [VM replay](../platform/studio/claims/batch/vm/README.md) passed in three-Card and 1,000-Card modes. Full rerun matched all 689,114,278,089 base units in 2,001 claims across 101 wallets. Wrong proof, prior owner, overclaim, replay and exhausted root rejected. At depth ten the legacy packet fits only with prior recipient account setup. Account creation exceeded the limit by two bytes. Maximum observed on rerun 497,717 CU. No throughput or mainnet conclusions. Weekly usage 27%. Check a shared lookup table, launch safeguards and the 39-holder case next.
+
+### Manual launch safeguards · 03:12
+
+2db5e455 verified remotely. Local quote lifetime no longer substitutes for post-wallet evidence. UI distinguishes pre-send expiry from unresolved submission, shows the fee ceiling, large rounding and net price impact. Updated the old recovery fixture to use a fresh read. `node --test platform/studio/launch/*.test.mjs platform/studio/launch-qa/*.test.mjs` passed 24/24 including 9,100 attempts. Strict build and five-width browser suite passed 4/4. Real submission remains disabled. Next checkpoint the ownership replay and condense progress.

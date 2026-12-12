@@ -75,6 +75,12 @@ export function reviewBuy(market, {
       }
       check(next.blockHeight <= lastValidBlockHeight, 'expired-blockhash');
       check(atMs < expiresMs, 'stale-quote');
+      // atMs is the instant of this simulated read. A valid quote lifetime
+      // cannot establish current reserves or block height. Require a new
+      // observation at the checkpoint, even when the slot has not advanced.
+      // Same-millisecond snapshots must come from a later context slot.
+      check(next.observedMs === atMs && (next.observedMs > previous.observedMs ||
+        next.contextSlot > previous.contextSlot), 'stale-observation');
       const refreshed = price(next, spendLamports, slippageBps, maxFeeBps);
       check(refreshed.expectedUnits >= quote.minimumUnits, 'minimum-output');
       previous = next;

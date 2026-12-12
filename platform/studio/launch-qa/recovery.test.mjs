@@ -80,7 +80,7 @@ test('lost response to a reviewed swap reconciles after quote and blockhash expi
     const request = attempt(0);
     const {attemptId,messageHash} = request.packet;
     await prepareAttempt(db,request,now);
-    assert.equal(review.recheck(market,now+60,true).executable,false);
+    assert.equal(review.recheck({...market,observedMs:now+60},now+60,true).executable,false);
 
     // As in recovery-read.fixtures.mjs, seed recorded local "submitted" labels
     // with inert bytes. No signing or submission takes place.
