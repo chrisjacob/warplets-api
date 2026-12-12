@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { checkChallenge, discoverWallets, onWalletsChanged, signature58,
   type Adapter, type Connection } from '../src/wallet-adapters';
+import { AnnouncementDemo } from './examples';
 import type { Challenge } from '../../contracts/client.mjs';
 
 export const short = (s:string) => s.slice(0,5)+'…'+s.slice(-5);
@@ -165,6 +166,7 @@ export function EligibilityPage({wallet}:{wallet:string|null}) {
         <p role="status" className="result">{result}</p>
       </form>
       <p className="small">This preview reads a local test list. Eligibility gives no allocation or purchase commitment. A founding Card does not automatically grant access.</p>
+      <AnnouncementDemo/>
       {board?.snapshotMs&&<details><summary>Holder ranking</summary>
         {wallet&&board.own&&<p>Your rank #{board.own.rank} · {board.own.score} points</p>}
         {board.items.map(row=><p key={row.rank}>#{row.rank} · {row.addressLabel} · {row.score} pts</p>)}

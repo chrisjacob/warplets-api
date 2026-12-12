@@ -128,3 +128,10 @@ footer .link{margin:0 0 0 auto}
  .preview{position:absolute;top:122px;right:14px;background:#050605de;padding:5px;border-radius:4px;z-index:1}.wallet{margin-left:auto}.box{padding:17px}.supply dt:before{display:none}
  .actions .link{min-height:44px}.actions{gap:7px}.hero h1{font-size:13vw}
 }
+
+.sequence{justify-content:space-between;margin-top:12px}
+.allocation .kicker,.announcements{margin-top:28px}
+.allocation dl{margin-top:0}
+.box>label:first-child{margin-top:0}
+.announcements .ack{font-size:14px}
+#example dd{font-size:.95em}

@@ -25,4 +25,10 @@ node --test platform/studio/cards/verified-draw.spec.mjs
 node platform/studio/cards/occupancy.mjs
 ```
 
+## Walkthroughs
+
+- [Stake](http://127.0.0.1:4198/stake#example) follows a claimed-token stake through a weekly award, withdrawal, claim and exit. [Cards](http://127.0.0.1:4198/cards#example) shows unpaid units transferring to a buyer. [Earn](http://127.0.0.1:4198/earn#example) switches between a single meme and two overlapping budgets. All amounts are synthetic. `node platform/studio/example.mjs` runs the connected history without a browser.
+- [Eligibility with campaign label](http://127.0.0.1:4198/eligibility?source=meteora) shows the optional announcement consent flow with a reserved address. `node platform/studio/announcements/demo.mjs` rehearses confirmation and unsubscribe. The public demo has no email transport. No real addresses or marketing lists should be added.
+- [Reward journal](rewards/README.md), [Earn constraints](../../docs/10X_EARN_EVIDENCE.md) and [burn evidence](../../docs/10X_BURN_EVIDENCE.md) explain the assumptions and unresolved proof requirements.
+
 The browser check launches a private Chrome process against an ephemeral server and generated message-only fixture. Set BROWSER_EXE for an alternative local Chromium binary and STUDIO_SCREENSHOTS for an ignored output directory. It exercises 320, 390, 768, 1024 and 1440 pixels. The vault and pool probes have a separate [Meteora guide](../../docs/10X_METEORA_EVIDENCE.md). Never install probe SDKs into the site or load production config. See [the current handover](../../docs/10X_OVERNIGHT_PROGRESS.md) before using any test result as evidence.

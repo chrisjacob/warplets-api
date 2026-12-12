@@ -61,7 +61,23 @@ test('studio responsive routes, quote controls, eligibility and message-only aut
         await page.locator('#spend').fill('-1');
         await page.getByText(/Enter a positive SOL/).waitFor();
       }
+      if(route==='/stake') {
+        const step=page.locator('#step');
+        await step.waitFor();
+        assert.equal(await step.inputValue(),'0');
+        await page.getByRole('button',{name:'Next →'}).click();
+        assert.equal(await step.inputValue(),'1');
+        await step.selectOption('4');
+        assert.equal(await page.getByRole('button',{name:'Next →'}).isDisabled(),true);
+        assert.match(await page.locator('#example').innerText(),/641,025/);
+      }
+      if(route==='/earn') {
+        await page.locator('#report').selectOption('two');
+        await page.getByText(/480 \/ 10,000/).waitFor();
+        assert.equal(await page.locator('.allocation').count(),2);
+      }
       if(route==='/cards') {
+        await page.getByText('Buyer claims',{exact:true}).waitFor();
         await page.locator('#age').press('ArrowRight');
         await page.getByText('Reward Period Complete',{exact:true}).waitFor();
         await page.getByRole('checkbox').check();
@@ -76,6 +92,12 @@ test('studio responsive routes, quote controls, eligibility and message-only aut
         await page.getByLabel('Public wallet address').fill('invalid');
         await page.getByRole('button',{name:'Check address'}).click();
         await page.getByText(/Enter a valid Solana/).waitFor();
+        await page.getByText('Launch announcement demo').click();
+        const consent=page.getByRole('button',{name:'Test opt-in'});
+        assert.equal(await consent.isDisabled(),true);
+        await page.getByLabel(/Use demo@example.com/).check();
+        await consent.click();
+        await page.getByText(/Demo request recorded/).waitFor();
         await page.getByRole('button',{name:'Connect wallet'}).click();
         await page.getByText(/No compatible wallet/).waitFor();
         await page.keyboard.press('Escape');

@@ -1,0 +1,115 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { Facts } from './launch';
+
+type Step={at:number;label:string;staked:string;liquid:string;paid:string;claimable:string;pool:string;founderStake:string};
+type Report={submissions:number;winners:number;points:number;denominator:number;threshold:number;
+  budgets:{meme:string;accrued:string;paid:string;toBurn:string}[]};
+type Example={simulation:true;executable:false;timeline:Step[];review:Report;multiToken:Report;
+  card:{levelAtSubmission:number;prior:string;transferred:string;paid:string;remaining:string}};
+
+function quantity(units:string) {
+  const n=BigInt(units);
+  const digits=String(n%1_000_000_000n).padStart(9,'0').replace(/0+$/,'');
+  return (n/1_000_000_000n).toLocaleString('en-US')+(digits?'.'+digits:'');
+}
+function Position({steps}:{steps:Step[]}) {
+  const [selected,setSelected]=useState(0);
+  const row=steps[selected];
+  return <div className="box">
+    <label htmlFor="step">Wallet activity</label>
+    <select id="step" value={selected} onChange={e=>setSelected(Number(e.target.value))}>
+      {steps.map((s,i)=><option key={s.at} value={i}>{i+1}. {s.label}</option>)}
+    </select>
+    <div aria-live="polite"><p className="small">{new Date(row.at*1000).toISOString().slice(0,10)} UTC · $10X units</p>
+      <Facts items={[
+        ['In wallet',quantity(row.liquid)],['Staked',quantity(row.staked)],
+        ['Total pool',quantity(row.pool)],['Founder seed',quantity(row.founderStake)],
+        ['Stake rewards due',quantity(row.claimable)],['Stake rewards claimed',quantity(row.paid)],
+      ]}/></div>
+    <div className="actions sequence">
+      <button className="text" disabled={!selected} onClick={()=>setSelected(selected-1)}>← Previous</button>
+      <button className="text" disabled={selected===steps.length-1} onClick={()=>setSelected(selected+1)}>Next →</button>
+    </div>
+  </div>;
+}
+function Weekly({data}:{data:Example}) {
+  const [multi,setMulti]=useState(false);
+  const week=multi?data.multiToken:data.review;
+  return <div className="box">
+    <label htmlFor="report">Synthetic weekly report</label>
+    <select id="report" value={multi?'two':'one'} onChange={e=>setMulti(e.target.value==='two')}>
+      <option value="one">One original meme</option><option value="two">Two overlapping budgets</option>
+    </select>
+    <div aria-live="polite">
+      <Facts items={[['Contributions',String(week.submissions)],['Winners',String(week.winners)],
+        ['Minimum raw score',week.threshold+' / 100'],['Points / denominator',week.points+' / '+week.denominator.toLocaleString('en-US')]]}/>
+      {week.budgets.map(b=><div className="allocation" key={b.meme}>
+        <p className="kicker">${b.meme} · Example units</p>
+        <Facts items={[['Emitted',quantity(b.accrued)],['Awarded',quantity(b.paid)],['To burn',quantity(b.toBurn)]]}/>
+      </div>)}
+    </div>
+  </div>;
+}
+const notes={
+  stake:['Follow a stake.', 'A sample participant stakes 100,000 claimed tokens. A 200,000-token founder stake shares the pool on the same terms. Follow the changes as the participant earns a weekly award, withdraws part of the stake, claims and exits.'],
+  cards:['Rewards move with the Card.', 'A sample holder upgrades a Card and submits a contribution, then transfers the Card. The buyer can claim its full balance. The seller keeps the Level already recorded for that submission.'],
+  earn:['Follow the points.', 'In the first example a score of 80 and a 2X Card give 160 points. The winner receives 160 of 10,000 shares. Switch examples to see the same global winners share two budgets, including a token that starts partway through the week.'],
+};
+export function ExamplePanel({section}:{section:keyof typeof notes}) {
+  const [data,setData]=useState<Example|null>(null);
+  const [error,setError]=useState(false);
+  useEffect(()=>{
+    const controller=new AbortController();
+    fetch('/api/studio/example',{signal:controller.signal,redirect:'error',cache:'no-store'})
+      .then(r=>{if(!r.ok)throw Error();return r.json();})
+      .then(value=>{if(value.simulation!==true||value.executable!==false)throw Error();setData(value);})
+      .catch(()=>{if(!controller.signal.aborted)setError(true);});
+    return ()=>controller.abort();
+  },[]);
+  const [title,description]=notes[section];
+  return <section className="split block" id="example">
+    <div><p className="kicker">Local simulation</p><h2>{title}</h2>
+      <p>{description}</p><p className="small">These figures come from test accounts. They have no market value and do not reflect your wallet or predict returns.</p></div>
+    {!data?<p role="status">{error?'Example unavailable.':'Loading example…'}</p>:
+      section==='stake'?<Position steps={data.timeline}/>:section==='earn'?<Weekly data={data}/>:<div className="box">
+        <p className="kicker">Simulated transfer · $10X</p>
+        <Facts items={[['Submission Level',data.card.levelAtSubmission+'X'],['Before transfer',quantity(data.card.prior)],
+          ['After transfer',quantity(data.card.transferred)],['Buyer claims',quantity(data.card.paid)],['Still available',quantity(data.card.remaining)]]}/>
+        <a className="link" href="/earn#example">See the weekly award →</a>
+      </div>}
+  </section>;
+}
+
+function source() {
+  const label=new URLSearchParams(location.search).get('source');
+  return label&&['meteora','nft-collectors','long-term-holders','fomo','warplets'].includes(label)?label:'studio';
+}
+export function AnnouncementDemo() {
+  const [consent,agree]=useState(false);
+  const [message,setMessage]=useState('');
+  const [busy,setBusy]=useState(false);
+  async function send(e:FormEvent) {
+    e.preventDefault();
+    if (!consent||busy)return;
+    setBusy(true);
+    try {
+      const response=await fetch('/api/studio/announcements/signup',{
+        method:'POST',headers:{'Content-Type':'application/json'},redirect:'error',credentials:'omit',
+        body:JSON.stringify({email:'demo@example.com',source:source(),terms:'studio-launch-v1',consent}),
+      });
+      if(response.status!==202)throw Error();
+      setMessage('Demo request recorded. No email was sent or subscription created.');
+      agree(false);
+    } catch {setMessage('The demo is unavailable. No email was sent.');}
+    finally {setBusy(false);}
+  }
+  return <details className="announcements">
+    <summary>Launch announcement demo</summary>
+    <p>Try the opt-in with a reserved test address. The example uses a confirmation step and supports unsubscribe. The preview cannot send email.</p>
+    <form onSubmit={send}>
+      <label className="ack"><input type="checkbox" checked={consent} onChange={e=>agree(e.target.checked)}/>Use demo@example.com to test launch updates. Include the campaign label “{source()}”.</label>
+      <button className="action" disabled={!consent||busy}>Test opt-in</button>
+      <p className="result" role="status">{message}</p>
+    </form>
+  </details>;
+}
