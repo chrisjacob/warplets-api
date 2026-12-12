@@ -30,3 +30,7 @@ Access 53d8cbc1 pushed. [Meteora evidence](10X_METEORA_EVIDENCE.md) has commands
 ## API and review fixes · 00:52
 
 Meteora 4f252183 verified remotely. Fixed nested eligibility callback mutation, rejected >24h references and over-u64 ceilings, kept recovery evidence. A validated price feed is still required. server.mjs uses the existing loopback handler and auth, a separate ephemeral identity DB/cookie, read-only whitelist access and allowlisted static assets. `node --test platform/studio/economics.test.mjs platform/studio/sale.test.mjs platform/studio/server.test.mjs` 26/26 passed (including generated Ed25519 message proofs, no transaction). No private labels returned. SQLite experimental warning under Node 22. Next build the isolated site entry, then integrate balances and launch simulations.
+
+## Launch rehearsal · 00:57
+
+API checkpoint 8fc6865a pushed. [Quote and stress evidence](../platform/studio/launch/README.md) covers 9,100 simulated purchases, 540 fills, expiry, slippage, RPC delays, unknown outcomes and reconciliation. `node --test platform/studio/launch/quote.test.mjs platform/studio/launch/attempts.test.mjs platform/transactions/recovery-reads.test.mjs` 15/15 passed. No live latency, RPC guarantee, send path or fee-ceiling enforcement. Added typed client access to presale math. X API compensation policy and Australian paid-partnership exclusions require a hold on X rewards. No paid integration or outreach. Studio web verification next.

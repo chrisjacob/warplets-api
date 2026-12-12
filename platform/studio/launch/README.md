@@ -1,0 +1,39 @@
+# Launch quote and protection rehearsal
+
+The studio UI imports only [previewBuy](quote.mjs). Its in-memory Vite 6.4.3 library build contained this module and [economics.mjs](../economics.mjs), with no external or dynamic imports. It uses no SDK, RPC, storage, signing or timer. The [Meteora evidence](../../../docs/10X_METEORA_EVIDENCE.md) covers the separate opt-in SDK workspace, deployment drift and remaining blockers.
+
+## Quoting assumptions
+
+The preview spends SOL against a hypothetical full-range, constant-product pool with the meme as token A, SOL as B, and no dynamic fees or transfer taxes. Use positive BigInt lamports and 9-decimal SPL units. Defaults are 400M tokens, elapsed second 90 and 1% slippage. Spend and quote reserve must be supplied.
+
+- **target** uses (8100 − 89t) / 9000 for whole seconds t from zero to 90 inclusive. **sdk** uses (900000000 − 9888888t) / 1000000000. The latter stops at 1.000008% and fails an exact 1% ceiling.
+- Round fees up in lamports. For net input x, token reserve A and SOL reserve B, expected output is floor(Ax / (B + x)). Round the original slippage floor up to the nearest token atom. Price impact measures the output shortfall against spot on the net amount, excluding the fee.
+- Market FDV uses B/A times original supply. Entry FDV uses gross spend divided by expected units times original supply. Both round up to whole lamports. Neither includes network fees, rent or wallet costs. Only display percentages use floating point.
+
+[reviewBuy](protection.mjs) is an offline check on synthetic snapshots. It rejects preactivation, excessive nominal or rounded fees, missing high-fee acknowledgement, missing simulated consent, unsupported settings, stale or regressing evidence, conflicting slots, expired blockhashes and fills below the original minimum. The last valid block height is inclusive. The default fee ceiling is 1%. The rehearsal retains the previous 5% maximum slippage control and a conservative quote expiry at the next fee step or 15 seconds during normal trading. These are local assumptions. Refresh always needs a new review.
+
+A wallet prompt, RPC response or client clock cannot constrain a later on-chain fill. The inspected [DAMM swap2](https://docs.meteora.ag/developer-guides/damm-v2/program/instructions) exact-input payload binds spend and minimum output. A fee ceiling and explicit expiry require additional verified enforcement. The preview never grants execution authority.
+
+## Reproduction and results
+
+Run from the repository root with Node 22.22.3.
+
+```powershell
+node --test platform/studio/launch/quote.test.mjs platform/studio/launch/attempts.test.mjs platform/transactions/recovery-reads.test.mjs
+```
+
+13 December 2026, 15/15 passed. The test-only SQLite bridge binds an inert limits digest to one existing local swap intent, races 20 identical preparations, then checks replacement eligibility and expiry. A separate retained receipt fixture exercises owner-only recovery, failed and successful outcomes, conflicting receipts and late reconciliation. No keys or signatures are created. No live or historical database is touched.
+
+The deterministic [stress run](stress.mjs) simulated 100 overlapping 0.2 SOL requests per second in 91 separate bursts. Each burst starts from 120 SOL and 400M tokens. The virtual event queue serializes wallet, RPC and inclusion checks against shared reserves. Successful fills add net SOL plus half the fee after the 20% protocol share. No minimum-output failures change reserves. Each successful fill checks the constant-product lower bound. Simulated slots order updates independently of the block-height fixture.
+
+| Outcome | Attempts |
+| --- | ---: |
+| Simulated fill | 540 |
+| Below original minimum | 5,540 |
+| Stale quote | 2,020 |
+| Expired blockhash | 397 |
+| No consent | 364 |
+| RPC unavailable | 177 |
+| Simulated transaction failure | 62 |
+
+Of 9,100 attempts, 42 filled attempts reconciled after delayed responses and 66 duplicate fill observations were ignored. Virtual wallet p50/p95/p99 delays were 421/1896/2018 ms, RPC delays 106/1186/1231 ms and total scheduled delays 813/2310/3080 ms. These are chosen fixtures. One local run measured 15,540 synchronous checks at 12.1/18.8/30.0 µs p50/p95/p99, 228 ms overall. Timings vary by host. No chain latency, market demand, validator concurrency, execution reliability or devnet performance can be inferred from these samples.
