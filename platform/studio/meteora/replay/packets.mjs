@@ -108,6 +108,11 @@ async function build(input) {
   const client = await sale.Presale.create(connection, address, programId);
   client.setComputeUnitOptimization(false);
   const presaleAccount = client.presaleAccount;
+  if (input.action === 'withdraw') {
+    assert.equal(presaleAccount.totalDeposit.toString(),String(input.before));
+    const owner=buyers[input.buyer];
+    return pack(await client.withdraw({owner,registryIndex,amount:bn(input.withdrawal)}));
+  }
   if (input.action === 'creator') {
     const model = settle(input.funds.map((amount,i) => ({
       wallet:buyers[i].toBase58(), eligible:true, committed:BigInt(amount),

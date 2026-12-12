@@ -47,12 +47,12 @@ def compare(codec, extra):
     withdrawal = SOL + extra
     sale = pk(market.accounts["address"])
     inputs = dict(buyers=list(map(str, market.buyers)), funds=GROSS, withdrawal=withdrawal,
-                  start=START, end=END, mint=str(market.mint), address=str(sale),
-                  mints=market.input["mints"], state=market.encoded(sale))
+                  start=START, end=END)
     studio = json.loads(check_output(["node", "--no-addons", "compare.mjs"], cwd=HERE,
                                     input=json.dumps(inputs).encode()))
     wallet, last = participants[-1]
-    market.send("partial withdrawal", studio["packets"], wallet)
+    packets = market.build("withdraw", buyer=39, withdrawal=withdrawal, before=sum(GROSS), state=market.encoded(sale))
+    market.send("partial withdrawal", packets, wallet)
     assert market.balance(last["quote"]) == withdrawal
     net = GROSS[:-1] + [GROSS[-1] - withdrawal]
     total = sum(net)

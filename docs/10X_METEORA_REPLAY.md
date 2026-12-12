@@ -8,6 +8,8 @@ The separate [withdrawal boundary replay](../platform/studio/meteora/boundary/RE
 
 The [founding deadline replay](../platform/studio/meteora/early/README.md) also rejected both year lengths. In the 30-day control the creator could collect at the configured end only. Above and exactly at the maximum, an announced day-three target did not release funds or stop buyer withdrawals. This narrows the timing evidence to the tested creator instruction and configuration.
 
+The [Core ownership comparison](../platform/studio/meteora/eligibility/README.md) holds final commitments constant. Moving the qualifying Card changes the approved result from a 40 SOL sale to full refunds. The native vault released 40 SOL in both cases and the former owner claimed 10M tokens. The additional 1 SOL top-up by the former owner succeeded in a separate non-mutating simulation.
+
 ## Reproduce
 
 Run explicitly from the transition checkout root. Tested on Windows x64 with Node 22.22.3, pnpm 10.26.0, Python 3.14.10 and solders 0.29.0. The SDKs are development dependencies isolated under [meteora](../platform/studio/meteora/package.json). Keep native add-ons and install scripts disabled due to the [bigint-buffer advisory](https://github.com/advisories/GHSA-3gc7-fjrx-p6mg). The pure JS binding warning is expected.

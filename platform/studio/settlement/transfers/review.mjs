@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {digest,fields,walletKey} from '../../access/validation.mjs';
 import {SOL} from '../../economics.mjs';
-import {failedSale} from '../failure.mjs';
+import {withdrawalSale} from '../failure.mjs';
 import {reviewRefunds} from '../clearance.mjs';
 import {refundDigest} from '../refunds.mjs';
 import {movementBatch} from '../../activation/movement.mjs';
@@ -14,7 +14,7 @@ const input=JSON.parse(raw);
 fields(input,['wallets','escrow','sponsor','asset','successor','mint','funding','refunds','fundingPin','refundPin']);
 const {wallets,escrow,sponsor,asset,successor,mint,fundingPin,refundPin}=input;
 assert.equal(new Set([...wallets,escrow,sponsor,asset,successor,mint].map(walletKey)).size,46);
-const {operator,opening,manifest,pins,funding,deadline,owner}=await failedSale({wallets,mint,asset,successor});
+const {operator,opening,manifest,pins,funding,deadline,owner}=await withdrawalSale({wallets,mint,asset,successor});
 try {
   const seen=new Set();
   movementBatch(funding.slice(0,-1),input.funding,{escrow,sponsor,pin:fundingPin},seen);

@@ -6,7 +6,7 @@
 & .\platform\studio\cards\probes\.local\lab\Scripts\python.exe -I platform/studio/meteora/boundary/compare.py
 ```
 
-Two `PASS comparison` lines confirm the disagreement. The [harness](../replay/replay.py) verifies the cached [image hashes](../replay/pins.json), transaction signatures and packet sizes. The [local helper](compare.mjs) uses the pinned Presale 0.1.1 SDK to serialize one partial withdrawal and replays the same deposits, withdrawal and close through Studio. No network, real funds, durable keys or pool activation. The pure JS binding warning is expected.
+Two `PASS comparison` lines confirm the disagreement. The [harness](../replay/replay.py) verifies the cached [image hashes](../replay/pins.json), transaction signatures and packet sizes. The [shared helper](../replay/packets.mjs) uses the pinned Presale 0.1.1 SDK to serialize one partial withdrawal. The [local model](compare.mjs) replays the same deposits, withdrawal and close through Studio. No network, real funds, durable keys or pool activation. The pure JS binding warning is expected.
 
 All 40 wallets stay eligible in a 48-hour sale at a synthetic US$100/SOL. Each has a 100 SOL deposit cap and pays zero deposit fees. Thirty-nine deposit 100 SOL each. The last deposits 2 SOL and withdraws either 1 SOL or 1 SOL plus one lamport one second before close. Both remaining balances exceed the 0.1 SOL minimum. The test checks every escrow, buyer account, vault and creator proceeds. Refunds below exclude the earlier withdrawal. Quote balances are wSOL in lamports. Token balances are nine-decimal base units.
 

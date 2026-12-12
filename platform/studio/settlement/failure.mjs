@@ -1,5 +1,5 @@
-// Independent synthetic book for the private refund review. A regular sale
-// loses its 40th qualifying wallet after the only usable Card changes hands.
+// Synthetic book for refund review and its unchanged-owner control. A regular
+// sale loses its 40th qualifying wallet when the only usable Card changes hands.
 import assert from 'node:assert/strict';
 import {DAY,SOL,compare} from '../economics.mjs';
 import {card,cut,entry,history,label,terms} from '../operators/demo.mjs';
@@ -14,7 +14,7 @@ import {sha} from './fixture.mjs';
 
 export const opensAt=terms.opensAt;
 const base=500_000_000;
-export async function failedSale({founding=false,wallets=Array.from({length:founding?40:41},(_,i)=>label(100+i)),
+export async function withdrawalSale({transferred=true,founding=false,wallets=Array.from({length:founding?40:41},(_,i)=>label(100+i)),
   mint=label(3000),successor=label(4000),asset=card.asset}={}) {
   assert.equal(wallets.length,founding?40:41);
   assert.equal(new Set([...wallets,mint,successor,asset]).size,wallets.length+3);
@@ -47,9 +47,9 @@ export async function failedSale({founding=false,wallets=Array.from({length:foun
     record('withdraw','exit',opensAt+1,{slot:base+11,wallet:exit,amount:SOL});
     if (!founding) {
       assert.equal(operator.demand().qualifying,40);
-      const moved={...card,asset,wallet:successor};
+      const moved={...card,asset,wallet:transferred?successor:owner};
       record('observe','moved',opensAt+2,cut(base+12,[moved]));
-      for (const wallet of [owner,successor]) {
+      if (transferred) for (const wallet of [owner,successor]) {
         assert.equal(operator.admission(wallet).eligible,false);
         assert.throws(()=>operator.observe({saleId,eventId:'denied',kind:'deposit',at:opensAt+2,
           expectedVersion:operator.version,slot:base+12,wallet,amount:SOL}),/eligibility/);
@@ -61,7 +61,7 @@ export async function failedSale({founding=false,wallets=Array.from({length:foun
     // Construct the expected rows without reading operator balances or payouts.
     const source=encode([PRECISE_SOURCE,saleId,closeId,price.observedAt,price.mantissa])+
       [...wallets].sort(compare).map(wallet=>encode([wallet,wallet===exit?0n:SOL,
-        Number(wallet!==owner && wallet!==exit)])).join('');
+        Number((!transferred || wallet!==owner) && wallet!==exit)])).join('');
     const pins={saleId,opensAt,closeId,accessDigest,registrySha256,envelopeSha256:price.envelopeSha256,
       fundingDigest:fundingBook(funding,operator.terms).fundingDigest,ledgerSha256:sha(source),mint,
       ...(founding?{noticeDigest}:{})};

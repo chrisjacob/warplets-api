@@ -14,6 +14,10 @@
 
 The [native instruction list](https://docs.meteora.ag/developer-guides/presale-vault/program/instructions) and [configuration guide](https://docs.meteora.ag/helper-products/presale-vault/configuration-guide) do not establish manual early closure for a year-long pro rata sale. Calling the same vault from an extension would leave its independent withdrawal, refund and vesting rules in effect. The narrow candidate would control the deposits directly, while retaining DAMM for the pool. A protocol-supported upgrade that enforces the same invariants could reduce this scope. Re-run the same fixtures on any proposed revision.
 
+### Admission cannot settle the final book
+
+The [paired Core runs](../platform/studio/meteora/eligibility/README.md) kept all commitment amounts and withdrawals identical. One signed Card transfer changed the approved outcome from exactly 40 SOL accepted to a failed sale with full refunds. The native path paid the original buyer in both cases. Separately, the [one-lamport comparison](../platform/studio/meteora/boundary/README.md) kept eligibility constant and changed only the withdrawal amount. Each factor independently invalidates a settlement decision based on admission alone. Check both at the exact closing cut. The [founding timing control](../platform/studio/meteora/early/README.md) also rules out ordinary early creator withdrawal as a way to freeze the sale.
+
 ## Run a review
 
 From the checkout root with Node 22.22.3. There are no package installs, SDKs, RPC calls or credentials. The two file-producing commands create new files exclusively. Keep private snapshots and manifests out of Git.

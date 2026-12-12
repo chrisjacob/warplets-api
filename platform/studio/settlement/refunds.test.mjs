@@ -5,7 +5,7 @@ import {label} from '../operators/demo.mjs';
 import {reviewClose,reviewedBeneficiaries,reviewRefunds} from './clearance.mjs';
 import {refundDigest,checkRefunds} from './refunds.mjs';
 import {closedSale,launch,sha} from './fixture.mjs';
-import {failedSale} from './failure.mjs';
+import {withdrawalSale} from './failure.mjs';
 import {propose} from './propose.mjs';
 
 function session(t,context) {
@@ -27,7 +27,7 @@ for (const founding of [false,true]) {
   const sale=founding?'founding':'regular';
   test(sale+' failed close refunds every net lamport, including lost Card eligibility and a zero balance',async t=>{
     const {operator,opening,manifest,pins,deadline,exit,owner,wallets,review,commit,pin}=
-      session(t,await failedSale({founding}));
+      session(t,await withdrawalSale({founding}));
     const total=(founding?39n:40n)*SOL;
     const initial=await review(), stale=pin();
     assert.ok(Object.isFrozen(initial));
@@ -95,7 +95,7 @@ for (const founding of [false,true]) {
 
 test('refund history, original eligibility, independent pins and asynchronous review must all agree',async t=>{
   const {operator,opening,deadline,pins,manifest,source,wallets,owner,commit,events,review,pin}=
-    session(t,await failedSale());
+    session(t,await withdrawalSale());
   const event={kind:'refund',wallet:owner,amount:1n,at:deadline};
   const stale=pin();
   async function* raced() { commit(event); yield manifest; }
@@ -117,4 +117,22 @@ test('refund history, original eligibility, independent pins and asynchronous re
       refundDigest(pins.fundingDigest,changed)),/Refund|chronology/);
   }
   assert.equal((await review()).paid,'2');
+});
+
+test('the same deposits and withdrawals succeed only when the 40th buyer keeps Card access',async t=>{
+  const kept=session(t,await withdrawalSale({transferred:false}));
+  const moved=session(t,await withdrawalSale());
+  assert.deepEqual(kept.funding,moved.funding);
+  assert.equal(kept.pins.fundingDigest,moved.pins.fundingDigest);
+  assert.notEqual(kept.pins.accessDigest,moved.pins.accessDigest);
+  assert.notEqual(kept.pins.ledgerSha256,moved.pins.ledgerSha256);
+  const accepted=await reviewClose(kept.operator,kept.opening,[kept.manifest],kept.pins);
+  assert.equal(accepted.qualified,40);
+  assert.equal(accepted.quote,String(40n*SOL));
+  assert.equal(accepted.refunds,'0');
+  assert.equal(accepted.withdrawn,String(SOL+1n));
+  assert.ok(reviewedBeneficiaries(kept.operator,accepted,accepted.reviewDigest).includes(kept.owner));
+  assert.equal((await moved.review()).outstanding,String(40n*SOL));
+  await assert.rejects(reviewClose(kept.operator,kept.opening,[kept.manifest],
+    {...kept.pins,accessDigest:moved.pins.accessDigest}),/access history/);
 });
