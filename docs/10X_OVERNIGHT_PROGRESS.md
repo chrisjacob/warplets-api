@@ -100,3 +100,7 @@ fa2f9115 verified on origin. [Ranked examples](../platform/studio/earn/README.md
 ### Pre-scoring evidence · 02:46
 
 46745562 remotely verified. [Integrity exercise](../platform/studio/earn/integrity/README.md) requires explicit review of flagged items. Six cases passed with the 29 access and screening checks, including 512 shared templates with zero pair enumerations. Bounded synthetic evidence only. It does not automatically exclude a wallet. Next use a single isolated mint and synthetic escrow signer to measure whether approved payout amounts, initial liquidity and signed claims can reconcile on one VM. The signer remains a custody counterexample, never a production design.
+
+### Existing-mint vesting · 02:48
+
+061b214a remotely verified. [Shared distribution runner](../platform/studio/vesting/README.md) validates each payload, expected supply and exact tree before funding. Replayed the 41-wallet CLI before and after refactoring at depths 6 and 14. Rechecked depth 14 again, 45 signed local payments and zero remaining. Clearance, activation and vesting tests 11/11. Standalone compatibility run at 100 beneficiaries preserved the other 400M tokens. Next test pinned DAMM and Rewards images together, including last-instruction rollback. No live authority or funding.
