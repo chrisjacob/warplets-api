@@ -8,6 +8,7 @@ import { LaunchExamples, Facts } from './launch';
 import hero from './assets/warplet-exponential.webp';
 import cardArt from './assets/cards-campaign.webp';
 import './studio.css';
+import { StakePractice } from './stake-practice';
 
 const links=[['/','Home'],['/memes','Memes'],['/cards','Cards'],['/stake','Stake'],['/earn','Earn']];
 const path=location.pathname;
@@ -110,12 +111,13 @@ function Stake(){
   return <><section className="split"><div><p className="kicker">Stake · $10X</p><h1>Stake<span>.</span></h1>
     <p className="lead">Stake claimed tokens to share that meme’s reward pool. Your share follows the amount staked, with no Card multiplier.</p>
     <p>There is no minimum ordinary stake or lockup. Withdraw any portion, including the full stake. Accrued rewards remain claimable.</p>
-    <div className="actions"><a className="link" href="#vault">Try the reward vault ↓</a>
+    <div className="actions"><a className="link" href="#stake-practice">Try staking ↓</a>
+      <a className="link" href="#vault">Explore the reward vault ↓</a>
       <a className="link" href="/memes">Explore the token supply <Arrow/></a></div></div>
     <div className="box"><p className="kicker">Before launch</p><h2>50M $10X</h2>
       <Facts items={[['Reserve','5% of supply'],['Emission period','10 calendar months'],['Wallet balance','Unavailable'],['Staked','Unavailable'],['Claimable','Unavailable']]}/>
       <p className="small">No pool is live. Deposits, withdrawals and claims are disabled. Any founder seed stake will be disclosed separately.</p>
-    </div></section><ExamplePanel section="stake"/></>;
+    </div></section><StakePractice/><ExamplePanel section="stake"/></>;
 }
 function Earn(){
   return <><section className="split"><div><p className="kicker">Weekly community rewards</p><h1>Earn<br/><span>or burn.</span></h1>

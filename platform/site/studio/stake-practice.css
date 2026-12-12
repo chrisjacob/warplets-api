@@ -1,0 +1,37 @@
+#stake-practice .practice-clock,#stake-practice .practice-top,.practice-row,.practice-controls{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 14px
+}
+#stake-practice .practice-controls{justify-content:start;gap:4px 12px}
+#stake-practice .practice-clock{
+  margin-top:30px;align-items:baseline;font-variant-numeric:tabular-nums;color:var(--muted)
+}
+.practice-clock strong{font:italic 900 42px/1 var(--face);text-transform:uppercase;color:var(--paper)}
+#stake-practice progress{
+  display:block;width:100%;height:9px;margin:12px 0 20px;appearance:none;border:none;border-radius:4px;
+  overflow:hidden;accent-color:var(--green);background:var(--line)
+}
+#stake-practice progress::-webkit-progress-bar{background:var(--line)}
+#stake-practice progress::-webkit-progress-value{background:var(--green)}
+#stake-practice progress::-moz-progress-bar{background:var(--green)}
+#stake-practice button{font-size:14px;min-height:44px}
+#stake-practice .action,.practice-button{padding:0 16px}
+.practice-button{
+  background:transparent;border:1px solid #55605a;border-radius:999px;font-weight:650;white-space:nowrap
+}
+.practice-button:not(:disabled):hover{background:var(--paper);color:var(--black)}
+#stake-practice .practice-top .kicker{font-size:12px;margin:0}
+#stake-practice .practice-wallet{padding-block:clamp(16px,2vw,30px);font-variant-numeric:tabular-nums}
+.practice-row{border-bottom:1px solid var(--line);padding:14px 0}
+.practice-row span{display:block;color:var(--muted);font-size:14px}
+.practice-row strong{display:block;margin-top:5px;font-size:clamp(17px,1.5vw,21px);overflow-wrap:anywhere}
+#stake-practice .practice-status{margin:16px 0;color:var(--green);font-size:14px;min-height:3.2em}
+#stake-practice details{padding:8px 0 0}
+#stake-practice dl{margin-top:4px}
+#stake-practice dl div{padding:10px 0;font-size:14px}
+#stake-practice .practice-wallet .small{font-size:14px;margin-top:10px}
+@media(max-width:440px){
+  #stake-practice .practice-controls{gap:4px 10px}
+  #stake-practice .action,#stake-practice .practice-button{padding:0 12px}
+  #stake-practice dl div{flex-direction:column;gap:5px}
+  #stake-practice dd{max-width:100%;text-align:left}
+}

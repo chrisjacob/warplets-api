@@ -1,0 +1,123 @@
+import {useRef,useState,type ReactNode} from 'react';
+import {StakeSession,founderSeed,tokenAmount,type PracticePosition} from '../../studio/rewards/practice/session.mjs';
+import {quantity} from './examples';
+import {Facts} from './launch';
+import './stake-practice.css';
+
+const tokens=(value:bigint)=>quantity(String(value));
+
+function Balance({label,units,children}:{label:string;units:bigint;children:ReactNode}) {
+  return <div className="practice-row">
+    <div><span>{label}</span><strong>{tokens(units)}</strong></div>
+    <div className="practice-controls">{children}</div>
+  </div>;
+}
+
+export function StakePractice() {
+  const session=useRef<StakeSession|null>(null);
+  if (session.current===null) session.current=new StakeSession();
+  const [position,show]=useState<PracticePosition>(()=>session.current!.view());
+  const [notice,say]=useState('');
+  const [entry,setEntry]=useState('');
+  const amount=tokenAmount(entry);
+  const {day,remainingDays,allocation,unlocked,availableVested,liquid,staked,rewardsDue}=position;
+  const complete=remainingDays===0;
+  const seeded=position.founderStake>0n;
+  const half=staked/2n;
+  const percent=Number(unlocked*10000n/allocation)/100;
+
+  function restart(seed:boolean) {
+    session.current=new StakeSession(seed);
+    show(session.current.view());
+    setEntry('');
+    say('');
+  }
+  function act(change:(run:StakeSession)=>PracticePosition,message:string) {
+    const run=session.current!;
+    try {
+      show(change(run));
+      setEntry('');
+      say(message);
+    } catch {
+      show(run.view());
+      say('Check the available balance and try again.');
+    }
+  }
+  function advance(days:number) {
+    act(run=>run.advance(days),days===remainingDays?'Reward period complete. You can still withdraw and claim.':
+      'Day '+(day+days)+'. Balances now include the time you advanced.');
+  }
+  function withdraw(amount:bigint) {
+    act(run=>run.withdraw(amount),tokens(amount)+' $10X returned to the test wallet. Earned rewards stay available.');
+  }
+
+  return <section className="split block" id="stake-practice" aria-labelledby="practice-heading">
+    <div>
+      <p className="kicker">Local simulation · $10X</p>
+      <h2 id="practice-heading">Try staking<span>.</span></h2>
+      <p className="lead">Your sample presale allocation of {tokens(allocation)} $10X unlocks over 30 days. Nothing is available at launch.</p>
+      <label className="ack"><input type="checkbox" disabled={day>0} checked={seeded}
+        onChange={event=>restart(event.target.checked)}/>
+        Include a separate {tokens(founderSeed)} $10X founder stake</label>
+      <div className="practice-clock">
+        <strong>Day {day}</strong><span>{percent}% vested</span>
+      </div>
+      <progress aria-label="Presale allocation vested" value={percent} max={100}/>
+      <div className="practice-controls">
+        <button className="action" disabled={complete} onClick={()=>advance(1)}>Advance 1 day</button>
+        <button className="practice-button" disabled={remainingDays<10} onClick={()=>advance(10)}>Advance 10 days</button>
+        <button className="text" disabled={complete} onClick={()=>advance(remainingDays)}>Jump to end</button>
+      </div>
+      <p className="small">{complete?'Reward period complete.':'Stake rewards run for ten calendar months.'} Reset to change the founder example. With at most two stakers, rewards can look unusually large. These figures say nothing about future returns.</p>
+    </div>
+    <div className="box practice-wallet">
+      <div className="practice-top">
+        <p className="kicker">Test wallet · $10X</p>
+        <button className="text" onClick={()=>restart(true)}>Reset example</button>
+      </div>
+      <Balance label="Vested and unclaimed" units={availableVested}>
+        <button className="practice-button" disabled={!availableVested}
+          onClick={()=>act(run=>run.claimVested(),tokens(availableVested)+' $10X added to the test wallet.')}>Claim vested</button>
+      </Balance>
+      <Balance label="In wallet" units={liquid}>
+        <button className="practice-button" disabled={!liquid||complete}
+          onClick={()=>act(run=>run.stake(liquid),'Advance time to see rewards on this stake.')}>Stake all</button>
+      </Balance>
+      <Balance label="Staked" units={staked}>
+        <button className="text" disabled={!half} onClick={()=>withdraw(half)}>Withdraw half</button>
+        <button className="practice-button" disabled={!staked} onClick={()=>withdraw(staked)}>Withdraw all</button>
+      </Balance>
+      <Balance label="Stake rewards due" units={rewardsDue}>
+        <button className="practice-button" disabled={!rewardsDue}
+          onClick={()=>act(run=>run.claimRewards(),tokens(rewardsDue)+' $10X in rewards added to the test wallet.')}>Claim rewards</button>
+      </Balance>
+      <details>
+        <summary>Choose an exact amount</summary>
+        <label htmlFor="stake-amount">Amount in $10X</label>
+        <input id="stake-amount" inputMode="decimal" value={entry} maxLength={20}
+          aria-invalid={entry!==''&&!amount} aria-describedby="stake-hint"
+          onChange={event=>setEntry(event.target.value)}/>
+        <p className="small" id="stake-hint">{amount&&amount>staked&&(amount>liquid||complete)?
+          'That exceeds the available balance.':'Enter a positive amount with up to nine decimal places.'}</p>
+        <div className="practice-controls">
+          <button className="practice-button" disabled={!amount||amount>liquid||complete}
+            onClick={()=>amount&&act(run=>run.stake(amount),tokens(amount)+' $10X staked in the example.')}>Stake amount</button>
+          <button className="practice-button" disabled={!amount||amount>staked}
+            onClick={()=>amount&&withdraw(amount)}>Withdraw amount</button>
+        </div>
+      </details>
+      <p className="practice-status" role="status">{notice||'Advance time, then claim vested tokens to start staking.'}</p>
+      <details>
+        <summary>Pool and claim history</summary>
+        <Facts items={[
+          ['Presale claimed',tokens(position.claimedVested)],['Rewards claimed',tokens(position.rewardsClaimed)],
+          ['Total staked',tokens(position.totalStake)],['Founder stake',tokens(position.founderStake)],
+          ['Founder rewards due',tokens(position.founderRewards)],['Empty pool · to burn',tokens(position.toBurn)],
+        ]}/>
+        <p>{seeded?'The founder uses separately acquired tokens and earns on the same terms.':
+          'Rewards released while the pool is empty are reserved for burning. A later staker cannot claim them.'}</p>
+      </details>
+      <p className="small">This example never uses your wallet. No tokens move or burn.</p>
+    </div>
+  </section>;
+}

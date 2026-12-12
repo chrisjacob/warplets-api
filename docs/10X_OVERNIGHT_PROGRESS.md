@@ -128,3 +128,7 @@ f51bb30f verified on origin. [V0 exercise](10X_METEORA_REPLAY.md#versioned-withd
 ### Card archive and Earn context · 03:06
 
 6a643ee9 verified remotely. Captured prior claims by asset and token instead of inferring them from version changes. The example shows the original 2X and next 1X submission after the sale. `node --test platform/studio/history.test.mjs platform/studio/example.test.mjs` passed 6/6. `pnpm --dir platform/site build:studio` and `test:studio` passed 4/4, including the currency switch at five widths. Next run the new Stake session through the same checks.
+
+### Stake practice · 03:08
+
+fe2f5997 verified remotely. [Interactive Stake](http://127.0.0.1:4198/stake#stake-practice) covers founder and empty pools, exact nine-decimal entry, partial and full exit, vested principal and separate reward claims. Two synthetic participants only. Session, book and economics passed 35/35 including 360 mixed steps checked against RewardBook. Strict studio build and browser 4/4 passed including one-atom actions at five widths. Reviewed 390 and 1440 screenshots. Next document the vesting clock veto and its remaining on-chain gap.

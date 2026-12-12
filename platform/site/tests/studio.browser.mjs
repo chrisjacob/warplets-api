@@ -156,6 +156,53 @@ test('studio responsive routes, quote controls, eligibility and message-only aut
         await page.getByText(/Enter a positive SOL/).waitFor();
       }
       if(route==='/stake') {
+        const practice=page.locator('#stake-practice');
+        const action=name=>practice.getByRole('button',{name,exact:true});
+        const row=label=>practice.locator('.practice-row').filter({hasText:label}).locator('strong');
+        const founder=practice.getByRole('checkbox');
+        for (const label of ['Claim vested','Stake all','Claim rewards','Withdraw half','Withdraw all']) {
+          assert.equal(await action(label).isDisabled(),true);
+        }
+        await founder.uncheck();
+        await action('Advance 10 days').click();
+        assert.equal(await founder.isDisabled(),true);
+        assert.equal(await row('Vested and unclaimed').innerText(),'100,000');
+        await practice.getByText('Pool and claim history').click();
+        assert.match(await practice.getByText('Empty pool · to burn').locator('..').innerText(),/1,644,736/);
+        await action('Claim vested').click();
+        await action('Stake all').click();
+        assert.equal(await row('In wallet').innerText(),'0');
+        await action('Advance 1 day').click();
+        const due=await row('Stake rewards due').innerText();
+        assert.notEqual(due,'0');
+        await action('Withdraw half').click();
+        assert.equal(await row('Staked').innerText(),'50,000');
+        if(out&&[390,1440].includes(width)) await practice.screenshot({path:join(out,'stake-practice-'+width+'.png')});
+        await practice.getByText('Choose an exact amount').click();
+        const exact=practice.getByLabel('Amount in $10X');
+        for (const value of ['0.0000000001','50000.000000001','-1','1e2']) {
+          await exact.fill(value);
+          assert.equal(await action('Withdraw amount').isDisabled(),true);
+          assert.equal(await action('Stake amount').isDisabled(),true);
+        }
+        await exact.fill('0.000000001');
+        await action('Withdraw amount').click();
+        assert.equal(await row('Staked').innerText(),'49,999.999999999');
+        await exact.fill('0.000000001');
+        await action('Stake amount').click();
+        assert.equal(await row('Staked').innerText(),'50,000');
+        await action('Withdraw all').click();
+        assert.equal(await row('Stake rewards due').innerText(),due);
+        assert.equal(await row('In wallet').innerText(),'100,000');
+        await action('Jump to end').click();
+        assert.equal(await action('Stake all').isDisabled(),true);
+        assert.equal(await row('Stake rewards due').innerText(),due);
+        await action('Claim rewards').click();
+        assert.equal(await action('Claim rewards').isDisabled(),true);
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,'stake practice width');
+        await action('Reset example').click();
+        assert.equal(await founder.isChecked(),true);
+        assert.equal(await row('In wallet').innerText(),'0');
         const step=page.locator('#step');
         await step.waitFor();
         assert.equal(await step.inputValue(),'0');
