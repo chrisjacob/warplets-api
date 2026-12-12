@@ -76,3 +76,7 @@ e3dfa58b verified remotely. [Founding operator](../platform/studio/operators/fou
 ### Interrupted private presale review · 02:33
 
 ebdc7f99 verified on origin. [Resumable verifier](../platform/studio/settlement/resume/README.md) independently pins source, proposal, page sequence and trusted checkpoint. Reviewed changes to the shared arithmetic and repeated both sets of settlement tests, 25/25. The 100,000-wallet synthetic run retained original digests through 782 pages, largest checkpoint 1,324 bytes. Requires a trusted tip across processes. This makes no claim about contract feasibility. Next connect the same sale model to the local UI.
+
+### Private review limits · 02:34
+
+070297f8 verified remotely. [Offline dispatch](../platform/studio/earn/dispatch/README.md) defaults to zero allowance and keeps uncertain outcomes pending. Reviewed the module and repeated `node --test platform/studio/earn/*.test.mjs platform/studio/earn/dispatch/*.test.mjs`, 40/40. A test initially tried to advance before reconciliation. Corrected the test. All costs and ceilings are illustrative, no provider or production queue. Next integrate the presale disclosure UI and check consent and lookup boundaries.
