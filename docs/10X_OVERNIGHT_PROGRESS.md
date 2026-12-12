@@ -142,3 +142,12 @@ Previous checkpoint `107cf199` verified remotely. The [build guard](10X_HARDENIN
 Tested implementation `840d39c8c945074a41652af12758f87d1b803af1` verified on the transition branch, with no push workflow runs or statuses reported. This handover contains documentation only. Core 344/344, SDK 67/67, offline VM 23/23, Studio build and 14/14 asset and browser checks passed. Verified all 502 relative file references, six canonical files and nine billing controls. The original 32 tracked edits and 12 untracked groups remain untouched. The new demonstration on 4199 is loopback only and uses no private list.
 
 The planned hardening pass is complete. Weekly use was 42% at 07:43 AEDT. No reset, paid services, public launch, funding, deployment, ingestion, outreach or merge. The next release work requires new evidence or explicit decisions described above. Keep all release gates closed. On resume check the branch ref and local HEAD again, preserve external evidence and follow the remaining work in priority order.
+
+### Pre-reset work plan · 08:54 AEDT
+
+The owner requested a new improvement pass and production-readiness summary before a planned 09:20 AEDT reset. Start at verified `6128d283873102b5932c7b48f95d1007a4b50ae8`, clean transition tree, 42% weekly usage at 08:52. Finish before 09:20 or the existing consumption thresholds, whichever comes first. Preserve all previous operating and release limits. No reset, paid service, new authority, public endpoint for private data, deployment or network transaction.
+
+1. Recheck official public protocol material for a supported route past Gate 2. Distinguish documentation from executed tests. Preserve approved terms.
+2. Let an individual privately check a proposed allocation against a separately retained review root without receiving the full funding ledger. Require complete arithmetic and file verification before generating a receipt, then test precise rates, refunds, withdrawal, odd tree sizes, alteration, recovery and scale. Keep this offline and non-executable.
+3. Review stale eligibility and ranking behavior across snapshot changes and tab transitions. Fix demonstrated issues without polling. Verify in the local browser if changed.
+4. Recheck combined tests, repository and pause controls. Write a concise production-readiness assessment, ordered decisions and evidence still needed. Push only on the transition branch and verify each checkpoint against GitHub.
