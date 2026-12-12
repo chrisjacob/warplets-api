@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {RESERVES,SOL,sum} from '../economics.mjs';
 import {TOKEN_CAP} from '../presale.mjs';
-import {genesisExamples} from './genesis-comparison.mjs';
+import {genesisExamples,matchingQuoteCaps} from './genesis-comparison.mjs';
+import {examples} from './cases.mjs';
 
 const cases=genesisExamples();
 
@@ -84,4 +85,58 @@ test('controls agree wallet by wallet at the exact floor and on a full below-flo
   }
   assert.equal(cases.exactFloor.studio.accepted,40n*SOL);
   assert.equal(cases.belowFloor.studio.refund,39n*SOL);
+});
+
+test('all 379 reference rows and both withdrawal amounts are bound to the eight-case comparison',async()=>{
+  const {inputs,expected}=await examples();
+  const parse=text=>text.trimEnd().split('\n').slice(1).map(row=>row.split('\t'));
+  const source=parse(inputs),reference=parse(expected);
+  let i=0,quote=0,over=0;
+  for(const [name,book] of Object.entries(cases)) {
+    const {entries,genesis,studio,quoteDifferences,overCap}=book;
+    let diff=0;
+    for(const [j,{wallet,filled,refund}] of genesis.allocations.entries()) {
+      const {committed,eligible,withdrawn=0n}=entries[j],row=studio.allocations[j];
+      assert.deepEqual(source[i],[name,wallet,String(committed+withdrawn),String(withdrawn),String(Number(eligible))]);
+      assert.deepEqual(reference[i],[name,wallet,String(row.accepted),String(row.refund),String(row.tokens)]);
+      if(filled!==row.accepted||refund!==row.refund)diff++;
+      i++;
+    }
+    assert.equal(diff,quoteDifferences);
+    quote+=diff;
+    over+=overCap;
+  }
+  assert.equal(i,reference.length);
+  assert.deepEqual([i,quote,over],[379,260,127]);
+  assert.deepEqual(Object.values(cases).map(c=>c.quoteDifferences),[100,1,39,40,0,0,40,40]);
+  for(const book of [cases.withdrawExact,cases.withdrawOneMore]){
+    assert.equal(book.genesis.proceeds,400n*SOL);
+    assert.equal(book.genesis.quoteDust,9n);
+    assert.equal(book.overCap,39);
+  }
+  assert.equal(cases.withdrawExact.studio.accepted,40n*SOL);
+  assert.equal(cases.withdrawOneMore.studio.accepted,0n);
+});
+
+test('no effective cap can match three successful books, and no floor separates identical totals',()=>{
+  for(const name of ['mixed','rounding','withdrawExact'])assert.equal(matchingQuoteCaps(cases[name]),null);
+  const {low,high}=matchingQuoteCaps(cases.exactFloor);
+  assert.deepEqual([low,high],[40n*SOL-39n,40n*SOL]);
+  assert.equal(cases.lostAccess.studio.funded,cases.exactFloor.studio.funded);
+  assert.notEqual(cases.lostAccess.studio.success,cases.exactFloor.studio.success);
+  assert.throws(()=>matchingQuoteCaps(cases.lostAccess),/successful/);
+});
+
+test('inverse ceiling bounds agree with every effective cap in small two-wallet books',()=>{
+  for(let x=1n;x<=6n;x++)for(let y=1n;y<=6n;y++){
+    const total=x+y;
+    const ceil=(d,c)=>(d*c+total-1n)/total;
+    for(let a=0n;a<=x;a++)for(let b=0n;b<=y;b++){
+      const studio={success:true,funded:total,allocations:[{committed:x,accepted:a},{committed:y,accepted:b}]};
+      const range=matchingQuoteCaps({studio});
+      for(let cap=1n;cap<=total;cap++){
+        assert.equal(Boolean(range&&cap>=range.low&&cap<=range.high),ceil(x,cap)===a&&ceil(y,cap)===b);
+      }
+    }
+  }
 });

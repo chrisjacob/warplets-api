@@ -3,7 +3,6 @@
 import {createHash} from 'node:crypto';
 import {createReadStream,writeFileSync} from 'node:fs';
 import {SOL} from '../economics.mjs';
-import {genesisExamples} from './genesis-comparison.mjs';
 import {SOURCE,check,encode,lines,natural} from './format.mjs';
 import {propose} from './propose.mjs';
 import {verify} from './verify.mjs';
@@ -12,8 +11,20 @@ const inputHeader='case\twallet\tdeposit_lamports\twithdrawn_lamports\teligible_
 const resultHeader='case\twallet\taccepted_lamports\trefund_lamports\tconditional_token_units';
 const sha=body=>createHash('sha256').update(body).digest('hex');
 
-function books() {
-  const examples=Object.entries(genesisExamples()).map(([name,{entries}])=>[name,entries]);
+// Shared synthetic inputs only. The reviewed results are computed separately
+// by the ledger verifier. Both byte streams are pinned in cases.test.mjs.
+export function books() {
+  const bids=(...groups)=>groups.flatMap(([count,sol,eligible=true])=>
+    Array.from({length:count},()=>({committed:BigInt(sol)*SOL,eligible})))
+    .map((row,i)=>({...row,wallet:'w'+String(i+1).padStart(3,'0')}));
+  const examples=[
+    ['mixed',bids([10,100],[90,1])],
+    ['rounding',bids([41,10])],
+    ['tooFew',bids([39,2])],
+    ['lostAccess',bids([39,1],[1,1,false])],
+    ['exactFloor',bids([40,1])],
+    ['belowFloor',bids([39,1])],
+  ];
   for(const [name,extra] of [['withdrawExact',0n],['withdrawOneMore',1n]]) {
     const entries=Array.from({length:40},(_,i)=>({
       wallet:'w'+String(i+1).padStart(3,'0'),eligible:true,

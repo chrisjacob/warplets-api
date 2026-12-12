@@ -141,12 +141,20 @@ Run `node platform/studio/settlement/genesis-comparison.mjs` and `node --test pl
 | 40 × 1 SOL, one loses eligibility | 0 | 40 | Entry-only checks miss a changed close. |
 | 40 × 1 SOL | 40 | 40 | Exact threshold control matches. |
 | 39 × 1 SOL | 0 | 0 | Full refund control matches. |
+| 39 × 100 SOL, final wallet leaves 1 SOL after withdrawing | 40 | 400 | All 40 quote results differ. Nine lamports remain. |
+| Same, final wallet withdraws one more lamport | 0 | 400 | 10X must refund every remaining lamport. Nine lamports remain in the modeled bucket. |
+
+The withdrawal controls use the net deposits after honoring both withdrawals without fees. This isolates settlement math. No claim is made about availability of either withdrawal on Genesis. The [tests](../platform/studio/settlement/genesis-comparison.test.mjs) bind all eight input books and 379 results to the same [verified reference](../platform/studio/settlement/cases.test.mjs). Six books differ on quote alone, affecting 260 wallets. There are 127 ideal token shares above 10M. These counts overlap. The 300 differing rows on [Meteora](../platform/studio/meteora/eight/README.md) include token amounts and come from program execution.
+
+**Could another soft cap fix it?** For wallet deposit `d`, target retained amount `a`, total deposits `T` and effective cap `C`, the [documented ceiling rule](https://www.metaplex.com/docs/smart-contracts/genesis/launch-pool#oversubscription-and-pro-rata-refund-math) requires `(a − 1)T < dC ≤ aT`. Intersecting those integer ranges across wallets leaves no possible cap for the mixed book, equal 41-wallet rounding book or exact post-withdrawal success. Even a cap selected separately for each of those books would fail. This check allows dust, ignores token allocations and asks only whether all wallet refunds could match. The amount threshold has its own contradiction. Two books contain exactly 40 SOL but require opposite outcomes when one wallet loses eligibility. Changing only the floor and cap cannot reproduce the approved rules.
+
+[Metaplex-hosted launch pages](https://www.metaplex.com/docs/dev-tools/cli/genesis/launch) would give users a familiar alternative interface. That changes where a transaction is presented. It leaves the bucket arithmetic in force.
 
 For a new candidate, first demonstrate the differing cases and both matching controls, then the one-lamport withdrawal, transfer, founding date, locked pool, trading-clock and recovery cases. Require the identified program revision, configured rules, exact wallet deltas and independently verified outcomes. No fixed cap or protocol migration has been approved.
 
 ### Reusable arithmetic checks for a candidate
 
-Use the [offline comparison](../platform/studio/settlement/cases.mjs) to screen a proposed settlement route before spending time on integration. It uses only synthetic labels and the six examples above plus [two one-lamport boundaries](../platform/studio/meteora/boundary/README.md). Start from the transition checkout. The tool creates new files only.
+Use the [offline comparison](../platform/studio/settlement/cases.mjs) to screen a proposed settlement route before spending time on integration. It uses only synthetic labels and the eight examples above, including [two one-lamport boundaries](../platform/studio/meteora/boundary/README.md). Start from the transition checkout. The tool creates new files only.
 
 ```powershell
 $tool='platform/studio/settlement/cases.mjs'

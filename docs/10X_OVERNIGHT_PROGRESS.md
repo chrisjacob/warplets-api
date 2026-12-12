@@ -237,6 +237,10 @@ The requested model investigation and local evidence are complete. The approved 
 
 Resumed at verified `c0d1496452e27cd1a34f3a317db3facc33fdc32d`. The owner prioritizes familiar infrastructure and fewer signature requests. Keep the approved economics and the closed execution gate. First keep discovery out of ordinary browsing, explain private sign-in separately, limit address submission and verify the complete reviewed message before wallet handoff. Test cancellation, changed or expired text, public requests and both wallet interfaces on loopback. Then audit the actual signer and fee roles in all eight offline settlement cases. Check documented provider and wallet options against the remaining custody and cutoff requirements. Record trust assumptions, verification limits and the production decision. No real wallet, deployment, funding, paid service, ingestion or new program authority.
 
-### Signed payment audit · 10:03 AEDT
+### Signed payment audit · 10:01 AEDT
 
 Verified branch plan at `9dc6d9cf`. Reran the [escrow replay](../platform/studio/escrow/README.md#which-wallets-had-to-sign) on the pinned, isolated local VM. 379 rows matched all eight cases. Verified the exact signers, messages and fees of 1,071 wallet transfers. Two buyers also withdrew. No recipient signature or charge on 248 refunds and 442 deliveries. All four unnecessary recipient co-signature variants failed the audit despite successful simulation. A treasury signature is still essential for exits and payouts. No production authorization or custody proof.
+
+### Hosted alternative · 10:11 AEDT
+
+Verified signer checkpoint `be338b10`. Extended the [Genesis comparison](10X_SETTLEMENT_OPTIONS.md#reproducible-counterexamples) to the two withdrawal cases. All 14 focused tests passed, including published hashes, every reference row and exhaustive small inverse-rounding checks. Under the documented assumptions six books differ on SOL alone, covering 260 wallets. Three successful books cannot be matched by any choice of a uniform bucket cap. Even the minimum threshold cannot distinguish the two 40 SOL books. These are mathematical checks, with no Genesis deployment or transaction. No cap, fee or economic rule changed.
