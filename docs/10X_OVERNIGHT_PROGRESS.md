@@ -46,3 +46,7 @@ UI checkpoint 0c11b68b pushed. [Core register](10X_CORE_EVIDENCE.md) records exa
 ## Card and Stake accounting · 01:03
 
 Core checkpoint 87732c1f verified remotely. `node --test platform/studio/rewards/book.test.mjs` 8/8 passed, including 500 deterministic weight changes compared to exact rational accrual, transfers and retirement, failed index changes, first 12h, founder, partial/full unstake, empty pools, credit replay and reactivation. RewardBook uses checked fixture observations and Q128 accounting per reserve, recording idle amounts owed for burn separately from rounding. It does not authenticate external liquid balances or sign payouts. Latest account 6% used. Next persist and recover events atomically in fresh local SQLite and connect synthetic read models.
+
+## Recovery and credit bounds · 01:05
+
+Rewards ec1d6e8c pushed. [Private journal](../platform/studio/rewards/README.md) implements ordered atomic SQLite batches, immutable receipt hashes, stale-read checks and independent-head recovery. Review found and fixed credits ahead of vesting or emissions and inconsistent closed Card weights. `node --test platform/studio/rewards/*.test.mjs` 14/14 passed including interruption, lost acknowledgement, competing projections and truncation. Independent 12,000-update synthetic stress comparison found no conservation break. Still require trusted finalized payment evidence and protected external checkpoints. Next checkpoint signed synthetic burn evidence and Earn cohorts.

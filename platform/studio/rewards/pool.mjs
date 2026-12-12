@@ -79,7 +79,7 @@ export class Pool {
     const row=this.#positions.get(key);
     const earned=row ? this.#scaled(row,view)/Q : 0n;
     const paid=row?.paid??0n;
-    return {weight:row?.weight??0n,earned,paid,claimable:earned-paid};
+    return {weight:this.#category==='cards' && at>=this.#end ? 0n : row?.weight??0n,earned,paid,claimable:earned-paid};
   }
 
   pay(key,amount,at) {
@@ -103,7 +103,7 @@ export class Pool {
     }
     const dust=p.accrued-p.unused-earned;
     if (paid!==this.#paid || total!==this.#total || dust<0n) throw Error('Reserve mismatch');
-    return {category:this.#category,at,end:this.#end,weight:total,reserve:RESERVES[this.#category],
+    return {category:this.#category,at,end:this.#end,weight:this.#category==='cards' && at>=this.#end ? 0n : total,reserve:RESERVES[this.#category],
       accrued:p.accrued,future:RESERVES[this.#category]-p.accrued,earned,paid,
       claimable:earned-paid,toBurn:p.unused,roundingReserve:dust,executable:false};
   }

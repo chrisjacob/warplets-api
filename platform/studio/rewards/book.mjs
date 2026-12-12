@@ -1,7 +1,7 @@
 // Local event processor, never an RPC adapter. It consumes already checked
 // fixture receipts in finalized order. A launch is the only clock increment.
 import { CardLedger, cardWeight } from '../cards/cards.mjs';
-import { requireTime, requireAmount, RESERVES, SUPPLY, emissionEnd } from '../economics.mjs';
+import { requireTime, requireAmount, RESERVES, SUPPLY, emissionEnd, vested, emitted } from '../economics.mjs';
 import { digest, fields, id, integer, requireInput as check } from '../access/validation.mjs';
 import { Pool } from './pool.mjs';
 
@@ -48,7 +48,7 @@ export function decodeEvent(raw) {
 
 function makeReserves(launch) {
   return {launch, cards:new Pool('cards',launch),stake:new Pool('stake',launch),
-    liquid:new Map(),circulating:0n,external:0n,presale:new Map(),earn:0n};
+    liquid:new Map(),circulating:0n,external:0n,presalePaid:0n,presale:new Map(),earn:0n};
 }
 
 export class RewardBook {
@@ -144,16 +144,20 @@ export class RewardBook {
         check(['claimed-presale','claimed-earn','received'].includes(e.source),'Invalid credit source');
         check(!this.#evidence.has(e.evidence),'Credit evidence already used');
         const external=r.external+amount;
-        check(external<=SUPPLY-RESERVES.cards-RESERVES.stake,'Credits would encroach on reward reserves');
+        const saleLimit=vested(RESERVES.presale,r.launch,at);
+        const earnLimit=emitted('earn',r.launch,at);
         if (e.source==='claimed-presale') {
           const prior=r.presale.get(wallet)??0n;
-          check(prior+amount<=SUPPLY/100n,'Credit exceeds presale allocation cap');
-          r.presale.set(wallet,prior+amount);
+          check(prior+amount<=vested(SUPPLY/100n,r.launch,at),'Credit exceeds vested presale allocation cap');
+          check(r.presalePaid+amount<=saleLimit,'Credit exceeds vested presale reserve');
         }
-        if (e.source==='claimed-earn') {
-          check(r.earn+amount<=RESERVES.earn,'Credit exceeds Earn reserve');
-          r.earn+=amount;
+        if (e.source==='claimed-earn') check(r.earn+amount<=earnLimit,'Credit exceeds Earn reserve');
+        check(external<=RESERVES.liquidity+saleLimit+earnLimit,'Credits would encroach on reward reserves');
+        if (e.source==='claimed-presale') {
+          r.presale.set(wallet,(r.presale.get(wallet)??0n)+amount);
+          r.presalePaid+=amount;
         }
+        if (e.source==='claimed-earn') r.earn+=amount;
         r.external=external;
         this.#evidence.add(e.evidence);
       } else if (kind==='claimStake') {

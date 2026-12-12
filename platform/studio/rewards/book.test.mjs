@@ -28,7 +28,7 @@ function fixture() {
   const launch=(id,at,successful=true)=>run('launch',at,{id,successful});
   const mint=(id,assetId,at,ticket=0,owner='Alice')=>run('mint',at,{id,assetId,owner,paidLamports:price,
     draw:{proofId:hash(assetId),ticket,attributes:traits}});
-  const credit=(wallet,amount,at=start)=>run('credit',at,{...fields(wallet,amount),evidence:'tx'+slot,source:'claimed-presale'});
+  const credit=(wallet,amount,at=start,source='received')=>run('credit',at,{...fields(wallet,amount),evidence:'tx'+slot,source});
   const claim=(assetId,amount,at,version=1,wallet='Alice')=>run('claimCard',at,{...fields(wallet,amount),assetId,version});
   open('one',start-1,true);
   return {book,run,open,launch,mint,credit,claim,events,make};
@@ -219,8 +219,38 @@ test('fixed-point accumulator matches exact rational reference within one atom, 
 test('external credit evidence cannot fund principal from ring-fenced reserves',()=>{
   const {book,run,credit,launch}=fixture();
   launch('one',start);
-  assert.throws(()=>credit('A',SUPPLY/100n+1n),/presale allocation/);
+  assert.throws(()=>credit('A',SUPPLY/100n+1n,start,'claimed-presale'),/presale allocation/);
   assert.throws(()=>run('credit',start,{...fields('A',RESERVES.earn+1n),source:'claimed-earn',evidence:'E'}),/Earn reserve/);
   assert.throws(()=>run('credit',start,{...fields('A',SUPPLY),source:'received',evidence:'T'}),/encroach/);
   assert.equal(book.audit('one',start).credited,0n);
+});
+
+test('claimed amounts cannot outrun per-wallet and whole reserve vesting or first emissions',()=>{
+  const {book,run,credit,launch}=fixture();
+  launch('one',start);
+  assert.throws(()=>credit('A',1n,start,'claimed-presale'),/vested/);
+  assert.throws(()=>run('credit',start,{...fields('A',1n),source:'claimed-earn',evidence:'E'}),/Earn reserve/);
+  assert.throws(()=>credit('A',RESERVES.liquidity+1n),/encroach/);
+  const at=start+15*DAY;
+  const halfCap=SUPPLY/200n;
+  for(let i=0;i<40;i++) credit('W'+i,halfCap,at,'claimed-presale');
+  assert.throws(()=>credit('W0',1n,at,'claimed-presale'),/allocation cap/);
+  assert.throws(()=>credit('W40',1n,at,'claimed-presale'),/vested presale reserve/);
+  assert.equal(book.audit('one',at).credited,RESERVES.presale/2n);
+});
+
+test('closed Card pools report zero current weight while liquid stake remains withdrawable',()=>{
+  const {book,run,mint,credit,launch}=fixture();
+  launch('one',start);
+  mint('one','A',start);
+  credit('A',1n);
+  run('stake',start,fields('A',1n));
+  const closed=book.cardBalance('one','A',end+1);
+  assert.equal(closed.weight,0n);
+  assert.equal(book.audit('one',end).cards.weight,0n);
+  assert.equal(book.audit('one',end).stake.weight,1n);
+  mint('one','B',end+1);
+  assert.deepEqual(book.cardBalance('one','A',end+1),closed);
+  run('unstake',end+1,fields('A',1n));
+  assert.equal(book.stakeBalance('one','A',end+1).liquid,1n);
 });
