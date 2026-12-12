@@ -34,3 +34,7 @@ Meteora 4f252183 verified remotely. Fixed nested eligibility callback mutation, 
 ## Launch rehearsal · 00:57
 
 API checkpoint 8fc6865a pushed. [Quote and stress evidence](../platform/studio/launch/README.md) covers 9,100 simulated purchases, 540 fills, expiry, slippage, RPC delays, unknown outcomes and reconciliation. `node --test platform/studio/launch/quote.test.mjs platform/studio/launch/attempts.test.mjs platform/transactions/recovery-reads.test.mjs` 15/15 passed. No live latency, RPC guarantee, send path or fee-ceiling enforcement. Added typed client access to presale math. X API compensation policy and Australian paid-partnership exclusions require a hold on X rewards. No paid integration or outreach. Studio web verification next.
+
+## Studio preview · 00:59
+
+Launch rehearsal 3e61e264 pushed. See [runbook](../platform/studio/README.md). Studio build, strict TS and `pnpm --dir platform/site test:studio` passed. Real headless Chrome across six pages at five widths including ephemeral message-only login, reload, sign-out, blank/invalid eligibility, presale, high-fee consent, minimum output and Card explorer. Screens in ignored platform/.local/screens. Legacy `pnpm --dir platform/site build` and `pnpm --dir platform/site test` passed 41/41 with Zod annotation warnings. Copied only the two matching WebPs from the original dirty app-local checkout. No live tokens, submission, wallet balances or claims. Account 5% used. Next checkpoint the local Core program rehearsal, then integrate cumulative rewards.

@@ -1,5 +1,9 @@
 # 10X.MEME platform
 
+> **13 December 2026 · Monthly studio.** Start with [the studio runbook](studio/README.md) and [the transition plan](../docs/10X_TRANSITION_PLAN.md). The November app below remains an isolated reference. Its launch, collectible and reward rules have been superseded. Do not use its demo, tunnel or pilot runner to start the new preview.
+
+## Archived November platform
+
 The adopted brand manifesto is **The future is exponential. Think 10X. Not 10%. 10X Everything.** Mission: **Unlock exponential potential.** The [latest architecture](spec/BRAND_ALIGNMENT_DECISION_2026-11-24.md#adopted-brand-architecture--25-november-2026) supersedes earlier provisional mission/tagline copy.
 
 ## Current product direction — 24 November 2026

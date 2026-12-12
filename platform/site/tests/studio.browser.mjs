@@ -1,0 +1,113 @@
+// Against a fresh loopback instance only. No extension or real wallet.
+import { test } from 'node:test';
+import { once } from 'node:events';
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { generateKeyPairSync, sign } from 'node:crypto';
+import { chromium } from 'playwright-core';
+import { createStudio } from '../../studio/server.mjs';
+import { encode58 } from '../../server/base58.mjs';
+
+test('studio responsive routes, quote controls, eligibility and message-only authentication',async t=>{
+  const server=createStudio({accessFile:null});
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>server.close());
+  const origin='http://127.0.0.1:'+server.address().port;
+  const out=process.env.STUDIO_SCREENSHOTS;
+  if(out) mkdirSync(out,{recursive:true});
+  const browser=await chromium.launch(process.env.BROWSER_EXE?
+    {executablePath:process.env.BROWSER_EXE,headless:true}:{channel:'chrome',headless:true});
+  t.after(()=>browser.close());
+  const errors=[];
+  const {publicKey,privateKey}=generateKeyPairSync('ed25519');
+  const wallet=encode58(publicKey.export({type:'spki',format:'der'}).subarray(-32));
+  for (const width of [320,390,768,1024,1440]) {
+    const context=await browser.newContext({viewport:{width,height:width<600?844:950}});
+    const page=await context.newPage();
+    page.setDefaultTimeout(4500);
+    page.on('pageerror',e=>errors.push(e.message));
+    page.on('request',request=>{
+      const url=new URL(request.url());
+      if(url.origin!==origin||url.href.includes(wallet))errors.push(url.pathname);
+    });
+    page.on('console',msg=>{if(/Content Security Policy/i.test(msg.text()))errors.push(msg.text());});
+    for(const route of ['/','/memes','/cards','/stake','/earn','/eligibility']) {
+      const response=await page.goto(origin+route);
+      assert.equal(response.status(),200);
+      await page.locator('h1').waitFor();
+      await page.evaluate(()=>document.fonts.ready);
+      assert.deepEqual(await page.locator('nav a').allTextContents(),['Home','Memes','Cards','Stake','Earn']);
+      const copy=await page.locator('body').innerText();
+      assert.doesNotMatch(copy,/ATTN|attention tokens?|genesis collection|10k pfp|trend(ing)? tokens/i);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,route+' overflow at '+width);
+      assert.equal(await page.evaluate(()=>Array.from(document.images).every(im=>im.loading==='lazy'||im.naturalWidth>0)),true);
+      if(out&&[390,1440].includes(width)) await page.screenshot({path:join(out,(route.slice(1)||'home')+'-'+width+'.png'),fullPage:route!=='/'});
+      if(route==='/memes') {
+        assert.match(copy,/120 SOL ACCEPTED/i);
+        await page.locator('#scenario').selectOption('3');
+        await page.getByText('0 SOL accepted',{exact:true}).waitFor();
+        const slider=page.locator('#elapsed');
+        assert.equal(await slider.isDisabled(),true);
+        await page.getByText('1% fee',{exact:true}).waitFor();
+        const ack=page.getByRole('checkbox');
+        await ack.check();
+        await slider.focus();
+        await slider.press('Home');
+        await page.getByText('90% fee',{exact:true}).waitFor();
+        await ack.uncheck();
+        assert.equal(await slider.inputValue(),'90');
+        await page.locator('#spend').fill('-1');
+        await page.getByText(/Enter a positive SOL/).waitFor();
+      }
+      if(route==='/cards') {
+        await page.locator('#age').press('ArrowRight');
+        await page.getByText('Reward Period Complete',{exact:true}).waitFor();
+        await page.getByRole('checkbox').check();
+        await page.getByText('Upgrade fee · US$2',{exact:true}).waitFor();
+        await page.locator('#age').press('End');
+        assert.equal(await page.getByRole('checkbox').count(),0);
+      }
+      if(route==='/eligibility') {
+        await page.getByLabel('Public wallet address').fill(wallet);
+        await page.getByRole('button',{name:'Check address'}).click();
+        await page.getByText(/Eligibility is unknown/).waitFor();
+        await page.getByLabel('Public wallet address').fill('invalid');
+        await page.getByRole('button',{name:'Check address'}).click();
+        await page.getByText(/Enter a valid Solana/).waitFor();
+        await page.getByRole('button',{name:'Connect wallet'}).click();
+        await page.getByText(/No compatible wallet/).waitFor();
+        await page.keyboard.press('Escape');
+      }
+    }
+    if(width===390){
+      await page.exposeFunction('signFixture',bytes=>{
+        const data=Buffer.from(bytes);
+        assert.ok(data.toString().startsWith(origin+' requests a 10X.MEME wallet signature.\nAction: Sign in to the local preview\n'));
+        return Array.from(sign(null,data,privateKey));
+      });
+      await page.addInitScript(address=>{
+        const publicKey={toString:()=>address};
+        window.solana={publicKey,connect:async()=>({publicKey}),signMessage:async bytes=>({
+          signature:new Uint8Array(await window.signFixture([...bytes])),
+        })};
+      },wallet);
+      await page.reload();
+      await page.getByRole('button',{name:'Connect wallet'}).click();
+      await page.getByRole('button',{name:'Solana wallet',exact:true}).click();
+      await page.getByText(wallet,{exact:true}).click();
+      await page.getByText('Sign message',{exact:true}).click();
+      const short=wallet.slice(0,5)+'…'+wallet.slice(-5);
+      await page.getByText('Use '+short,{exact:true}).click();
+      assert.equal(await page.locator('#address').inputValue(),wallet);
+      await page.reload();
+      await page.getByText(short,{exact:true}).click();
+      await page.getByText('Sign out',{exact:true}).click();
+      await page.getByRole('button',{name:'Connect wallet'}).waitFor();
+      assert.equal(await page.locator('#address').inputValue(),'');
+    }
+    await context.close();
+  }
+  assert.deepEqual(errors,[]);
+});

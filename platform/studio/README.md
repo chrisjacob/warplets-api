@@ -1,0 +1,28 @@
+# 10X.meme local studio
+
+Run from the **transition repository root** using Node 22.22.3 and pnpm 10.26.0. No API key, funding, public host or real wallet is required.
+
+```powershell
+pnpm --dir platform/site install --frozen-lockfile --ignore-scripts
+pnpm --dir platform/site build:studio
+node platform/studio/server.mjs 4198
+```
+
+Open [Home](http://127.0.0.1:4198/), [presale examples](http://127.0.0.1:4198/memes#presale), [launch fee simulator](http://127.0.0.1:4198/memes#trading), [Card Level explorer](http://127.0.0.1:4198/cards) or the [shareable eligibility path](http://127.0.0.1:4198/eligibility). Ctrl+C stops the loopback server and ends in-memory sessions. The URL works only on the local computer. No tunnel or November build is used. This server has no transaction, RPC, mail or public administration endpoint.
+
+- The signed Solana challenge is optional for public checks. The only wallet prompt signs a login message. Use a disposable test profile. No key input. Existing app-local credentials are separate. A typed address can check public eligibility only.
+- Follow the [access guide](access/README.md) for private, synthetic cohort import, reviewed digest, expansion, holder history, Card receipts and audit replay. No list is loaded by default. Exact POST lookups return yes/no/unknown. Do not share a wallet in the URL. All private fixtures belong under platform/.local and must stay out of Git.
+- The first presale and fee schedules are illustrations. Conventional 1% trading is the default simulation. The nominal 90-second target disagrees with Meteora integer steps. [Launch controls](launch/README.md) are offline review gates. The local sale and Card classes accept trusted observations and cannot prove public settlement, ownership, randomness, or payment.
+- The old platform/site build, qa, storage, operator, lab, edge, poc and historical apps remain independently available for reference. The studio builds only the new entry and returns 404 for their pages and financial APIs. The production billing pause remains mandatory.
+
+## Reproduce local checks
+
+```powershell
+node --test platform/studio/*.test.mjs platform/studio/access/*.test.mjs platform/studio/cards/cards.test.mjs platform/studio/launch/*.test.mjs
+pnpm --dir platform/site test:studio
+pnpm --dir platform/beacon install --ignore-scripts --frozen-lockfile
+node --test platform/studio/cards/verified-draw.spec.mjs
+node platform/studio/cards/occupancy.mjs
+```
+
+The browser check launches a private Chrome process against an ephemeral server and generated message-only fixture. Set BROWSER_EXE for an alternative local Chromium binary and STUDIO_SCREENSHOTS for an ignored output directory. It exercises 320, 390, 768, 1024 and 1440 pixels. The vault and pool probes have a separate [Meteora guide](../../docs/10X_METEORA_EVIDENCE.md). Never install probe SDKs into the site or load production config. See [the current handover](../../docs/10X_OVERNIGHT_PROGRESS.md) before using any test result as evidence.
