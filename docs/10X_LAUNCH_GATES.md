@@ -11,11 +11,13 @@
 | 4 · Earn | **BLOCKED** | [Cohort scoring, QA and policy](10X_EARN_EVIDENCE.md), [signed Farcaster fixtures](10X_FARCASTER_EVIDENCE.md) and [pricing](10X_EARN_EVIDENCE.md#offline-corroboration-at-each-stake-checkpoint) work on controlled inputs. The 70,000-entry drill measured synthetic processing only. Keep X rewards disabled. Require written platform permission where necessary, authorized evidence, quality and rights checks, a reviewed price policy and a blinded model benchmark with a separate budget. No paid evaluation ran. |
 | 5 · Transition and launch | **BLOCKED** | [Local studio](../platform/studio/README.md), [Core minting and updates](10X_CORE_EVIDENCE.md), [launch safeguards](../platform/studio/launch-qa/README.md) and [market adapter](10X_MARKET_EVIDENCE.md) are rehearsals. No verifiable live draw and irreversible reveal path, external marketplace guarantees, enforceable buy expiry, full chain reconciliation, independent audit, Australian regulatory sign-off or owner launch approval. |
 
-See the [production decision](10X_PRODUCTION_READINESS.md) for the current priorities and owner decisions. Use the [eight synthetic cases](10X_SETTLEMENT_OPTIONS.md#reusable-arithmetic-checks-for-a-candidate) to compare a new candidate before a program replay.
+See the [production decision](10X_PRODUCTION_READINESS.md) for the current priorities and owner decisions. The [escrow investigation](10X_ESCROW_DESIGN.md) covers the full eight-case comparison, packet sizes, timing, custody and outstanding release requirements.
 
 ## Gate 2 presale controls
 
 **Do not enable deposits.** All amounts below are simulated. A test passes when the observed native behavior matches its recorded expectation, including a known violation. A successful Studio review gives no signing authority.
+
+The [native run](../platform/studio/meteora/eight/README.md) measured 300 mismatches across 379 rows. The [candidate payment run](../platform/studio/escrow/README.md#signed-wallet-payments) reconciled all rows under disposable signers. An [immediate activation](../platform/studio/meteora/atomic-open/README.md) can start early. A [fixed-time packet](../platform/studio/meteora/atomic-vesting/README.md) funded native vesting and opened trading atomically only in the scheduled second. None of these results removes the alternate authority path.
 
 | Test | Required by the approved terms | Observed on the pinned native path |
 | --- | --- | --- |
