@@ -7,10 +7,11 @@ from subprocess import check_output, Popen, PIPE
 import json
 
 HERE = Path(__file__).resolve().parent
-EXAMPLE = HERE.parents[1] / ".local" / "activation-example.json"
 parser = ArgumentParser()
 parser.add_argument("--example", action="store_true", help="Exclusively create the public example receipt")
+parser.add_argument("--founding", action="store_true", help="Bind an independent replay to the founding rehearsal")
 args = parser.parse_args()
+EXAMPLE = HERE.parents[1] / ".local" / ("activation-founding.json" if args.founding else "activation-example.json")
 if args.example and EXAMPLE.exists():
     raise FileExistsError("The existing example is preserved. Use the default in-memory run.")
 # This also runs the earlier pinned-image self-tests. Keep their account setup,
@@ -49,7 +50,7 @@ def run(codec):
                                     input=init["data"], text=True, encoding="ascii"))
     init["data"] = next(c["initializer"] for c in curves if c["name"] == "exact-10")
     vm = market.vm = Recorder(market.vm)
-    expected = dict(saleId="regular", at=START, createdAt=START-10,
+    expected = dict(saleId="founding" if args.founding else "regular", at=START, createdAt=START-10,
                     lpQuote=str(120*SOL), lpTokens=str(lab["ALLOCATION"]),
                     creator=str(market.admin), mint=str(market.mint),
                     trader=str(market.buyers[0]), positionMint=market.input["keys"][4])

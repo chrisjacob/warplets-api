@@ -71,3 +71,27 @@ test('changed lock, timing, mint, evidence scope or independent pins cannot adva
   assert.equal(operator.demand().status,'refunding');
   assert.equal(operator.demand().refund,1090n*SOL);
 });
+
+test('an early founding release requires the original notice and its own witnessed activation',async t=>{
+  const {operator,opening,manifest,pins}=await closedSale(receipt.mint,'founding');
+  t.after(()=>operator.dispose());
+  const {noticeDigest,...incomplete}=pins;
+  await assert.rejects(reviewClose(operator,opening,[manifest],incomplete),/fields/);
+  await assert.rejects(reviewClose(operator,opening,[manifest],{...pins,noticeDigest:'0'.repeat(64)}),/notice/);
+  const review=await reviewClose(operator,opening,[manifest],pins);
+  assert.equal(review.noticeDigest,noticeDigest);
+  assert.equal(review.closedAt,operator.terms.noticeAt);
+  assert.ok(review.closedAt<operator.terms.deadline);
+  assert.equal(review.saleId,'founding');
+  const params={operator,review,reviewDigest:review.reviewDigest,at:launch};
+  assert.throws(()=>rehearseRelease({...params,activation:receipt,receiptSha256:receiptDigest(receipt)}),/Wrong sale/);
+  assert.equal(operator.demand().status,'awaiting-pool');
+  // Schema fixture only. The VM path runs an independent capture for this sale.
+  const activation={...receipt,saleId:'founding'};
+  const result=rehearseRelease({...params,activation,receiptSha256:receiptDigest(activation)});
+  assert.equal(result.acceptedLamports,String(120n*SOL));
+  assert.equal(result.refundLamports,String(970n*SOL));
+  assert.equal(result.startsAt,launch);
+  assert.equal(result.beneficiaries,100);
+  assert.equal(result.executable,false);
+});

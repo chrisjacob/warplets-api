@@ -6,26 +6,32 @@ import { digest, fields, requireInput as check, walletKey } from '../access/vali
 import { openingReviewer } from '../oracle/opening.mjs';
 import { verify } from './verify.mjs';
 import { encode } from './format.mjs';
+import { FoundingRehearsal } from '../operators/founding.mjs';
 import { RegularRehearsal } from '../operators/regular.mjs';
 
 const hex = value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
 const issued=new WeakMap();
 
-// Closed synthetic regular sale. The version and four independent input pins
+// Closed synthetic sale. The access version and independent input pins
 // are local trust anchors supplied separately from the proposer and its output.
 export async function reviewClose(operator,opening,manifest,pins) {
-  check(operator instanceof RegularRehearsal,'Expected a private regular sale');
+  const founding=operator instanceof FoundingRehearsal;
+  check(founding || operator instanceof RegularRehearsal,'Expected a private sale');
   const trusted=structuredClone(pins);
-  fields(trusted,['saleId','opensAt','closeId','accessDigest','ledgerSha256','registrySha256','envelopeSha256','mint']);
+  fields(trusted,['saleId','opensAt','closeId','accessDigest','ledgerSha256','registrySha256','envelopeSha256','mint',
+    ...(founding?['noticeDigest']:[])]);
   const {accessDigest,ledgerSha256,registrySha256,envelopeSha256,mint,closeId,saleId,opensAt}=trusted;
   check([accessDigest,ledgerSha256,registrySha256,envelopeSha256].every(hex),'Invalid input pins');
   walletKey(mint);
   const cut=operator.privateSettlement();
-  const {terms,deadline}=operator.terms;
-  check(saleId===operator.terms.saleId && opensAt===operator.terms.opensAt && closeId===cut.closeId &&
-    cut.closedAt>=deadline,'Wrong sale or cutoff');
+  const {terms,deadline,noticeDigest,noticeAt}=operator.terms;
+  if (founding) check(hex(trusted.noticeDigest) && trusted.noticeDigest===noticeDigest,'Unreviewed founding notice');
+  check(founding===operator.terms.founding && saleId===operator.terms.saleId &&
+    opensAt===operator.terms.opensAt && closeId===cut.closeId &&
+    cut.closedAt>=(founding?noticeAt:deadline),'Wrong sale or cutoff');
   const access=operator.audit();
-  check(access.digest===accessDigest && access.launchId===saleId && access.version===operator.version,
+  const kind=founding?'founding':'regular';
+  check(access.kind===kind && access.digest===accessDigest && access.launchId===saleId && access.version===operator.version,
     'Unreviewed access history');
   const checkPrice=openingReviewer(opening.registry,{registrySha256,opensAt,reviewAt:opening.reviewAt});
   const price=await checkPrice(opening.message);
@@ -50,7 +56,7 @@ export async function reviewClose(operator,opening,manifest,pins) {
   const record={...trusted,version:access.version,closedAt:cut.closedAt,deadline,manifestSha256:result.manifestSha256,
     allocationSha256:result.allocationSha256,qualified:result.qualifying,beneficiaries:beneficiaries.length,
     quote:String(result.accepted),refunds:String(result.refunds),lpTokens:String(cut.lpTokens)};
-  const receipt=Object.freeze({...record,reviewDigest:digest(['studio.regular.review.v1',record]),
+  const receipt=Object.freeze({...record,reviewDigest:digest(['studio.'+kind+'.review.v1',record]),
     simulation:true,chainVerified:false,custodyVerified:false,executable:false});
   issued.set(receipt,{operator,beneficiaries:Object.freeze(beneficiaries)});
   return receipt;

@@ -35,3 +35,7 @@ e202eeab verified on origin. Private regular demonstrations now support genuinel
 ### Founding sale · 02:04
 
 e3dfa58b verified remotely. [Founding operator](../platform/studio/operators/founding.md) binds a prior notice reference, admission versions, grouped screening and recorded reviews. Holds cannot revoke protected funding. Exercise only. `node platform/studio/operators/founding-demo.mjs` produced successful early settlement, deadline failure and full recovery with 250 exact event retries. `node --test --test-concurrency=1 platform/studio/operators/*.test.mjs platform/studio/sale.test.mjs` passed 28/28 including 10,001 distinct curated wallets and a leap anniversary. Notice frozen by opening is a local assumption. Actual publication, safe early settlement, year-long custody and recovery remain unproved. Next bind the notice to the same independent price, manifest and activation checks.
+
+### Founding integration · 02:05
+
+78c34784 verified remotely. `node --test platform/studio/settlement/*.test.mjs platform/studio/activation/*.test.mjs` passed 22/22. Fresh private VM `activation/replay.py --founding --example` and both [review CLIs](10X_ACTIVATION_EVIDENCE.md) passed. The captures have separate mint, pool and proof pins. A regular receipt or missing notice cannot release the founding simulation. The model trusts synthetic publication. Production approval remains blocked. Weekly usage 18%. Next verify principal custody, replay safety and launch protection.
