@@ -155,3 +155,7 @@ The owner requested a new improvement pass and production-readiness summary befo
 ### Protocol alternatives · 08:57 AEDT
 
 Plan `aee73e01` verified remotely. Reviewed official Meteora and Metaplex materials. Five tests passed across six [Genesis calculations](10X_SETTLEMENT_OPTIONS.md#reproducible-counterexamples). Four differ, including one lamport of unreimbursed excess with equal bids and 400 SOL routed where only 120 is acceptable. Graduation-relative claims are documented for a Raydium route. No verified replacement for the approved settlement. These comparisons did not execute a new program. Next, verify the private receipts and eligibility transition behavior.
+
+### Single-wallet receipts · 08:59 AEDT
+
+Verified `b5aa278b` against the remote. [Private receipt guide](../platform/studio/settlement/receipts/README.md) covers the reviewer, independent pin and local verifier. Passed all 60 settlement tests. The original 100,000-row manifest hash reproduced with a 32 MiB V8 old-space limit. Separate processes generated and rechecked the root, then issued and verified four receipts of 1,074–1,543 bytes. Issuance took 1.62–1.75 s each and verification 117–135 ms including startup. Root, wallet and exact ordered path must agree. No signing capability, public endpoint or claim authority. Next, exercise bounded batch issuance, independent verification and eligibility transitions.
