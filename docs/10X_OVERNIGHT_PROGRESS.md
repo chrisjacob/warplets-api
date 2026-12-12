@@ -22,3 +22,7 @@ Math d8635826 verified remotely. Added sale.mjs (synthetic eligibility lookups, 
 ## Access · 00:49
 
 Sale and Card checkpoint 784108ce pushed. `node --test platform/studio/access/*.test.mjs` 12/12 passed including over-10K, CLI preview digest, tamper replay, dedup, risk holds, prior Card use/transfer, seeded SQLite concurrency and stale history. See [operator guide](../platform/studio/access/README.md). Command evidence, wallet activity and funding observations are private fixtures, not independently authenticated. Use the dedicated ignored SQLite file. No revocation of funded participants. Anti-Sybil and on-chain continuing eligibility unproved. Account 2% used. Next mount exact lookups, origin-bound session and new studio build only.
+
+## Protocol gate · 00:51
+
+Access 53d8cbc1 pushed. [Meteora evidence](10X_METEORA_EVIDENCE.md) has commands, IDLs, hashes and limitations. Isolated SDK probes passed 11/11 including policy counterexamples. Finalized devnet reads, no signatures. Both deployed binaries differ from SDK fixtures so devnet:inspect correctly failed. Dev audit fails unpatched bigint-buffer high via isolated SDK, scripts disabled and --no-addons. No production SDK dependencies. Native pro-rata lacks the required wallet cap, early close, participant minimum, one-year window, continuous eligibility or launch-conditioned custody. DAMM one-second schedule ends at 1.000008%. Do not substitute alternate economics. Independent math review passed 1,200 seeded cases, identified reentrancy and extreme opening quote checks to harden. Account 3% used.

@@ -1,0 +1,7 @@
+packages:
+  - .
+minimumReleaseAge: 1440
+blockExoticSubdeps: true
+overrides:
+  '@coral-xyz/anchor>toml': 5.0.1
+  '@solana/web3.js@1.99.0>jayson': 5.0.0

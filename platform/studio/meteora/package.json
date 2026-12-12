@@ -1,0 +1,19 @@
+{
+  "name": "@10x/meteora-probes",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.16"
+  },
+  "scripts": {
+    "test": "node --no-addons --test sdk.probe.mjs",
+    "devnet:inspect": "node --no-addons devnet-read.mjs"
+  },
+  "devDependencies": {
+    "@meteora-ag/cp-amm-sdk": "1.5.1",
+    "@meteora-ag/presale": "0.1.1",
+    "@solana/spl-token": "0.4.15",
+    "@solana/web3.js": "1.99.0",
+    "bn.js": "5.2.5"
+  }
+}
