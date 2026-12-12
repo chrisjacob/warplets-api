@@ -1,6 +1,62 @@
 import { brotliCompressSync, constants } from 'node:zlib';
-import { defineConfig, type Plugin } from 'vite';
+import { relative, resolve } from 'node:path';
+import { defineConfig, normalizePath, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+
+// Keep the public preview separate from the private operator, VM fixtures,
+// optional vendor SDKs and the original application. Review shared imports
+// deliberately, including lazy chunks and modules removed by tree shaking.
+const shared = new Set([
+  'site/src/wallet-adapters.ts', 'domain/collections/policy.mjs',
+  'security/canonical.mjs', 'server/base58.mjs',
+  'studio/economics.mjs', 'studio/fields.mjs', 'studio/presale.mjs', 'studio/sale.mjs',
+  'studio/launch/disclosure.mjs', 'studio/launch/quote.mjs',
+  'studio/launch/protection.mjs', 'studio/launch/rehearse.mjs',
+  'studio/market/example.mjs', 'studio/market/market.mjs',
+  'studio/rewards/pool.mjs', 'studio/rewards/practice/session.mjs',
+]);
+const artwork = new Set([
+  'assets/warplet-exponential.webp', 'assets/cards-campaign.webp', 'mark.svg',
+  '../src/assets/brand/BarlowCondensed-BlackItalic.ttf',
+]);
+function browserBoundary(): Plugin {
+  let root:string;
+  const publicSource=(id:string)=>{
+    if (['\0vite/modulepreload-polyfill.js','\0vite/preload-helper.js','\0commonjsHelpers.js'].includes(id)) return true;
+    const path=normalizePath(id.replace(/^\0/,''));
+    const packagePath=path.split('/node_modules/');
+    if (packagePath.length>1) {
+      return /^(?:react|react-dom|scheduler|@wallet-standard\/app)\/[\w./-]+\.js(?:\?commonjs-[\w-]+)?$/
+        .test(packagePath.at(-1)!);
+    }
+    const ui=normalizePath(relative(root,path));
+    return ui==='index.html'||/^[\w-]+\.(tsx|css)$/.test(ui)||artwork.has(ui)||
+      shared.has(normalizePath(relative(resolve(root,'../..'),path)));
+  };
+  return {
+    name:'studio-browser-boundary',
+    apply:'build',
+    enforce:'post',
+    configResolved(config) { root=config.root; },
+    generateBundle: {
+      order:'post',
+      handler(_,bundle) {
+        for (const id of this.getModuleIds()) {
+          if (this.getModuleInfo(id)?.isExternal||!publicSource(id))
+            this.error('Unexpected Studio browser dependency. Review the import before including it.');
+        }
+        for (const item of Object.values(bundle)) {
+          if (item.fileName==='index.html') continue;
+          if (!/^assets\/[A-Za-z0-9_-]+\.(js|css|webp|ttf|svg)$/.test(item.fileName))
+            this.error('Unexpected Studio output file.');
+          if (item.type==='asset'&&!item.fileName.endsWith('.css')&&
+              (!item.originalFileNames.length||item.originalFileNames.some(name=>!artwork.has(normalizePath(name)))))
+            this.error('Unexpected Studio public asset.');
+        }
+      },
+    },
+  };
+}
 
 // Only immutable public assets. Compress the final bytes once, offline.
 function precompress(): Plugin {
@@ -25,6 +81,8 @@ function precompress(): Plugin {
 export default defineConfig({
   root: 'studio',
   publicDir: false,
-  plugins: [react(),precompress()],
+  envDir: false,
+  envPrefix: [],
+  plugins: [react(),browserBoundary(),precompress()],
   build: { outDir: '../dist-studio', emptyOutDir: true, target: 'es2022', assetsInlineLimit: 0 },
 });

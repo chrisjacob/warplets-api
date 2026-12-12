@@ -126,3 +126,7 @@ Previous checkpoint `fa8189b7` verified remotely. Recheck original close digest,
 ### Mobile fee and data checks · 07:39 AEDT
 
 Previous checkpoint `a5680844` verified remotely. The full VM suite passed 23/23 in 196.1 s. Show fee amount and stopped, unknown or high-fee status beside the mobile control. Reset fee controls and preserve spend and slippage. Confirmed overprecision cannot be truncated into an accepted spend. The new fixed public history response omits 63,226 unnecessary bytes on Memes. Strict build, 12 server tests, all 13 browser and asset checks, plus [six cold Chrome page measurements](10X_HARDENING.md#mobile-load-and-launch-controls) passed. A separate 4199 loopback demonstration uses no eligibility file. The older 4198 process remains untouched. Next, add a browser bundle guard and complete repository checks.
+
+### Review the Studio bundle · 07:42 AEDT
+
+Previous checkpoint `107cf199` verified remotely. The [build guard](10X_HARDENING.md#browser-build-checks) disables automatic client environment values and checks shared and dynamic dependencies, output types and artwork. Normal strict build passed. In-memory tests rejected a private operator module, an optional SDK and unexpected output. A synthetic environment marker was absent. Build asset comparisons passed. Core 344/344, optional SDK 67/67, generated contract consistency passed. The full browser rerun and final preservation checks follow. No release settings changed.

@@ -52,3 +52,48 @@ test('only public build assets use Brotli and decoded GET and HEAD match the bui
     assert.match(r.headers.get('cache-control'),/no-store/);
   }
 });
+
+test('Studio build excludes environment values, private modules, optional SDKs and extra output files',async t=>{
+  const {build}=await import('vite');
+  const {fileURLToPath}=await import('node:url');
+  const root=fileURLToPath(new URL('../studio/',import.meta.url));
+  const configFile=fileURLToPath(new URL('../vite.studio.config.ts',import.meta.url));
+  const marker='synthetic-unpublished-build-value';
+  const before=process.env.VITE_STUDIO_ASSET_TEST;
+  process.env.VITE_STUDIO_ASSET_TEST=marker;
+  t.after(()=>{
+    if (before===undefined) delete process.env.VITE_STUDIO_ASSET_TEST;
+    else process.env.VITE_STUDIO_ASSET_TEST=before;
+  });
+  const compile=plugin=>build({root,configFile,logLevel:'silent',build:{write:false},plugins:[plugin]});
+  const result=await compile({
+    name:'studio-environment-check',
+    configResolved(config) {
+      assert.equal(config.envDir,false);
+      assert.deepEqual(config.envPrefix,[]);
+      assert.equal(config.env.VITE_STUDIO_ASSET_TEST,undefined);
+    },
+    transform(code,id) {
+      if (id.endsWith('/main.tsx')) return code+'\nconsole.log(import.meta.env.VITE_STUDIO_ASSET_TEST)';
+    },
+  });
+  assert.ok(result.output.filter(item=>item.type==='chunk').every(item=>!item.code.includes(marker)));
+  // The canaries use only generated text. Neither private files nor an actual
+  // provider installation is involved in the deliberately failing builds.
+  for (const path of ['../../studio/operators/example.mjs','../node_modules/optional-sdk/index.js']) {
+    const fake=fileURLToPath(new URL(path,new URL('../studio/',import.meta.url))).replaceAll('\\','/');
+    await assert.rejects(compile({
+      name:'studio-module-canary',
+      enforce:'pre',
+      transform(code,id) {
+        if (id.endsWith('/main.tsx')) return code+"\nvoid import('private-canary');";
+      },
+      resolveId(id) {if(id==='private-canary')return fake;},
+      load(id) {if(id===fake)return "console.log('synthetic fixture only')";},
+    }),/Unexpected Studio browser dependency/);
+  }
+  await assert.rejects(compile({
+    name:'studio-output-canary',
+    buildStart(){this.emitFile({type:'asset',fileName:'assets/extra.json',source:'{}'});},
+  }),/Unexpected Studio output file/);
+});
