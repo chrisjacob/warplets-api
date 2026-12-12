@@ -32,21 +32,47 @@ export function openingTerms(usdMicrosPerSol, observedAt, reference={}) {
   return Object.freeze(terms);
 }
 
-// Write R = 40q + r, 0 <= r < 40. Every wallet may accept at most q whole
-// lamports. sum(min(c_i,q)) - 40q is concave from zero, hence feasible q form
-// a prefix. Searching R directly would be wrong when a remainder is infeasible.
+// R = 40q + r, 0 <= r < 40. Each wallet may accept at most q lamports.
+// Clipping bids at the highest candidate q preserves coverage for every q.
 export function maximumRaise(commitments, ceiling) {
   requireAmount(ceiling);
-  for (const c of commitments) requireAmount(c);
-  if (commitments.length < MIN_WALLETS) return 0n;
-  const covered = q => commitments.reduce((s,c) => s + min(q,c), 0n);
-  let low = 0n, high = ceiling / DIVISOR;
-  while (low < high) {
-    const q = (low + high + 1n) / 2n;
-    if (covered(q) >= DIVISOR*q) low = q;
-    else high = q-1n;
+  const limit = ceiling / DIVISOR;
+  let remaining = 0n;
+  for (const c of commitments) {
+    requireAmount(c); // Even bids past a fully covered ceiling must be valid.
+    if (remaining < ceiling) remaining += min(c,limit);
   }
-  return min(ceiling, min(covered(low), DIVISOR*low + DIVISOR-1n));
+  if (commitments.length < MIN_WALLETS) return 0n;
+  if (remaining >= DIVISOR * limit) return min(ceiling,remaining);
+
+  // For descending bids, coverage is the minimum of k*q + sum(after k)
+  // over all k. Only k < 40 can constrain 40q. Keep those 39 largest bids
+  // in a bounded min-heap, without sorting or changing the input.
+  const top = Array(Number(DIVISOR)-1).fill(0n);
+  for (const bid of commitments) {
+    const c = min(bid,limit);
+    if (c <= top[0]) continue;
+    let i = 0;
+    for (let child=1; child<top.length; child=2*i+1) {
+      if (child+1<top.length && top[child+1]<top[child]) child++;
+      if (c <= top[child]) break;
+      top[i] = top[child];
+      i = child;
+    }
+    top[i] = c;
+  }
+  top.sort(compare);
+  // Starting at k=0, q = floor(sum(after k)/(40-k)). Removing a bid
+  // above q can only tighten that bound. Stop once the rest fit (always
+  // true at k=39). Coverage is then k*q + remaining = 40q + remainder,
+  // with remainder < 40-k and q below the ceiling bucket.
+  let count = DIVISOR, q = remaining / count;
+  while (top.length && top.at(-1) > q) {
+    remaining -= top.pop();
+    count--;
+    q = remaining / count;
+  }
+  return DIVISOR*q + remaining%count;
 }
 
 // Largest remainders with stable ASCII wallet tie-breaks. Each uncapped quota

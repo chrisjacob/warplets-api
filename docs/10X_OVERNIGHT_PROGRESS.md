@@ -106,3 +106,7 @@ Verified reward checkpoint `23d9a091`. Studio cookies now use the API path and p
 ### Durable private settlement review · 07:22 AEDT
 
 Verified `e8fd122e` remotely. [Local review CLI](../platform/studio/settlement/resume/README.md#durable-local-review) protects progress using independently retained hashes and atomic SQLite writes. A fresh process can safely retry an acknowledged page range. Final review checks every file byte. Added explicit lost-initial-reply and empty-witness tests after review. Passed 42/42 settlement tests. The 100,000-wallet drill, including a retry, took 2.84 s across five processes and matched both reference verifiers. The 77,824-byte journal remains local and private. No network activity or release authority. Weekly consumption 39%. Next, optimize the presale calculation and site loads against controlled baselines.
+
+### Exact raise calculation · 07:26 AEDT
+
+Previous checkpoint `01e29294` verified remotely. Passed 95 focused tests, including 800 seeded comparisons, all 40 residues, very large integers and 100,000 bids. Local medians for the calculation alone improved by 10.5–70.3× across the three 100,000-bid distributions. Reproduced the same 782-page fixture manifest and identical full reports through three separate verification paths. See [measurements](10X_HARDENING.md). No changes to allocation policy or enforcement assumptions. Next, cut avoidable downloads and exercise the mobile journeys.

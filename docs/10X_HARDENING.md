@@ -15,3 +15,17 @@ Start at `2575ad501394c036eab9faac390f827e9f979607` on `work/10x-monthly-meme-st
 Implementation order may change as evidence comes in. Use named files for staging. For local recovery preserve existing databases, recreate only new synthetic exercises in ignored folders, and restart from independent inputs if the latest checkpoint cannot be trusted. Revert individual changes with new commits only if needed. The studio cannot establish network finality, non-discretionary escrow or production authorization.
 
 The supported account tool reported 37% weekly usage at 07:16 AEDT. Check periodically, reserve the final 5% for completion, stop before 98% consumption or 08:45 AEDT, and never consume a banked reset. Record results and known limits in the [handover](10X_OVERNIGHT_PROGRESS.md).
+
+## Exact raise calculation
+
+For a candidate of `40q + r` lamports, a wallet can contribute at most `q`. After clipping each commitment at the largest possible cap, test whether the highest group of 40 lamports fits. This can finish the calculation in one pass while still validating every bid. Otherwise keep the 39 largest contributions. Only those can tighten the cap, since 40 bids at the cap already cover `40q`. The remaining sum determines the exact integer remainder. This optimization leaves the allocation and proof formats intact.
+
+Run `node platform/studio/settlement/measure-raise.mjs` from the checkout root. Local measurements used Node 22.22.3 on Windows x64. Each result is the median of nine samples with alternating order after warmup. The old binary search remains in the test harness.
+
+| 100,000 synthetic bids | Old | New | Speedup |
+| --- | ---: | ---: | ---: |
+| Mixed | 36.79 ms | 0.52 ms | 70.3× |
+| 38 large commitments followed by ascending small amounts | 31.49 ms | 2.99 ms | 10.5× |
+| Sparse | 26.26 ms | 1.44 ms | 18.2× |
+
+These timings cover only `maximumRaise`. The stress inputs include subminimum amounts. The full 100,000-wallet fixture still produced SHA-256 `1ccc52066dcb7528ee6f03a002a5fe33b87a0f00729458b22270a3c5788d70db` for the manifest, exactly 400 SOL accepted and identical reports across the single-pass, paged and durable verifiers. The durable run across five processes, including a repeated save, took 2.25 seconds with 32 MiB V8 old space per process. Results vary by machine.
