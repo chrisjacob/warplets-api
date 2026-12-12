@@ -61,7 +61,7 @@ export function follows({at,slot,order}, prior) {
 export class RewardBook {
   #ledger=new CardLedger();
   #events=new Map();
-  #evidence=new Set();
+  #payments=new Set();
   #reserves=new Map();
   #live=new Set();
   #at=0;
@@ -131,11 +131,20 @@ export class RewardBook {
     return result;
   }
 
+  // An inbound payment can be identified by its event ID or by its source
+  // receipt. Check all aliases together before changing any balances.
+  checkPayment(...keys) {
+    for (const key of keys) check(!this.#payments.has(id(key)),'Payment evidence already recorded');
+  }
+
   #account(e) {
     const {kind,meme,wallet,amount,at}=e;
     const r=this.#reserve(meme,at);
     const balance=r.liquid.get(wallet)??0n;
     const staked=r.stake.weight(wallet);
+    const keys=kind==='stake'?[]:[e.eventId];
+    if (kind==='credit') keys.push(e.evidence);
+    this.checkPayment(...keys);
     if (kind==='stake') {
       check(at<emissionEnd(r.launch),'Staking campaign complete');
       check(amount<=balance,'Stake only available claimed tokens');
@@ -151,7 +160,6 @@ export class RewardBook {
         // Trusted external liquid transfer, settled Earn or vested presale
         // payment. Never use an unvested, planned or unclaimed amount here.
         check(['claimed-presale','claimed-earn','received'].includes(e.source),'Invalid credit source');
-        check(!this.#evidence.has(e.evidence),'Credit evidence already used');
         const external=r.external+amount;
         const saleLimit=vested(RESERVES.presale,r.launch,at);
         const earnLimit=emitted('earn',r.launch,at);
@@ -172,7 +180,6 @@ export class RewardBook {
         }
         if (e.source==='claimed-earn') r.earn+=amount;
         r.external=external;
-        this.#evidence.add(e.evidence);
       } else if (kind==='claimStake') {
         r.stake.pay(wallet,amount,at);
       } else {
@@ -183,6 +190,7 @@ export class RewardBook {
       r.circulating+=amount;
       r.liquid.set(wallet,balance+amount);
     }
+    for (const key of keys) this.#payments.add(key);
     return this.stakeBalance(meme,wallet,at);
   }
 

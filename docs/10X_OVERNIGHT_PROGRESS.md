@@ -94,3 +94,7 @@ Weekly usage was observable at 37%, with no secondary limit reported. No banked 
 ## Additional local improvement pass · 07:17 AEDT
 
 The owner requested continued product improvements before reset. Verified clean HEAD and origin at `2575ad50`, deployment branch filters, six canonical files and all nine billing-pause paths. The [hardening plan](10X_HARDENING.md) records the sequence, scope, test criteria and rollback. Weekly consumption 37%. Keep the prior 08:45 AEDT and usage reserves. No changes to economics, deployments, budgets or authorization. Initial work covers duplicate economic effects and durable private settlement progress.
+
+### Reward payment identity · 07:20 AEDT
+
+Plan verified at `9ff84f76`. Reproduced a Card claim credited again under a different event ID, and repeated Earn credits under aliases after SQLite replay. [Reward accounting](../platform/studio/rewards/README.md) now rejects identifier reuse across inbound credits, Card and Stake payouts, unstaking and the original or derived Earn payment references in either order. Intact histories retain existing hashes and exact retries. Review any conflicting history from original receipts. Unrelated fresh IDs still require trusted reconciliation. Ran 56 focused accounting, custody and community tests and 31 offline Card and claims probes, all passed. No reward formula or historic root changed.

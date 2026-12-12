@@ -180,6 +180,42 @@ test('monotone replay, immutable receipts, no repeated funding evidence or retro
   assert.deepEqual(other.audit('one',end),book.audit('one',end));
 });
 
+test('a payment cannot reappear as a credit, claim or returned principal under another identity',()=>{
+  const {book,launch,mint,open,run,credit}=fixture();
+  mint('one','A',start-1,489); // 2X stays active at the second launch.
+  launch('one',start);
+  open('two',start);
+  launch('two',start);
+  credit('Alice',TOKEN);
+  run('stake',start,fields('Alice',TOKEN));
+  const at=start+DAY;
+  const account=fields('Alice',1n);
+  const external={...account,source:'received'};
+  for (const kind of ['claimCard','claimStake','unstake']) {
+    const details=kind==='claimCard'?{...account,assetId:'A',version:1}:account;
+    const signature=kind+'-payment';
+    const paid=run(kind,at,{...details,eventId:signature});
+    const after=book.audit('one',at);
+    assert.throws(()=>run('credit',at,{...external,evidence:signature}),/already recorded/);
+    assert.throws(()=>run('credit',at,{...external,wallet:'Bob',meme:'two',evidence:signature}),/already recorded/);
+    assert.deepEqual(book.audit('one',at),after);
+    assert.equal(book.stakeBalance('two','Bob',at).liquid,0n);
+
+    const evidence=kind+'-credit';
+    run('credit',at,{...external,evidence});
+    const before=book.audit('one',at);
+    assert.throws(()=>run(kind,at,{...details,eventId:evidence}),/already recorded/);
+    assert.deepEqual(book.audit('one',at),before);
+    assert.equal(paid.result.liquid,after.liquid);
+  }
+  assert.equal(book.stakeBalance('one','Alice',at).liquid,6n);
+  assert.throws(()=>run('stake',at,fields('Alice',7n)),/available/);
+  // A rejected payment cannot reserve its identity or prevent a valid retry.
+  assert.throws(()=>run('unstake',at,{...fields('Alice',TOKEN),eventId:'fresh'}),/Insufficient/);
+  run('credit',at,{...external,eventId:'fresh',evidence:'fresh'});
+  assert.equal(book.stakeBalance('one','Alice',at).liquid,7n);
+});
+
 test('fixed-point accumulator matches exact rational reference within one atom, reads cannot harvest dust',()=>{
   const pool=new Pool('stake',start);
   const weights=new Map();

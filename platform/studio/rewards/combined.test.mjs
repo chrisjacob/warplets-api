@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openCombinedJournal, openJournal } from './journal.mjs';
 import { DAY, TOKEN, RESERVES } from '../economics.mjs';
+import { digest } from '../access/validation.mjs';
 import { address, submission, stake, start, close, reviewPlan, qaAt, settleAt, evaluation } from '../earn/fixtures.mjs';
 
 const member=address(42), meme='10X', amount=100n*TOKEN;
@@ -75,6 +76,28 @@ test('claim and liquid credit share a commit, survive lost response and restart,
   const last=openCombinedJournal(db,{expectedHead:first.head});
   last.append([{...pay,eventId:'final',order:3,body:{...pay.body,amount:1n,id:'tail'}}]);
   verifyBalance(last,0n,earned);
+});
+
+test('Earn receipt aliases cannot fund a second credit in either order, including after recovery',t=>{
+  const db=memory(t);
+  const {j,settle}=prepare(db);
+  const {head}=j.append([settle]);
+  const earned=j.earnBalance(member,meme), pay=claim(earned);
+  const aliases=[pay.eventId,pay.body.id,digest(['10x.studio.combined.earn.v2','credit',pay.body.id])];
+  const transfer=(evidence,order)=>({...base[3],at:settleAt,slot:settleAt,order,
+    amount:earned,eventId:'other',evidence});
+  const restore=expectedHead=>openCombinedJournal(db,{expectedHead});
+  for(const evidence of aliases) {
+    const prior=restore(head);
+    assert.throws(()=>prior.append([transfer(evidence,2),{...pay,order:3}]),/already recorded/);
+    verifyBalance(restore(head),earned,0n);
+  }
+  const posted=restore(head).append([pay]);
+  for(const evidence of aliases) {
+    assert.throws(()=>restore(posted.head).append([transfer(evidence,3)]),/already recorded/);
+    verifyBalance(restore(posted.head),0n,earned);
+  }
+  assert.deepEqual(restore(posted.head).append([pay]),posted);
 });
 
 test('simulated SQLite interruption after both in-memory postings rolls the whole claim back',t=>{

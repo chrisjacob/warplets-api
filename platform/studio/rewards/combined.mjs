@@ -36,6 +36,7 @@ export class CombinedBook extends RewardBook {
   #earn=new EarnLedger();
   #seen=new Map();
   #claimed=new Map();
+  #earnPayments=new Set();
   #time=0;
   #slot=0;
   #order=0;
@@ -66,6 +67,13 @@ export class CombinedBook extends RewardBook {
       claimable:cards+stake.claimable+earned,claimed:paid.cards+paid.stake+paid.earn,executable:false});
   }
 
+  // The original Earn claim ID is part of the combined journal only. Keep it
+  // out of standalone RewardBook inputs so its replay has no hidden arguments.
+  checkPayment(...keys) {
+    super.checkPayment(...keys);
+    for (const key of keys) check(!this.#earnPayments.has(key),'Payment evidence already recorded');
+  }
+
   #recordPayment(source,{wallet,meme,amount}) {
     const key=JSON.stringify([wallet,meme]);
     const totals=this.#claimed.get(key) ?? {cards:0n,stake:0n,earn:0n};
@@ -93,13 +101,18 @@ export class CombinedBook extends RewardBook {
       body={...body,cards:{wallet:body.wallet,at,slot,latestIndex,complete:true,items}};
     }
     if (action==='settle') for(const proof of body.proofs) this.#checkStake(proof,at,slot);
+    // Preserve the existing derived receipt for replay. The original claim
+    // ID and outer event ID must also be unused before Earn debits the award.
+    const evidence=action==='claim'?digest([version,'credit',id(body.id)]):undefined;
+    if (action==='claim') this.checkPayment(eventId,body.id,evidence);
     const old=this.#earn.checkpoint();
     const result=this.#earn[action](body);
     check(this.#earn.checkpoint().count===old.count+1,'Earn action already recorded under a different event');
     if (action!=='claim') return {result};
     const {wallet,meme,amount}=result;
     const credit=super.apply({kind:'credit',eventId,at,slot,order,wallet,meme,amount,
-      source:'claimed-earn',evidence:digest([version,'credit',result.id])});
+      source:'claimed-earn',evidence});
+    this.#earnPayments.add(result.id);
     return {result,credit};
   }
 
