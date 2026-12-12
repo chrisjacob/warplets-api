@@ -68,3 +68,13 @@ The [bridge](vm/bridge.mjs) generates the eight synthetic plans. The [driver](vm
 - Each success used **one 1,040-byte signed v0 transaction** with a frozen 20-address lookup table and 19 instructions. It carried the exact accepted principal into DAMM, locked initial liquidity, separated the four other reserves and completed a second party's 1 SOL test purchase. The [immediate-opening control](../meteora/atomic-open/README.md) uses the execution timestamp, a ten-step fee hypothesis and a separately funded trader. Neither the 1 SOL payment nor fees came out of buyer principal.
 - The four openings first required one additional token atom from the swap. Each failed and restored the writable state apart from the fee payer. The four failed books launched no pool and paid their net balances back. No unreturned quote remained.
 - **Custody remains unresolved.** The VM treasury can sign other instructions. The driver chooses which users to admit, when to open, which reserve accounts to fund and when the SPL authority pays. The model and observed payments agree for these actions. Neither can prevent a different authorized transaction or force an absent signer to act. The signed packet contains no new escrow program.
+
+## Ownership at the exact cutoff
+
+```powershell
+& .\platform\studio\cards\probes\.local\lab\Scripts\python.exe -I -B platform/studio/escrow/vm/card-cut.py
+```
+
+This [separate timing control](vm/card-cut.py) reuses the [pinned Core mint setup](../meteora/eligibility/compare.py). A single buyer signs a single transfer. The VM simulates the transaction one second before the deadline, verifies that the original account remains untouched, then actually executes the same signed transaction one second after the deadline. The earlier simulated post-account equals the later executed post-account byte for byte. These are alternate histories. The transfer executed only once.
+
+The [model](vm/card-cut.mjs) uses the two different timings with 39 other funded wallets and one Card-dependent buyer. Moving before the close triggers a full 40 SOL refund. Moving after preserves a conditional 40 SOL acceptance. The late branch releases no funds. A verifier that reads only the later account would have the same input for two different correct answers. The signed transfer alone also lacks its execution order. A real program needs an authenticated cutoff and a complete record of relevant ownership changes. This experiment does not resolve ordering within the same slot.
