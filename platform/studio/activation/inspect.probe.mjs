@@ -78,6 +78,13 @@ function account(accounts,address,mint,owner,amount,program=token) {
   if (state.isNative) assert.equal(record.lamports,state.rentExemptReserve + amount,'Unbacked wSOL');
 }
 
+// Use only after inspectActivation has checked both active reserves and the
+// vault balances. The quote vault also contains fees outside active reserves.
+export function activeBalances(accounts,pool) {
+  const state=decoded(accounts,key(pool),'Pool');
+  return {baseAtoms:String(raw(state.token_a_amount)),quoteLamports:String(raw(state.token_b_amount))};
+}
+
 function mintState(accounts,address,program,supply,decimals,pool) {
   const record = info(accounts,address,program);
   if (program.equals(token)) assert.equal(record.data.length,spl.MINT_SIZE);

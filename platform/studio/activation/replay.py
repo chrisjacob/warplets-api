@@ -13,7 +13,7 @@ args = parser.parse_args()
 EXAMPLE = HERE.parents[1] / ".local" / ("activation-founding.json" if args.founding else "activation-example.json")
 if args.example and EXAMPLE.exists():
     raise FileExistsError("The existing example is preserved. Use the default in-memory run.")
-# This also runs the earlier pinned-image self-tests. Keep their account setup,
+# Import the common harness only. Keep the baseline account setup,
 # signature verification, wire-size bounds and SDK instruction builder intact.
 lab = run_path(str(HERE.parent / "meteora" / "replay" / "replay.py"))
 activate = run_path(str(HERE / "pool.py"))["activate"]

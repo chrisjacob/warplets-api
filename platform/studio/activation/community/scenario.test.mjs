@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {DAY,RESERVES,SUPPLY,TOKEN,sum} from '../../economics.mjs';
 import {launch} from '../../settlement/fixture.mjs';
 import {label} from '../../operators/demo.mjs';
-import {campaign,vestedPin} from './scenario.mjs';
+import {digest} from '../../access/validation.mjs';
+import {campaign,priceTimes,vestedPin} from './scenario.mjs';
+import {quotes} from './quotes.mjs';
 
 function example() {
   const claims=[],mint=label(200),releasePin='c'.repeat(64);
@@ -77,4 +79,43 @@ test('another sale, missing, repeated, inconsistent or out-of-order vesting obse
     Object.assign(bad.claims[1],change);
     assert.throws(()=>campaign(bad,vestedPin(bad)));
   }
+});
+
+test('the original pool and signed quote evidence are required at both campaign checkpoints',async()=>{
+  const accounts={simulated:'unchanged pool and vault bytes'};
+  const source=example();
+  const original=vestedPin(source);
+  source.market={pool:label(501),baseAtoms:'399666944213155704',quoteLamports:'120460000000',
+    snapshotDigest:digest(accounts)};
+  const pin=vestedPin(source);
+  assert.notEqual(pin,original);
+  assert.throws(()=>campaign(source,original),/Unreviewed/);
+  assert.throws(()=>campaign(source,pin),/Missing reviewed price/);
+  const preview=await quotes({source});
+  for(const receipt of preview.receipts) {
+    assert.equal(receipt.samples,11);
+    assert.equal(receipt.twapQ128,'102561431493905818679532422678665');
+    assert.equal(receipt.depthAtoms,'333333333333334');
+  }
+  const records=priceTimes.map((at,j)=>({
+    at,slot:100*(j+1),window:Array.from({length:11},(_,i)=>({
+      at:at-300+30*i,slot:100*(j+1)-10+i,accounts,
+    })),
+  }));
+  const verified=await quotes({source,oracles:preview.oracles,records});
+  assert.deepEqual(verified,preview);
+  const result=campaign(source,pin,{prices:verified.prices});
+  assert.equal(result.earnPaid,'9180327868852');
+  for (const change of [
+    r=>{r[0].window[1].accounts={simulated:'changed'};},
+    r=>{r[1].window[1].slot=r[1].window[0].slot;},
+    r=>{r[1].window[3].at++;},
+    r=>{r[1].window.pop();},
+    r=>{r.pop();},
+  ]) {
+    const copy=structuredClone(records);
+    change(copy);
+    await assert.rejects(quotes({source,oracles:preview.oracles,records:copy}));
+  }
+  await assert.rejects(quotes({source,oracles:[...preview.oracles].reverse(),records}));
 });

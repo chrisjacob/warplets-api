@@ -10,7 +10,7 @@ import {reviewClose} from '../settlement/clearance.mjs';
 import {allocations} from '../vesting/allocations.mjs';
 import {buildPlan} from '../vesting/tree.mjs';
 import {SOL,RESERVES} from '../economics.mjs';
-import {inspectActivation} from './inspect.probe.mjs';
+import {activeBalances,inspectActivation} from './inspect.probe.mjs';
 import {rehearseRelease} from './rehearse.mjs';
 import {checkVestingClock} from './vesting-clock.mjs';
 import {vestedPin} from './community/scenario.mjs';
@@ -64,7 +64,7 @@ async function exercise(receive,send) {
     send({closePin,accepted:String(accepted),closedAt:review.closedAt});
     const result=await receive();
     assert.equal(result.closePin,closePin);
-    let plan=null;
+    let plan=null,market=null;
     if(result.outcome==='activated') {
       // A v1 summary alone cannot distinguish an escrow-funded transaction
       // from a standalone activation. Replay the packet against this book.
@@ -74,6 +74,13 @@ async function exercise(receive,send) {
       });
       assert.deepEqual(result.receipt,receipt);
       assert.equal(result.receiptSha256,receiptSha256);
+      if(saleId==='founding') {
+        const {pool,tokenAVault,tokenBVault}=receipt;
+        const {accounts}=result.observation.activation;
+        const ids=[pool,tokenAVault,tokenBVault];
+        market={pool,tokenAVault,tokenBVault,...activeBalances(accounts,pool),
+          snapshotDigest:digest(Object.fromEntries(ids.map(id=>[id,accounts[id]])))};
+      }
       const release=rehearseRelease({operator,review,reviewDigest:review.reviewDigest,
         activation:receipt,receiptSha256,at:launch});
       const schedule=allocations(operator,wallets);
@@ -133,7 +140,7 @@ async function exercise(receive,send) {
     }
     send({saleId,outcome:result.outcome,deposits:deposits.length,refunds:refunds.length,
       returned:String(returned),claims:paid.claims.length,distributed:String(distributed),
-      ...(plan && saleId==='founding'?{vestedPin:vestedPin({mint,releasePin,reserveOwners,claims:paid.claims})}:{}),
+      ...(market?{market,vestedPin:vestedPin({mint,releasePin,market,reserveOwners,claims:paid.claims})}:{}),
       simulated:true,executable:false,custodyVerified:false});
   } finally {operator.dispose();}
 }

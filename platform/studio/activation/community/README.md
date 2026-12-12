@@ -6,6 +6,13 @@ Run `node --test platform/studio/activation/community/scenario.test.mjs` from th
 
 The example uses one synthetic Farcaster post, a fabricated 80-point answer for the one eligible input and no real review, price, wallet, signing or provider. The schedule uses synthetic seconds as slot labels. In a real system admission, stake, price, release authority and finalized outcomes all need independent proof. This reference computes obligations only.
 
+## Two checked price windows
+
+In the signed VM run, [the bridge](../bridge.mjs) pins the original pool and both vault accounts at the activation buy. [The price adapter](quotes.mjs) preflights a flat market, then checks those exact account bytes again every 30 simulated seconds over the five minutes ending at submission and settlement. The VM advances 22 times for these checks. A change stops this particular controlled scenario. This does not assume real trading stands still.
+
+- The pool's active balances after the first purchase were 399,666,944,213,155,704 base atoms and 120,460,000,000 active quote lamports. The vault holds more SOL because fees are also present. A synthetic signed US$100/SOL input implies about US$0.00003014009583 per token. The simulated Jupiter quote of US$0.00003 is 46.48 basis points lower. Both windows returned Q128 ratio 102561431493905818679532422678665. The pre-fee depth check used 333,333,333,333,334 token atoms in both directions.
+- The plan binds the normalized prices and [corroboration receipts](../../../../docs/10X_EARN_EVIDENCE.md#offline-corroboration-at-each-stake-checkpoint). It retains the original synthetic registry and envelope for both checks. Corrupted account data, shifted samples, missing observations, reordered slots and switched SOL envelopes fail. VM slot order is verified separately from the journal's synthetic seconds. All evidence is temporary. Real market coverage, independent pricing, data rights and finality remain open.
+
 ## Signed movements on the original mint
 
 Run from the repository root using the [isolated VM environment](../../../../docs/10X_ACTIVATION_EVIDENCE.md).

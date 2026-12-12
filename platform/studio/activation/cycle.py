@@ -150,11 +150,12 @@ def exercise(codec, pipe, sale, failure=False, community=False):
     verified = request(pipe, dict(releasePin=release["releasePin"], refunds=refunds, claims=claims))
     assert int(verified["returned"]) == held and not verified["executable"] and not verified["custodyVerified"]
     assert int(verified["distributed"]) == (0 if failure else ALLOCATION)
+    reference = verified.pop("market", None)
     print("PASS local cycle", json.dumps(verified))
     if community:
         run = run_path(str(HERE / "community" / "replay.py"))["campaign"]
         run(market, vesting, d, reserves, verified["vestedPin"], release["releasePin"],
-            result["receipt"]["tokenAVault"])
+            reference, result["observation"]["activation"]["accounts"])
 
 
 if sys.argv[1:] not in ([], ["--community"]):

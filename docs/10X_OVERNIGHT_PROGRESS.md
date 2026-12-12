@@ -24,3 +24,7 @@ Consolidated recent milestones into the log without removing earlier verificatio
 ### Earn price evidence · 03:53
 
 45ee1a92 verified remotely. [Corroboration](10X_EARN_EVIDENCE.md#offline-corroboration-at-each-stake-checkpoint) checks a pinned synthetic SOL/USD signature, pool history, two-way depth, original Jupiter decimals and cache age. Independent review found a prior valid block could reopen a later quality hold and fractional metadata could round to an integer. Both fixed. Targeted commands in the evidence document passed 26/26. The five-minute window and 100/200 bps depth and price limits are local assumptions. No network or refresh jobs. Next bind these checks to the original founding pool during the signed campaign.
+
+### Same-pool price windows · 03:56
+
+a49233f3 verified remotely. The [campaign](../platform/studio/activation/community/README.md#two-checked-price-windows) now binds the active reserves after the buy and rechecks the original VM market and vaults at 11 positions per checkpoint. Targeted activation, community and reference tests passed 19/19. `cycle.py --community` passed with the independently calculated Q128 ratio at both stake checks, same rewards and supply. The standard sale rollback and both successful vesting cycles also passed. All SOL and Jupiter source data remain synthetic. Weekly use 33%. Next finish the full checks and handover review.

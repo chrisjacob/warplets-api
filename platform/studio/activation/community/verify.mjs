@@ -6,7 +6,8 @@ import {BurnJournal} from '../../burn/verify.mjs';
 import {verifyTransfer,verifyRecipientPaidTransfer,readClassicAccount} from '../../stake-lab/movement.mjs';
 import {fields,digest,walletKey,integer} from '../../access/validation.mjs';
 import {RESERVES,SUPPLY,sum} from '../../economics.mjs';
-import {campaign} from './scenario.mjs';
+import {campaign,vestedPin} from './scenario.mjs';
+import {quotes} from './quotes.mjs';
 
 const sdk=createRequire(new URL('../../meteora/package.json',import.meta.url));
 const {getAssociatedTokenAddressSync}=sdk('@solana/spl-token');
@@ -15,9 +16,12 @@ const roles=['member','principal','cards','stake','earn'];
 const routes={stake:['member','principal'],unstake:['principal','member'],
   claimStake:['stake','member'],claimEarn:['earn','member']};
 
-function review({source,expectedPin,owners,records,planPin}) {
+async function review(input) {
+  const {source,expectedPin,owners,records,planPin}=input;
+  assert.equal(vestedPin(source),expectedPin,'Unreviewed market or credit history');
+  const {prices,oracles,receipts}=await quotes(input);
   fields(owners,roles);
-  const plan=campaign(source,expectedPin);
+  const plan=campaign(source,expectedPin,{prices});
   const {mint,member,steps}=plan;
   assert.equal(owners.member,member);
   const {cards,stake,earn}=owners;
@@ -26,8 +30,8 @@ function review({source,expectedPin,owners,records,planPin}) {
   assert.equal(new Set([mint,...roles.map(k=>walletKey(owners[k]))]).size,6);
   const addresses=Object.fromEntries(roles.map(role=>[role,
     getAssociatedTokenAddressSync(new PublicKey(mint),new PublicKey(owners[role])).toBase58()]));
-  const pin=digest(['10x.campaign.v1',expectedPin,plan,owners,addresses]);
-  if(records===undefined) return {steps,pin};
+  const pin=digest(['10x.campaign.v2',expectedPin,plan,owners,addresses,receipts]);
+  if(records===undefined) return {steps,pin,oracles};
   assert.equal(pin,planPin,'Changed campaign plan');
   assert.equal(records.length,steps.length);
   const seen=new Set(source.claims.map(c=>c.signature));
@@ -51,10 +55,11 @@ function review({source,expectedPin,owners,records,planPin}) {
     const record=records[i], quantity=BigInt(amount);
     assert.equal(record.at,at);
     const slot=integer(record.slot,previous+1);
+    if(kind==='inspect') integer(record.window[0].slot,previous+1,slot);
     previous=slot;
     verifyCut(record.before);
     if(kind==='inspect') {
-      fields(record,['at','slot','before']);
+      fields(record,['at','slot','before','window']);
     } else {
       fields(record,['at','slot','before','after','transaction']);
       const {transaction}=record;
@@ -95,18 +100,25 @@ function review({source,expectedPin,owners,records,planPin}) {
   assert.equal(String(state.mint),plan.supply);
   assert.equal(sum(['stake','cards','earn'].map(c=>burns.total(c,mint))),BigInt(plan.burned));
   const {weeks,stakePaid,earnPaid,burned,supply,roundingReserve}=plan;
-  return {weeks,stakePaid,earnPaid,burned,supply,roundingReserve,simulated:true,executable:false};
+  return {weeks,stakePaid,earnPaid,burned,supply,roundingReserve,
+    priceSamples:receipts.map(r=>r.samples),twapQ128:receipts.map(r=>r.twapQ128),
+    simulated:true,executable:false};
 }
 
 const input=JSON.parse(readFileSync(0,'utf8'));
-const result=review(input);
+const result=await review(input);
 const {stake,earn}=input.owners;
-assert.throws(()=>review({...input,owners:{...input.owners,stake:earn,earn:stake}}),/Reserve authority changed/);
+await assert.rejects(review({...input,owners:{...input.owners,stake:earn,earn:stake}}),/Reserve authority changed/);
 if(input.records) {
   // Retained observations suffice to recover. Never execute a second transfer.
-  assert.deepEqual(review(input),result);
+  assert.deepEqual(await review(input),result);
   for(const mutate of [
     x=>{x.planPin='0'.repeat(64);},
+    x=>{x.source.market.quoteLamports='1';},
+    x=>{x.oracles[1]=x.oracles[0];},
+    x=>{x.records[1].window[4].accounts[x.source.market.pool].data='';},
+    x=>{x.records[3].window[1].slot=x.records[3].window[0].slot;},
+    x=>{x.records[1].window.shift();},
     x=>{x.records[1].before.principal=x.records[0].before.principal;},
     x=>{x.records[3].slot=x.records[2].slot;},
     x=>{x.records[4].transaction=x.records[2].transaction;},
@@ -116,7 +128,7 @@ if(input.records) {
   ]) {
     const altered=structuredClone(input);
     mutate(altered);
-    assert.throws(()=>review(altered));
+    await assert.rejects(review(altered));
   }
 }
 process.stdout.write(JSON.stringify(result));

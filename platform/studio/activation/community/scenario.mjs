@@ -9,16 +9,17 @@ import {mondayUtc,schedule,WEEK} from '../../earn/awards.mjs';
 import {submission,evaluation,reviewPlan,stake} from '../../earn/fixtures.mjs';
 import {launch} from '../../settlement/fixture.mjs';
 
-export const vestedPin=({mint,releasePin,reserveOwners,claims})=>
-  digest(['10x.offline.founding.vested.v2',mint,launch,releasePin,reserveOwners,claims]);
+export const vestedPin=({mint,releasePin,market=null,reserveOwners,claims})=>
+  digest(['10x.offline.founding.vested.v3',mint,launch,releasePin,market,reserveOwners,claims]);
 const meme='10X', principal=1_000_000n*TOKEN;
 const depositAt=launch+31*DAY;
 const activeWeek=mondayUtc(depositAt)+WEEK;
 const postAt=activeWeek+DAY;
+export const priceTimes=Object.freeze([postAt,schedule(activeWeek).settleAt]);
 const end=emissionEnd(launch);
 const first=mondayUtc(launch);
 
-export function campaign(source,expectedPin,{exitEarly=false}={}) {
+export function campaign(source,expectedPin,{exitEarly=false,prices}={}) {
   assert.equal(vestedPin(source),expectedPin,'Unreviewed vested history');
   const {mint,claims,reserveOwners}=source;
   fields(reserveOwners,['cards','stake','earn']);
@@ -50,8 +51,12 @@ export function campaign(source,expectedPin,{exitEarly=false}={}) {
     function proof(at) {
       cut(at,'inspect',0n);
       const item=stake(at,member,meme,balance(at).weight);
-      // Fixed synthetic evidence at both checks. No live price source.
-      item.price.usd='0.00003';
+      // A VM campaign must use the checked market cuts. Pure book tests
+      // omit the market and use their own deterministic price fixture.
+      if(source.market) {
+        assert.ok(prices?.has(at),'Missing reviewed price');
+        item.price=prices.get(at);
+      } else item.price.usd='0.00003';
       return item;
     }
     add(launch-DAY,()=>apply(launch-DAY,{kind:'open',id:meme,founding:true,priceLamports:SOL/100n,

@@ -18,7 +18,7 @@ def review(payload):
                                    input=json.dumps(payload).encode()))
 
 
-def campaign(market, vesting, d, reserves, expected_pin, release_pin, pool):
+def campaign(market, vesting, d, reserves, expected_pin, release_pin, reference, activated):
     vm, mint, admin = market.vm, market.mint, market.admin
     send, account, ata, meta = (vesting[k] for k in ("send", "account", "ata", "meta"))
     member = Pubkey.from_string(d.claims[0]["wallet"])
@@ -33,7 +33,10 @@ def campaign(market, vesting, d, reserves, expected_pin, release_pin, pool):
     send(vm, [account(admin, mint, principal)], admin, market.signers)
     assert d.amount(principal) == 0 and d.amount(member) == 10_000_000 * 10**9
     owners = {name: str(key) for name, key in roles.items()}
-    source = dict(mint=str(mint), releasePin=release_pin, reserveOwners=pinned, claims=d.claims)
+    pool = reference["tokenAVault"]
+    addresses = [reference[k] for k in ("pool", "tokenAVault", "tokenBVault")]
+    expected = {addr: activated[addr] for addr in addresses}
+    source = dict(mint=str(mint), market=reference, releasePin=release_pin, reserveOwners=pinned, claims=d.claims)
     evidence = dict(source=source, expectedPin=expected_pin, owners=owners)
     plan = review(evidence)
     routes = dict(stake=("member", "principal"), unstake=("principal", "member"),
@@ -69,9 +72,19 @@ def campaign(market, vesting, d, reserves, expected_pin, release_pin, pool):
     records = []
     for step in plan["steps"]:
         at, units, kind = step["at"], int(step["amount"]), step["kind"]
-        vm.warp_to_slot(vm.get_clock().slot + 1)
-        market.time(at)
+        window = []
+        # This isolated market has no more trades. Stop on any change to
+        # the market or either vault before authorizing a subsequent award.
+        for tick in range(at - (300 if kind == "inspect" else 0), at + 1, 30):
+            vm.warp_to_slot(vm.get_clock().slot + 1)
+            market.time(tick)
+            if kind == "inspect":
+                accounts = vm.accounts(addresses)
+                assert accounts == expected
+                window.append(dict(at=vm.get_clock().unix_timestamp, slot=vm.get_clock().slot, accounts=accounts))
         record = dict(at=vm.get_clock().unix_timestamp, slot=vm.get_clock().slot, before=snapshot())
+        if kind == "inspect":
+            record["window"] = window
         if kind != "inspect":
             if kind == "burn":
                 signer = roles[step["category"]]
@@ -95,7 +108,7 @@ def campaign(market, vesting, d, reserves, expected_pin, release_pin, pool):
             assert int(step["principal"]) == d.amount(principal)
         reconcile()
         records.append(record)
-    result = review(dict(**evidence, records=records, planPin=plan["pin"]))
+    result = review(dict(**evidence, records=records, planPin=plan["pin"], oracles=plan["oracles"]))
     assert not result["executable"] and result["simulated"]
     assert int(result["supply"]) == reconcile() == 10**18 - int(result["burned"])
     assert d.amount(principal) == d.amount(roles["cards"]) == d.amount(roles["earn"]) == 0
