@@ -69,6 +69,23 @@ The [bridge](vm/bridge.mjs) generates the eight synthetic plans. The [driver](vm
 - The four openings first required one additional token atom from the swap. Each failed and restored the writable state apart from the fee payer. The four failed books launched no pool and paid their net balances back. No unreturned quote remained.
 - **Custody remains unresolved.** The VM treasury can sign other instructions. The driver chooses which users to admit, when to open, which reserve accounts to fund and when the SPL authority pays. The model and observed payments agree for these actions. Neither can prevent a different authorized transaction or force an absent signer to act. The signed packet contains no new escrow program.
 
+### Which wallets had to sign
+
+The driver verifies each signed wallet payment against a reconstructed message with the expected amount, accounts, permissions, instructions and fee payer. These are signatures on simulated transactions, not counts of wallet prompts. Each buyer deposited once in these cases.
+
+| Movement | Transfers | Required signers | Fee payer |
+| --- | ---: | --- | --- |
+| Deposit | 379 | Buyer | Buyer |
+| Early withdrawal | 2 | Buyer and disposable treasury | Buyer |
+| Refund | 248 | Test operator and treasury | Test operator |
+| Token delivery | 442 | Test operator and reserve owner | Test operator |
+
+377 buyers signed once and two signed twice. All 690 refunds and token deliveries cost the recipient zero lamports. In each of four successful cases the VM would also accept a first delivery with an unnecessary recipient signature. The driver rejects those four variations even though the balances would match.
+
+Across the eight isolated books, fees were 1,915,000 lamports for buyers and 6,900,000 for the operator. Opening 221 recipient token accounts tied up another 450,680,880 lamports from the operator. These local defaults exclude launch and test preparation. They are neither a live price quote nor approval for a subsidy.
+
+A recipient should never need to approve an incoming transfer in this push model. A test operator can still withhold or redirect money. Require independently executable exits, a deterministic recipient and a fallback if the payer disappears. Do not present the simulated deposit transfer as a user payment route.
+
 ## Ownership at the exact cutoff
 
 ```powershell

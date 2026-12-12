@@ -1,4 +1,6 @@
 """Eight synthetic escrow plans with real local transfers. No escrow or vesting program."""
+from base64 import b64decode
+from collections import Counter
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -9,10 +11,15 @@ from subprocess import PIPE, Popen, check_output
 from solders.compute_budget import set_compute_unit_limit, set_compute_unit_price
 from solders.instruction import Instruction
 from solders.keypair import Keypair
+from solders.message import Message
 from solders.system_program import transfer, TransferParams
 from solders.token import ID as TOKEN
 from solders.token.state import TokenAccount
-from solders.transaction_metadata import FailedTransactionMetadata
+from solders.transaction import Transaction
+from solders.transaction_metadata import FailedTransactionMetadata, SimulatedTransactionInfo
+
+if not __debug__:
+    raise RuntimeError("Run this audit with assertions enabled")
 
 HERE = Path(__file__).resolve().parent
 STUDIO = HERE.parents[1]
@@ -131,7 +138,65 @@ def activate(market, ops, escrow, owners, quote, templates):
     return state["activation"]
 
 
-def deliver(market, advance, start, sale, buyers, rows):
+class WalletAudit:
+    """Verify landed wallet transfers only. Signatures are not wallet UI prompt counts."""
+    def __init__(self, market, escrow, sale):
+        self.admin, self.mint, self.escrow, self.sale = market.admin, market.mint, escrow, sale
+        self.signatures, self.users = set(), Counter()
+        self.counts = Counter(deposit=0, withdrawal=0, refund=0, delivery=0, buyerSignatures=0,
+                              recipientSignatures=0, buyerFees=0, operatorFees=0, operatorAtaRent=0)
+
+    def check(self, tx, kind, buyer, amount, create=False):
+        tx.sanitize()
+        tx.verify()
+        msg = tx.message
+        signers = msg.account_keys[:msg.header.num_required_signatures]
+        sponsored = kind in ("refund", "delivery")
+        if sponsored and buyer in signers:
+            raise AssertionError("Operator-paid recipient requested as signer")
+        payer = self.admin if sponsored else buyer
+        if kind == "delivery":
+            source = self.sale
+            expected = [account(payer, self.mint, buyer)] if create else []
+            expected.append(checked(self.mint, source, buyer, amount))
+        else:
+            assert kind in ("deposit", "withdrawal", "refund") and not create
+            source, target = (buyer, self.escrow) if kind == "deposit" else (self.escrow, buyer)
+            expected = [transfer(TransferParams(from_pubkey=source, to_pubkey=target, lamports=amount))]
+        assert signers[0] == payer and set(signers) == {payer, source}
+        # Reject additional instructions, changed amounts, permissions or recipients.
+        assert msg == Message.new_with_blockhash(expected, payer, msg.recent_blockhash)
+        return buyer in signers
+
+    def observe(self, tx, signature, fee, kind, buyer, amount, rent=0):
+        signed = self.check(tx, kind, buyer, amount, rent > 0)
+        signature = str(signature)
+        assert str(tx.signatures[0]) == signature and signature not in self.signatures and fee > 0
+        self.signatures.add(signature)
+        self.users[buyer] += signed
+        self.counts[kind] += 1
+        self.counts["buyerSignatures"] += signed
+        self.counts["recipientSignatures"] += signed and kind in ("refund", "delivery")
+        self.counts["buyerFees" if signed else "operatorFees"] += fee
+        self.counts["operatorAtaRent"] += rent
+
+    def reject_cosign(self, market, buyer, setup, payment, amount):
+        # The ATA setup already names the recipient. Add a needless but valid
+        # recipient signature without changing payer, amount or destination.
+        keys = [meta(k.pubkey, k.is_writable, k.is_signer or k.pubkey == buyer) for k in setup.accounts]
+        extra = Instruction(setup.program_id, setup.data, keys)
+        tx = Transaction.new_signed_with_payer([extra, payment], self.admin,
+            [market.signers[k] for k in (self.admin, self.sale, buyer)], market.vm.latest_blockhash())
+        assert isinstance(market.vm.simulate_transaction(tx), SimulatedTransactionInfo)
+        try:
+            self.check(tx, "delivery", buyer, amount, True)
+        except AssertionError as error:
+            assert str(error) == "Operator-paid recipient requested as signer"
+        else:
+            raise AssertionError("Accepted unnecessary recipient signature")
+
+
+def deliver(market, advance, start, sale, buyers, rows, audit):
     # The disposable owner authorizes both payments. Timing is checked by this
     # driver only. SPL Token cannot enforce the approved vesting schedule.
     vm, admin, mint = market.vm, market.admin, market.mint
@@ -148,7 +213,14 @@ def deliver(market, advance, start, sale, buyers, rows):
             else:
                 assert units(market, buyer) == prior
             previous = units(market, sale)
-            tx, _ = send(vm, [*setup, checked(mint, sale, buyer, target - prior)], admin, market.signers)
+            payment = checked(mint, sale, buyer, target - prior)
+            if not audit.counts["delivery"]:
+                audit.reject_cosign(market, buyer, setup[0], payment, target - prior)
+            cash, recipient = vm.get_balance(admin), vm.get_balance(buyer)
+            tx, landed = send(vm, [*setup, payment], admin, market.signers)
+            rent = vm.get_balance(ata(mint, buyer)) if setup else 0
+            assert cash - vm.get_balance(admin) == landed.fee() + rent and vm.get_balance(buyer) == recipient
+            audit.observe(tx, landed.signature(), landed.fee(), "delivery", buyer, target - prior, rent)
             repeat = vm.send_transaction(tx)
             assert isinstance(repeat, FailedTransactionMetadata) and "AlreadyProcessed" in str(repeat.err())
             assert units(market, buyer) == target and previous - units(market, sale) == target - prior
@@ -156,7 +228,7 @@ def deliver(market, advance, start, sale, buyers, rows):
     assert units(market, sale) == 0
 
 
-def exercise(codec, book, templates):
+def exercise(codec, book, templates, totals):
     name, rows, accepted = book["name"], book["buyers"], int(book["accepted"])
     assert (book["open"], book["close"], book["at"]) == (START, lab["END"], lab["END"] + 1)
     assert 1 <= len(rows) <= 100
@@ -169,15 +241,22 @@ def exercise(codec, book, templates):
     assert len(set(others + [escrow]).difference(market.signers)) == len(keys)
     market.signers.update({k.pubkey(): k for k in keys})
     payments = Payments(vm, market.signers)
+    audit = WalletAudit(market, escrow, owners[0])
 
-    def move(source, destination, amount, payer):
+    def move(kind, source, destination, amount, payer):
         if amount == 0:
             return 0
         # Never count network fees as principal. Payments also checks both
         # account deltas and rejects a second submission of the signed packet.
         before = vm.get_balance(destination) or 0
         fee = payments.fees.get(destination, 0)
+        prior_fees = payments.fees.get(payer, 0)
         payments.pay(source, destination, amount, payer)
+        packet = b64decode(payments.observations[-1]["packet"], validate=True)
+        tx = Transaction.from_bytes(packet)
+        assert bytes(tx) == packet
+        audit.observe(tx, payments.capture[-1][-1], payments.fees[payer] - prior_fees,
+                      kind, source if kind == "deposit" else destination, amount)
         measured = vm.get_balance(destination) - before + payments.fees.get(destination, 0) - fee
         assert measured == amount
         return measured
@@ -191,10 +270,10 @@ def exercise(codec, book, templates):
         vm.airdrop(buyer, 105 * SOL)
         balances.append(vm.get_balance(buyer))
         assert balances[-1] == 105 * SOL
-        move(buyer, escrow, int(row["deposit"]), buyer)
+        move("deposit", buyer, escrow, int(row["deposit"]), buyer)
     advance(book["close"] - 1)
     for buyer, row in zip(buyers, rows, strict=True):
-        move(escrow, buyer, int(row["withdraw"]), buyer)
+        move("withdrawal", escrow, buyer, int(row["withdraw"]), buyer)
     advance(book["close"])
     ops = market.build("pool", activation=START)
     assert vm.get_account(pk(ops["pool"])) is None
@@ -202,13 +281,14 @@ def exercise(codec, book, templates):
         advance(book["at"])
         start = activate(market, ops, escrow, owners, accepted, templates)
         assert start == book["at"]
-    refunds = [move(escrow, buyer, int(row["refund"]), admin) for buyer, row in zip(buyers, rows, strict=True)]
+    refunds = [move("refund", escrow, buyer, int(row["refund"]), admin)
+               for buyer, row in zip(buyers, rows, strict=True)]
     assert not vm.get_balance(escrow)
     retained = [initial - vm.get_balance(buyer) - payments.fees[buyer]
                 for initial, buyer in zip(balances, buyers, strict=True)]
     assert sum(retained) == accepted
     if accepted:
-        deliver(market, advance, start, owners[0], buyers, rows)
+        deliver(market, advance, start, owners[0], buyers, rows, audit)
         assert tuple(units(market, k) for k in owners[1:]) == SPLITS[1:]
         paid = [units(market, buyer) for buyer in buyers]
     else:
@@ -217,6 +297,13 @@ def exercise(codec, book, templates):
         paid = [market.balance(str(ata(mint, buyer))) for buyer in buyers]
     assert vm.get_account(mint) == issued
     assert len({item[-1] for item in payments.capture}) == len(payments.capture)
+    assert audit.users == {buyer: 1 + (int(row["withdraw"]) > 0)
+                           for buyer, row in zip(buyers, rows, strict=True)}
+    assert audit.counts["buyerFees"] == sum(payments.fees[k] for k in buyers)
+    frequency = Counter(audit.users.values())
+    audit.counts.update(signedOnce=frequency[1], signedTwice=frequency[2])
+    totals.update(audit.counts)
+    print("wallet audit", name, json.dumps(audit.counts))
     print(name, len(rows), "wallets", len(payments.capture), "SOL transfers",
           sum(refunds), "lamports refunded", sum(paid), "token units delivered")
     return ["\t".join([name, row["wallet"], str(net), str(refund), str(amount)])
@@ -225,13 +312,14 @@ def exercise(codec, book, templates):
 
 def main():
     books = plans()
+    totals = Counter()
     data = ["case\twallet\taccepted_lamports\trefund_lamports\tconditional_token_units"]
     templates = {}
     with Popen(["node", "--no-addons", "packets.mjs"], cwd=lab["ROOT"], stdin=PIPE, stdout=PIPE,
                text=True, encoding="utf-8") as sdk:
         try:
             for book in books:
-                data.extend(exercise(sdk, book, templates))
+                data.extend(exercise(sdk, book, templates, totals))
         finally:
             sdk.stdin.close()
             assert sdk.wait(timeout=15) == 0
@@ -239,6 +327,14 @@ def main():
     report = json.loads(check_output([*BRIDGE, "check"], cwd=HERE, input=tsv))
     assert report["differences"] == 0 and report["walletRows"] == 379 and report["cases"] == 8
     assert report["executable"] is False and sha256(tsv).hexdigest() == native["EXPECTED"]
+    assert [totals[k] for k in ("deposit", "withdrawal", "refund", "delivery",
+                                "buyerSignatures", "recipientSignatures")] == [379, 2, 248, 442, 381, 0]
+    assert [totals[k] for k in ("buyerFees", "operatorFees", "operatorAtaRent")] == [
+        1_915_000, 6_900_000, 450_680_880]
+    assert (totals["signedOnce"], totals["signedTwice"]) == (377, 2)
+    print("wallet audit totals (fees and rent in lamports)", json.dumps(totals))
+    print("PASS unnecessary recipient signatures rejected. Wallet transfer counts exclude VM preparation",
+          "and opening. No wallet UI was tested. Disposable operators control payouts and co-sign exits.")
     print("PASS local transfers only", report, sha256(tsv).hexdigest())
 
 
