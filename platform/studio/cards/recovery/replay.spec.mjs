@@ -62,6 +62,20 @@ async function staged(t) {
   return { db, log, prefix, pin, reveal };
 }
 
+test('private evidence gate must explicitly accept, and is skipped on an exact retry', async t => {
+  const { db, log, prefix, reveal } = await staged(t);
+  for (const objection of [false, null, undefined, 'truthy']) {
+    await assert.rejects(reconcileDraw(db, log, reveal, result => {
+      assert.equal(result.receipt.result.assetId, 'A');
+      result.receipt.result.level = -1;
+      return objection;
+    }), /Unverified Card/);
+    assert.deepEqual(openDrawJournal(db, { expectedHead: prefix.head }).checkpoint(), prefix);
+  }
+  const done = await reconcileDraw(db, log, reveal, async result => result.receipt.result.level >= 1);
+  assert.deepEqual(await reconcileDraw(db, log, reveal, () => assert.fail('already confirmed')), done);
+});
+
 test('invalid requests leave no pending event or recovery entry', async t => {
   const { db, log, prefix } = fixture(t);
   const j = openDrawJournal(db, { expectedHead: prefix.head });

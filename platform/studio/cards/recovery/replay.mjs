@@ -139,7 +139,7 @@ export async function bindReveal(db, log, expectedIntent, beacon, observation) {
   return append(log, pin, { proof, cut, expected });
 }
 
-export async function reconcileDraw(db, log, expectedReveal) {
+export async function reconcileDraw(db, log, expectedReveal, beforePost = undefined) {
   const prior = structuredClone(expectedReveal);
   check(prior?.count === 2 || prior?.count === 3, 'An independent reveal or confirmation pin is required');
   check(!log.isTransaction && !db.isTransaction, 'Recovery requires committed history');
@@ -152,6 +152,13 @@ export async function reconcileDraw(db, log, expectedReveal) {
 
   if (tip(db)?.seq === intent.prefix.count) {
     check(pin.count === 2, 'Confirmed reward row missing');
+    // Optional private VM evidence gate. Never expose staged results as a
+    // preview or submit a payment on recovery. An exact successor skips it.
+    if (beforePost !== undefined) {
+      check(await beforePost(structuredClone(result)) === true, 'Unverified Card settlement');
+      check(!db.isTransaction && !log.isTransaction, 'Recovery requires committed history');
+      readLog(log, prior);
+    }
     const journal = reviewed(db, intent.prefix, intent.founder);
     await restore(journal, intent).settle(reveal.proof, reveal.cut);
   }

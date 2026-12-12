@@ -33,3 +33,18 @@ export const sizes = {
   guard: cm.CANDY_GUARD_DATA + guardSerializer.serialize(config).length,
   counter: cm.getMintCounterSize(),
 };
+
+export const pack = builder => builder.items.map(({ instruction: ix }) => ({
+  program: ix.programId, keys: ix.keys, data: Buffer.from(ix.data).toString('base64'),
+}));
+
+export function attributePacket(asset, collection, authority, { level, attributes }, add = false) {
+  const method = add ? core.addPlugin : core.updatePlugin;
+  return pack(method(umi, {
+    asset, collection, authority,
+    plugin: { type: 'Attributes', attributeList: [
+      { key: 'Level', value: String(level) }, { key: 'Model', value: attributes.model },
+      { key: 'Backdrop', value: attributes.backdrop }, { key: 'Symbol', value: attributes.symbol },
+    ] },
+  }));
+}

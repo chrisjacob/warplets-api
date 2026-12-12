@@ -31,3 +31,7 @@ d8ddab92 verified remotely. [Versioned claims](../platform/studio/claims/batch/v
 ### Pair histories · 03:20
 
 6445a72a verified remotely. [Two completed outcomes](http://127.0.0.1:4198/cards#pair-history) run on independent copies of the archive. The same 2X Level can be active or inactive at different launch ages. Both examples preserve existing amounts and settle two currencies to the buyer. Synthetic, read-only. `node --test platform/studio/history.test.mjs platform/studio/server.test.mjs` passed 14/14. Studio build and browser tests 4/4 passed, checked 390 and 1440 captures and rebuilt after a caption clarification. Next verify the private upgrade packet and new roster funding hold.
+
+### Draw and payment evidence · 03:22
+
+6383b613 verified remotely. [Paid mint and pair](../platform/studio/cards/probes/README.md) signed VM runs, original 1,000 mints and 35 targeted tests passed. Repeated proof-bound updates used 445 and 706 bytes. A forced journal failure recovered against the same paid observation. Rejected reveal still leaves a paid mint. Upgrade conversion, live entropy, authority and durable receipt retention remain unresolved. Next extend the successful founding lifecycle into Stake, Earn and unused reserve reconciliation on that same local mint.

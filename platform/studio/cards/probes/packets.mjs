@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createNoopSigner, publicKey, signerIdentity, lamports, some } from '@metaplex-foundation/umi';
 import * as core from '@metaplex-foundation/mpl-core';
 import * as cm from '@metaplex-foundation/mpl-core-candy-machine';
-import { umi, config, sizes } from './fixture.mjs';
+import { umi, config, sizes, pack, attributePacket } from './fixture.mjs';
 
 const input = JSON.parse(readFileSync(0, 'utf8'));
 const keys = input.keys.map(k => publicKey(k));
@@ -19,9 +19,7 @@ umi.rpc.getRent = async n => {
 const candyGuard = cm.findCandyGuardPda(umi, { base: candyMachine })[0];
 const counter = cm.findMintCounterPda(umi, { user: buyer, candyMachine, candyGuard, id: 1 })[0];
 const guards = { ...config.guards, solPayment: some({ ...config.guards.solPayment.value, destination }) };
-const pack = builder => builder.items.map(({ instruction: ix }) => ({
-  program: ix.programId, keys: ix.keys, data: Buffer.from(ix.data).toString('base64'),
-}));
+if (input.opensAt !== undefined) guards.startDate = some({ date: BigInt(input.opensAt) });
 const setup = core.createCollection(umi, {
   collection: signer(2), updateAuthority: admin, name: 'Local fixture', uri: 'https://example.invalid/',
   plugins: [{ type: 'Royalties', basisPoints: 500, creators: [{ address: destination, percentage: 100 }],
@@ -50,14 +48,9 @@ const returnGift = pack(core.transferV1(umi, {
   asset: assets[0], collection, payer: signer(5), authority: signer(5), newOwner: buyer,
 }));
 function attributes(i, level, add = false, who = 0) {
-  const method = add ? core.addPlugin : core.updatePlugin;
-  return pack(method(umi, {
-    asset: assets[i], collection, authority: signer(who),
-    plugin: { type: 'Attributes', attributeList: [
-      { key: 'Level', value: String(level) }, { key: 'Model', value: 'Test' },
-      { key: 'Backdrop', value: 'Night' }, { key: 'Symbol', value: 'Star' },
-    ] },
-  }));
+  return attributePacket(assets[i], collection, signer(who), {
+    level, attributes: { model: 'Test', backdrop: 'Night', symbol: 'Star' },
+  }, add);
 }
 const duplicate = pack(cm.updateCandyGuard(umi, {
   candyGuard, guards, groups: [{ label: 'first', guards: { mintLimit: guards.mintLimit } }],
