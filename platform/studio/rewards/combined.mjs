@@ -46,6 +46,7 @@ export class CombinedBook extends RewardBook {
     return this.#earn.jobs(command);
   }
   report(start) {return this.#earn.report(start);}
+  explainedReport(start) {return this.#earn.explainedReport(start);}
   earnBalance(...args) {return this.#earn.balance(...args);}
 
   // Wallet receipts belong to the claimant even after a Card changes hands.

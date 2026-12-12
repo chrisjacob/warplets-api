@@ -86,12 +86,13 @@ export function reviewExercise() {
       'Unexpected model capability');
     const publicFields=JSON.parse(request.input[0].content[0].text).aggregates;
     check(canonicalJson(publicFields)===canonicalJson(report),'Report drift');
-    // Only aggregate results leave the exercise. Never post an AI draft.
+    // This synthetic example exposes only the final ranked numeric scores.
+    // The draft above is deliberately aggregate-only.
     const reviewed=second.scores.filter(score=>score.valid && score.raw>=policy.threshold).length;
     return {simulation:true,executable:false,providerCalled:false,comparison,reviewRounds:second.round,
       integrityExclusions:entries.length-initial.results.length,assessed:initial.results.length,
       stakeExclusions:reviewed-result.winners.length,correctedIssues:Number(resolution.resolution==='rerun'),
-      report:publicFields};
+      report:journal.explainedReport(start)};
   } finally {
     db.close();
   }

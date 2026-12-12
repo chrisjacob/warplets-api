@@ -92,3 +92,7 @@ af260d1b remotely verified. [Presale disclosure](../platform/studio/launch/READM
 ### Registered holdings and backfill · 02:45
 
 4e7a2b7b verified remotely. [History reconstruction](../platform/studio/access/history/README.md) covers claimed stake, vesting exclusion, partial sales, late registration and replay into a reviewed regular snapshot. A one-atom sale and recovery in the same second breaks eligibility. A stake move inside a transaction preserves it. Independent pins cannot establish provider coverage. No indexer running. Reviewed this and the separate similarity work. `node --test platform/studio/access/history/*.test.mjs platform/studio/access/*.test.mjs platform/studio/earn/integrity/*.test.mjs` 29/29. Next checkpoint Earn and exercise one synthetic mint from commitments to claims.
+
+### Reviewed Earn arithmetic · 02:45
+
+fa2f9115 verified on origin. [Ranked examples](../platform/studio/earn/README.md) show only numeric winners, final policy and per-token awards. Aggregate draft rejects this extra detail. Earn, dispatch, example, server and reward tests 82/82. Strict studio build, Chromium 4/4, inspected 390 px. Repeated the 70,000-post drill with breakdown validation and restoration of every displayed award, 176 seconds and peak 2,413,160 KiB. Usage 23%. Next commit private review and connect the VM rehearsals on one mint.

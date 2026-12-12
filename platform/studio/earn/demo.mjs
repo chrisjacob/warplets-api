@@ -15,7 +15,7 @@ export function earnDemo() {
   ledger.approve({ id: 'qa-1', at: qaAt, operator: 'qa', start, reviewDigest });
   ledger.settle({ start, at: settleAt, reviewDigest,
     proofs: entries.map(entry => stake(settleAt, entry.wallet)) });
-  return ledger.report(start);
+  return ledger.explainedReport(start);
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {

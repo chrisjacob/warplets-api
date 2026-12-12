@@ -9,3 +9,9 @@ At settlement the common finalized slot must follow every submission in that wee
 Farcaster captures keep the full cast hash as the tie key. When supplied a short link, the ledger also reserves its canonical URL and verified author plus prefix to avoid ambiguous reuse. The signed capture adapter already presents full links. These are consistency checks on trusted local evidence. They cannot verify a live identity, mint, finalized balance, price block or custody. Existing valid checkpoints keep their v2 encoding. Histories with conflicting evidence now fail replay.
 
 Run `node --test platform/studio/earn/*.test.mjs` from repository root. The 29 passing tests include an X edit-chain tie for the last winning position, short Farcaster links, price conflicts, stale slots, overlapping weeks, overcommitted balances and replay. All fixtures are synthetic.
+
+## Showing the final arithmetic
+
+Call `explainedReport(start)` on the local Earn ledger or current combined journal after settlement. The synthetic examples include one numeric row per ranked winner and an award per budget in that budget's order. The four validated components come from the final approved answer, keyed by entry before ranking. `rankScaled` is the ranking score multiplied by 10,000. Reward points always use full entry Level. An award is the integer floor of accrued atomic units times points divided by the global denominator. Subsequent claims do not rewrite a report.
+
+Use `report(start)` for aggregates. The model draft builder rejects individual rows, private extensions and unbalanced budgets. No winner story, submitted quote or reason is model-generated for display. Only the fixed synthetic site examples include a breakdown. Public release of actual individual data would require separate privacy, policy and owner review. Run `node --test platform/studio/earn/explained.test.mjs`.

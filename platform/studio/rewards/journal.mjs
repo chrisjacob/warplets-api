@@ -71,6 +71,7 @@ function bind(db,founder,expectedHead,codec) {
     ...(Book===CombinedBook?{
       jobs(command) {current();return state.book.jobs(command);},
       report(start) {current();return state.book.report(start);},
+      explainedReport(start) {current();return state.book.explainedReport(start);},
       rewardVault(...args) {current();return state.book.rewardVault(...args);},
       earnBalance(...args) {current();return state.book.earnBalance(...args);},
     }:{}),

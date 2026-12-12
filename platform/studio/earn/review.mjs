@@ -1,6 +1,6 @@
 import { freeze } from '../../ai-review/review-core.mjs';
 import { sha256Sync } from '../../security/node-crypto.mjs';
-import { digest, fields, integer, requireInput as check } from '../access/validation.mjs';
+import { digest, fields, id, integer, requireInput as check } from '../access/validation.mjs';
 import { DAY } from '../economics.mjs';
 
 export const MINI = 'gpt-5.4-mini-2026-03-17';
@@ -75,7 +75,7 @@ export function responsesRequest(job, blobs = new Map()) {
     tools: [], tool_choice: 'none', store: false, max_output_tokens: 600 };
 }
 
-export function evaluateCohort(entries, plan, results) {
+export function evaluateCohort(entries, plan, results, parts = null) {
   const byJob = uniqueBy(results, 'jobId', plan.jobs.length);
   return entries.map(entry => {
     const job = plan.index.get(entry.id);
@@ -92,13 +92,40 @@ export function evaluateCohort(entries, plan, results) {
     'Model evidence does not match the captured post.');
     let raw = 0;
     for (const [name, max] of Object.entries(dimensions)) raw += integer(v[name], 0, max);
+    if (parts && v.valid) {
+      const {relevance,originality,community,impact}=v;
+      parts.set(entry.id,{relevance,originality,community,impact});
+    }
     return { id: entry.id, valid: v.valid, raw };
   });
 }
 
+// Keep individual examples out of a model draft even if a caller passes
+// the expanded local report. Never forward arbitrary extra object fields.
+function validateAggregates(report) {
+  const counts=['start','close','reviewAt','qaAt','settleAt','threshold','influenceBps','settledAt',
+    'submissions','winners','points','denominator'];
+  fields(report,['simulation','executable','model','promptVersion','reviewDigest','settlementDigest','budgets',...counts]);
+  for (const key of counts) integer(report[key]);
+  check(report.simulation===true && report.executable===false && [MINI,BENCHMARK].includes(report.model) &&
+    typeof report.promptVersion==='string' && Object.hasOwn(guidance,report.promptVersion),'Unknown report policy.');
+  for(const pin of [report.reviewDigest,report.settlementDigest])
+    check(typeof pin==='string' && /^[0-9a-f]{64}$/.test(pin),'Invalid report commitment.');
+  check(Array.isArray(report.budgets),'Invalid aggregate budgets.');
+  for(const budget of report.budgets) {
+    fields(budget,['meme','accrued','paid','toBurn']);
+    id(budget.meme);
+    for(const amount of [budget.accrued,budget.paid,budget.toBurn])
+      check(typeof amount==='string' && /^(0|[1-9][0-9]{0,19})$/.test(amount),'Invalid aggregate amount.');
+    check(BigInt(budget.paid)+BigInt(budget.toBurn)===BigInt(budget.accrued),'Unbalanced report.');
+  }
+}
+
 // Build from the ledger's redacted report only. No content or wallet-level
 // records, network, model client, publication capability or signing authority.
-export function weeklyReportRequest(report) {
+export function weeklyReportRequest(input) {
+  const report=structuredClone(input);
+  validateAggregates(report);
   return {
     model: report.model, tools: [], tool_choice: 'none', store: false, max_output_tokens: 500,
     instructions: 'Draft a short factual weekly community update for founder QA. Label this a local simulation. ' +

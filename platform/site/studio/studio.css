@@ -201,3 +201,9 @@ footer .link{margin:0 0 0 auto}
 #presale details{border:0;padding-bottom:0}
 #presale [role=alert]{color:#ffdf95}
 @media(max-width:520px){#presale dl div{flex-direction:column;gap:5px;padding:10px 0}#presale dd{text-align:left;max-width:100%}}
+
+.winner-math{border-top:none;margin:4px 0}
+.winner-math p{overflow-wrap:anywhere}
+.winner-math dl{margin:8px 0}
+.winner-math dl div{padding:10px 0}
+@media(max-width:440px){.winner-math dl div{gap:5px;flex-direction:column}.winner-math dd{max-width:100%;text-align:left}}

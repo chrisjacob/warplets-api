@@ -221,11 +221,12 @@ export class EarnLedger {
       if (Object.hasOwn(c,'captureDigest')) check(typeof c.captureDigest==='string' &&
         /^[0-9a-f]{64}$/.test(c.captureDigest),'Invalid capture digest.');
       const { entries, week, plan, inputs } = this.#plan(c);
-      const scores = evaluateCohort(entries, plan, c.results);
+      const parts = new Map();
+      const scores = evaluateCohort(entries, plan, c.results, parts);
       const cut = entries.map(({ id, wallet, meme, level, tie, admissionDigest }) =>
         [id, wallet, meme, level, tie, admissionDigest]);
       const reviewDigest = fingerprint([week.policy, plan.policy, cut, commandDigest, scores]);
-      week.review = { round: c.round, reviewDigest, scores, inputs, policy: plan.policy };
+      week.review = { round: c.round, reviewDigest, scores, parts, inputs, policy: plan.policy };
       week.approval = null;
       return { round: c.round, reviewDigest, policy: plan.policy, scores };
     });
@@ -288,6 +289,8 @@ export class EarnLedger {
           this.#balances.set(key, (this.#balances.get(key) ?? 0n) + award.units);
         }
       }
+      const {parts}=week.review;
+      week.review.parts=new Map(allocation.winners.map(({id})=>[id,parts.get(id)]));
       week.settlement = { at: c.at, settlementDigest, ...allocation };
       return week.settlement;
     });
@@ -306,6 +309,26 @@ export class EarnLedger {
       this.#balances.set(position(c.wallet, c.meme), available - c.amount);
       return { id: c.id, wallet: c.wallet, meme: c.meme, at: c.at, amount: c.amount, remaining: available - c.amount };
     });
+  }
+
+  // Opt-in for synthetic examples only. Keep the aggregate report and the
+  // journal hashes unchanged. No links, account IDs or evaluator prose.
+  explainedReport(start) {
+    const report=this.report(start);
+    const {review,settlement}=this.#week(start);
+    const breakdown=settlement.winners.map((row,index)=>{
+      const {raw,level,points,rankScaled}=row;
+      const {relevance,originality,community,impact}=review.parts.get(row.id);
+      check(relevance+originality+community+impact===raw,'Unreconciled score.');
+      const awards=settlement.budgets.map(({awards,accrued})=>{
+        const award=awards[index];
+        check(award.id===row.id && award.wallet===row.wallet &&
+          accrued*BigInt(points)/settlement.denominator===award.units,'Unreconciled winner award.');
+        return String(award.units);
+      });
+      return {raw,level,points,rankScaled,relevance,originality,community,impact,awards};
+    });
+    return freeze({...report,breakdown});
   }
 
   // Redacted data for a community report draft. No posts, wallets or private flags.

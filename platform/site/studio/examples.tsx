@@ -3,6 +3,8 @@ import { Facts } from './launch';
 
 type Step={at:number;label:string;staked:string;liquid:string;paid:string;claimable:string;pool:string;founderStake:string};
 type Report={start:number;close:number;reviewAt:number;qaAt:number;settledAt:number;
+  model:string;breakdown:{raw:number;level:number;points:number;rankScaled:number;
+    relevance:number;originality:number;community:number;impact:number;awards:string[]}[];
   promptVersion:string;influenceBps:number;submissions:number;winners:number;points:number;denominator:number;threshold:number;
   budgets:{meme:string;accrued:string;paid:string;toBurn:string}[]};
 type Amounts={claimed:string;claimable:string};
@@ -82,6 +84,30 @@ function Position({steps}:{steps:Step[]}) {
     </div>
   </div>;
 }
+function WinnerMath({week}:{week:Report}) {
+  const [index,choose]=useState(0);
+  const row=week.breakdown[index];
+  if(!row)return null;
+  return <details className="winner-math">
+    <summary>How each award was calculated</summary>
+    <p>Simulated scoring with {week.model} and prompt {week.promptVersion}. The minimum applies before Card weighting.</p>
+    {week.breakdown.length>1&&<>
+      <label htmlFor="winner">Final ranking</label>
+      <select id="winner" value={index} onChange={e=>choose(Number(e.target.value))}>
+        {week.breakdown.map((w,i)=><option key={i} value={i}>#{i+1} · {w.points} points</option>)}
+      </select>
+    </>}
+    <Facts items={[
+      ['Relevance',row.relevance+' / 25'],['Originality',row.originality+' / 35'],
+      ['Community value',row.community+' / 25'],['Organic impact',row.impact+' / 15'],
+      ['Raw score',row.raw+' / 100'],['Card factor at entry',row.level+'×'],
+      ['Ranking influence',week.influenceBps/100+'%'],['Ranking score',String(row.rankScaled/10000)],
+      ['Reward points',row.raw+' × '+row.level+' = '+row.points],
+    ]}/>
+    <p>The award uses the full Card factor. This entry receives {row.points} of {week.denominator.toLocaleString('en-US')} shares from each budget. Each award rounds down to whole token units at nine decimals.</p>
+    <Facts items={week.budgets.map((b,i)=>['$'+b.meme+' award',quantity(row.awards[i])])}/>
+  </details>;
+}
 function Weekly({data}:{data:Example}) {
   const [example,choose]=useState('one');
   const {qa}=data;
@@ -107,6 +133,7 @@ function Weekly({data}:{data:Example}) {
       </div>}
       <Facts items={[['Contributions',String(week.submissions)],['Winners',String(week.winners)],
         ['Minimum raw score',week.threshold+' / 100'],['Points / denominator',week.points+' / '+week.denominator.toLocaleString('en-US')]]}/>
+      <WinnerMath key={example} week={week}/>
       {week.budgets.map(b=><div className="allocation" key={b.meme}>
         <p className="kicker">${b.meme} · Example units</p>
         <Facts items={[['Emitted',quantity(b.accrued)],['Awarded',quantity(b.paid)],['To burn',quantity(b.toBurn)]]}/>

@@ -129,7 +129,7 @@ function exercise(db,sale) {
   const audited=restored.audit(meme,day(13));
   return toJson({
     simulation:true,executable:false,launchId,activation,
-    demand:sale.demand(),timeline,review:restored.report(start),
+    demand:sale.demand(),timeline,review:restored.explainedReport(start),
     rewards:vaultExample(restored.rewardVault(member,meme,day(13)),activation),
     card:{nextSubmissionLevel:next.level,levelAtSubmission:submitted.level,prior:before.claimable,transferred:after.claimable,
       paid:claimed.paid,remaining:claimed.claimable},

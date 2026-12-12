@@ -82,10 +82,15 @@ test('large weekly QA and settlement each remain one replayable decision',t=>{
   const report=j.report(start);
   assert.equal(report.submissions,count);
   assert.equal(report.winners,100);
+  const scored=j.explainedReport(start);
+  assert.equal(scored.breakdown.length,100);
+  assert.equal(scored.breakdown.reduce((s,r)=>s+r.points,0),report.points);
+  assert.equal(scored.breakdown.reduce((s,r)=>s+BigInt(r.awards[0]),0n),BigInt(report.budgets[0].paid));
   progress('settled');
   j=null;
   const restored=openCombinedJournal(db,{expectedHead:paid.head});
   assert.deepEqual(restored.report(start),report);
+  assert.deepEqual(restored.explainedReport(start),scored);
   assert.deepEqual(restored.append([settle]),paid);
   assert.equal(restored.checkpoint().head,paid.head);
   assert.equal(restored.report(start).settlementDigest,report.settlementDigest);
