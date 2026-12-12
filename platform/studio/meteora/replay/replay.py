@@ -30,7 +30,7 @@ pk = Pubkey.from_string
 
 
 class Market:
-    def __init__(self, codec, funds):
+    def __init__(self, codec, funds, setup_at=START - 10):
         self.codec = codec
         self.vm = LiteSVM()
         assert self.vm.get_sigverify()
@@ -52,7 +52,7 @@ class Market:
         for wallet in [self.admin, *self.buyers]:
             self.vm.airdrop(wallet, 200 * SOL)
             assert self.vm.get_balance(wallet) == 200 * SOL
-        self.time(START - 10)
+        self.time(setup_at)
         self.input = dict(start=START, end=END, keys=list(map(str, self.signers)), rent=rent, funds=funds)
         self.accounts = self.build("mint")
         self.send("issue synthetic supply", self.accounts["setup"])

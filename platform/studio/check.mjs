@@ -24,7 +24,7 @@ function units(dir) {
 // Explicit offline allow-list. Never infer optional checks from all probe files.
 // In particular, devnet.probe.mjs and capture scripts are never invoked.
 const probes=[
-  'burn/sdk.probe.mjs','cards/probes/sdk.probe.mjs','cards/verified-draw.spec.mjs',
+  'activation/movement.probe.mjs','burn/sdk.probe.mjs','cards/probes/sdk.probe.mjs','cards/verified-draw.spec.mjs',
   'cards/integration/journal.spec.mjs','cards/recovery/replay.spec.mjs',
   'claims/batch/batch.probe.mjs','farcaster/authorship.probe.mjs','meteora/sdk.probe.mjs',
   'meteora/schedule/schedules.probe.mjs','oracle/addresses.probe.mjs',

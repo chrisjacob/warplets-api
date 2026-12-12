@@ -65,3 +65,26 @@ The CLI deliberately connects synthetic balance records to a witnessed standalon
 For the [founding rehearsal](../platform/studio/operators/founding.md), run the same pinned VM with `--founding --example` to create a separate, exclusive `platform/.local/activation-founding.json`. Record its newly printed mint and receipt SHA-256 separately. Use `node platform/studio/activation/example.mjs --founding <mint-from-runner> <sha256-from-runner>`. The original regular capture cannot stand in for this example. No capture is tracked in Git.
 
 This path exercises the same 100-wallet bid distribution after three days and requires an extra independent digest of the published notice policy. The test history models publication a day before opening. The independent evidence check requires both the correct admission kind and the fixed earliest close. The fresh activation uses its own synthetic creator, pool and transaction signatures. The local VM has no way to enforce a prior notice or native early settlement. Every approval assumption and custody restriction above still applies.
+
+## Single-mint payment, lock and release
+
+[Local VM](../platform/studio/activation/cycle.py) and [private book](../platform/studio/activation/bridge.mjs) use a fresh synthetic market per case. Run from the repository root with the same pinned DAMM images, [Rewards image](../platform/studio/claims/pins.json), optional Card/market SDK dependencies and isolated solders 0.29.0 environment. No RPC calls or exported key material. The command keeps accounts in memory. It runs the earlier native Presale Vault tests before the new cases.
+
+```powershell
+node --no-addons --test platform/studio/activation/movement.probe.mjs
+& .\platform\studio\cards\probes\.local\lab\Scripts\python.exe -I -u platform/studio/activation/cycle.py
+```
+
+The new test substitutes an ordinary synthetic system account for the missing capped escrow. One hundred disposable wallets send 1,090 SOL to it in the VM. The book verifies each signed transfer and checks the complete founder or regular access cut, signed synthetic price and allocation commitment. The VM then signs a single transaction for exactly 120 SOL from that account to the creator, wrapping, creating the 400M-token DAMM pool and permanently locking the initial position. The three signers are the synthetic treasury, creator and position mint. The creator covers fees and rent. The instruction prefix is mandatory for this exercise. The book rechecks the original packet against the treasury that received the deposits. A standalone receipt cannot substitute for these bytes.
+
+| Simulated branch | What happened |
+| --- | --- |
+| Invalid final lock, regular | The last instruction failed after transfer and pool initialization. No pool, position, position mint, NFT account, wrapped-SOL creator account or reserve vault persisted. Original 1B token balance and all 1,090 SOL remained. After local recovery evidence, 100 signed refunds reconciled, no vesting. |
+| Regular, 48-hour sale | After rollback a fresh signed 1,133-byte packet put 120 SOL and 400M tokens into the pool. The test buy failed one second early and succeeded at activation. Ten signed refunds returned 970 SOL. |
+| Founding, published three-day close assumption | Same verified amounts and rollback. Separate mint, operator, wallets, notice and signatures. The VM has no native enforcement of the early close. |
+
+Each activated case used the **same mint** and monotonically advancing clock for the pool, the 100 vesting allocations and three separate synthetic 100M/50M/50M reserve accounts. The initial activated pool had a one-SOL test purchase. The remaining pool balance plus the buyer's tokens, issued vesting tokens and segregated reserves reconciled to one billion. The issuer ended at zero. The irreversible lock is a program field tested in this local state, subject to the program and authority risks in the register.
+
+The book and the [distribution runner](../platform/studio/vesting/README.md) reconciled 102 signed local claims per successful case. One wallet claimed one atom in the first second, completed half at day 15 and the remainder at day 30. The last small beneficiary waited until day 365. Claims at activation, with a presale-close start, to another destination or over the remaining entitlement failed. A one-atom funding shortfall left no distribution. The largest successful depth-seven claim was 773 bytes. Replaying an identical signed transfer or claim failed. A fresh signature from a custody authority remains a separate risk.
+
+**Limits.** This is a trusted local coordinator with independent arithmetic and cross-language packet checks. The test operator can still sign arbitrary transfers or fail to return funds. The VM reports landing, poststates and claim observations. A signed transaction alone cannot attest to those facts. The check uses a fixed example price, a test buy with a minimal output limit, the unapproved nine-second schedule and assumed local finality. The pool transaction does not atomically fund vesting, enforce vesting activation, isolate the 200M reserves or protect buyers. It does not use a compliant native pro-rata escrow. No live custody design, market or launch is approved by a passing rehearsal.

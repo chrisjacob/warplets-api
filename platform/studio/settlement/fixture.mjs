@@ -13,7 +13,9 @@ import {propose} from './propose.mjs';
 export const launch=1_700_000_000;
 export const sha=raw=>createHash('sha256').update(raw).digest('hex');
 
-export async function closedSale(mint=label(3000),saleId='regular') {
+export async function closedSale(mint=label(3000),saleId='regular',participants) {
+  if (participants!==undefined && (!Array.isArray(participants) || participants.length!==100 ||
+    new Set(participants).size!==100 || participants.includes(mint))) throw Error('Expected 100 unique test bidders');
   if (!['founding','regular'].includes(saleId)) throw Error('Unknown demonstration');
   const founding=saleId==='founding',closeId='freeze',closedAt=launch-60;
   const opensAt=closedAt-(founding?3:2)*DAY;
@@ -28,7 +30,7 @@ export async function closedSale(mint=label(3000),saleId='regular') {
   const record=(kind,at,data)=>operator.observe({saleId,eventId:'step'+next++,
     expectedVersion:operator.version,kind,at,...data});
   try {
-    const orders=Array.from({length:100},(_,i)=>({wallet:label(100+i),amount:(i<10?100n:1n)*SOL}));
+    const orders=Array.from({length:100},(_,i)=>({wallet:participants===undefined?label(100+i):participants[i],amount:(i<10?100n:1n)*SOL}));
     const histories=orders.map(({wallet})=>{
       const row=history(wallet);
       return {...row,registeredAtMs:(opensAt-DAY)*1000,throughMs:opensAt*1000,

@@ -11,7 +11,7 @@ import {checkActivation,DAMM,IMAGE,PROFILE,receiptDigest,WSOL} from './evidence.
 const sdk = createRequire(new URL('../meteora/package.json',import.meta.url));
 const damm = sdk('@meteora-ag/cp-amm-sdk');
 const spl = sdk('@solana/spl-token');
-const {PublicKey} = sdk('@solana/web3.js');
+const {PublicKey,SystemProgram} = sdk('@solana/web3.js');
 const BN = sdk('bn.js');
 const key = address => new PublicKey(address);
 const id = p => p.toBase58();
@@ -34,7 +34,10 @@ async function packet(base64, required, expectedTx) {
   const message = bytes.subarray(1+64*required.length);
   const decoded = decodeMessage(message);
   assert.equal(decoded.version,'legacy');
-  assert.deepEqual(decoded.signers,required.map(id),'Unexpected signers');
+  assert.equal(decoded.signers[0],id(required[0]),'Unexpected fee payer');
+  // The compiled signer order can differ between the Python and JS builders.
+  // Check the complete set and verify every signature in actual wire order.
+  assert.deepEqual([...decoded.signers].sort(),required.map(id).sort(),'Unexpected signers');
   for (const [i,publicKey] of decoded.signers.entries()) {
     const signature = encode58(bytes.subarray(1+i*64,65+i*64));
     assert.ok(await crypto.verifyEd25519({message,signature,publicKey}),'Bad packet signature');
@@ -147,7 +150,14 @@ export async function inspectActivation(observation,expected) {
   assert.equal(init.name,'initialize_customizable_pool');
   assert.equal(lock.name,'permanent_lock_position');
   assert.equal(raw(lock.data.permanent_lock_liquidity),raw(geometry.initialLiquidity));
-  const creationSha256 = await packet(creation.packet,[creator,positionMint],tx);
+  const signers=[creator,positionMint];
+  if (Object.hasOwn(expected,'fundingFrom')) {
+    const source=key(expected.fundingFrom);
+    assert.ok(![creator,mint,trader,positionMint,quoteMint].some(k=>source.equals(k)),'Invalid funding source');
+    tx.instructions.unshift(SystemProgram.transfer({fromPubkey:source,toPubkey:creator,lamports:raw(tokenBAmount)}));
+    signers.push(source);
+  }
+  const creationSha256 = await packet(creation.packet,signers,tx);
 
   const gross = SOL, net = SOL/10n, fee = gross-net;
   const protocol = fee/5n, compound = (fee-protocol)/2n;
@@ -236,5 +246,13 @@ if (import.meta.main) {
   }
   const mismatched = {...expected,lpQuote:String(BigInt(expected.lpQuote)+1n)};
   await assert.rejects(inspectActivation(observation,mismatched),/instruction data/);
+  if(expected.fundingFrom) {
+    const {fundingFrom,...standalone}=expected;
+    await assert.rejects(inspectActivation(observation,standalone),/signature count/);
+    await assert.rejects(inspectActivation(observation,{...expected,fundingFrom:WSOL}),/Invalid funding source/);
+    await assert.rejects(inspectActivation(observation,{...expected,fundingFrom:pool}),/Unexpected signers/);
+  } else {
+    await assert.rejects(inspectActivation(observation,{...expected,fundingFrom:pool}),/signature count/);
+  }
   process.stdout.write(JSON.stringify(result));
 }
