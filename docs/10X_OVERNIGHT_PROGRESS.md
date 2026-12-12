@@ -43,3 +43,7 @@ e3dfa58b verified remotely. [Founding operator](../platform/studio/operators/fou
 ### Draw recovery · 02:07
 
 17b88d09 remotely verified. [Recovery notes](../platform/studio/cards/recovery/README.md). Persist one canonical intent before the reveal, retain independent digests, simulate the sole permitted journal successor and reconcile interrupted commits. Proof, ownership and prefix conflicts fail closed. `node platform/studio/check.mjs probes` passed 50/50 including seven new cases. Other writer, late history, payment authority and fair publication remain outside this offline proof. Next checkpoint Stake and test execution-time purchase limits.
+
+### Principal and reward custody · 02:08
+
+18d9b474 verified remotely. [Stake rehearsal](10X_STAKE_EVIDENCE.md). `node --test platform/studio/stake-lab/scenario.test.mjs` 2/2. Repeated isolated `python -I -u platform/studio/stake-lab/replay.py`. Reconciled 18 signed local movements, 49,506,578.947368420 tokens paid, 493,421.052631579 burned and one atom retained. Four negative transactions, exact duplicate rejection and recovery without resend. In noncommitting simulations an authorized account owner could exceed a participant's principal and send a second signed payout. The model rejected both. No safe custody or independent exit proved. Next verify execution-time launch protections and actual slippage boundaries.
