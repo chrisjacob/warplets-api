@@ -64,6 +64,7 @@ export class Sale {
   }
   #launch = null;
   #closed = null;
+  #closeId = null;
   #status = 'open';
 
   constructor({saleId, opensAt, founding = false, usdMicrosPerSol, observedAt, noticeAt = null, mantissa, exponent, rounded}) {
@@ -79,10 +80,15 @@ export class Sale {
   }
   get terms() { return this.#config; }
 
-  #preview(lookup) {
-    return settle(Array.from(this.#funds, ([wallet, committed]) => ({
+  #preview(lookup, freeze=false) {
+    const entries=Array.from(this.#funds, ([wallet, committed]) => ({
       wallet, committed, eligible:committed ? lookup(wallet) : false,
-    })),this.#config.terms);
+    }));
+    const result=settle(entries,this.#config.terms);
+    if (!freeze) return result;
+    const eligibility=new Map(entries.map(row=>[row.wallet,row.eligible]));
+    for (const row of result.allocations) row.eligible=eligibility.get(row.wallet);
+    return result;
   }
 
   // lookup must read one immutable, complete eligibility cut. No fallback to an old cut.
@@ -106,6 +112,15 @@ export class Sale {
     const pendingRefund=this.#status==='awaiting-pool'?refund:0n;
     return {tokens, released, claimed, claimable:released-claimed, refund, returned, pendingRefund,
       refundable:refund-returned-pendingRefund, executable:false};
+  }
+
+  // Private operator input for the independent arithmetic and launch checks.
+  // Only an immutable pending cut is eligible. Never expose wallet rows via HTTP.
+  privateSettlement() {
+    check(this.#status==='awaiting-pool','Require a pending successful settlement');
+    const {allocations,accepted,refund,lpTokens}=this.#result;
+    return {closeId:this.#closeId,closedAt:this.#closed,accepted,refund,lpTokens,
+      allocations:structuredClone(allocations)};
   }
 
   balance(wallet, at) {
@@ -149,10 +164,11 @@ export class Sale {
       check(this.#status === 'open', 'Already closed');
       const early = at < deadline;
       check(!early || (noticeAt !== null && at >= noticeAt), 'Outside published close policy');
-      const result = this.#preview(lookup);
+      const result = this.#preview(lookup,true);
       check(!early || result.success, 'Early success conditions unmet');
       this.#recordSettlement(result);
       this.#closed = at;
+      this.#closeId = eventId;
       this.#status = result.success ? 'awaiting-pool' : 'refunding';
     } else if (kind === 'activate') {
       check(this.#status === 'awaiting-pool', 'Cannot activate');

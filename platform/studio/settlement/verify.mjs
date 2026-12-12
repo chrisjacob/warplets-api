@@ -55,6 +55,7 @@ export async function verify(buffers, expectedLedgerSha256) {
   check(typeof expectedLedgerSha256 === 'string' && /^[a-fA-F0-9]{64}$/.test(expectedLedgerSha256),
     'Supply an independent ledger SHA-256 digest');
   const ledger = createHash('sha256'), manifest = createHash('sha256');
+  const allocationRows = createHash('sha256');
   const quoteQuota = rounding('Quote'), tokenQuota = rounding('Token');
   let spec, prior = '', count = 0, qualifying = 0;
   let capacity = 0n, nextCapacity = 0n, saturatedCount = 0n, remainingWeight = 0n;
@@ -67,6 +68,7 @@ export async function verify(buffers, expectedLedgerSha256) {
       continue;
     }
     check(fields.length === 6, 'Invalid allocation row');
+    allocationRows.update(encode(fields));
     const {wallet,committed,eligible} = entry(fields, prior);
     prior = wallet;
     count++;
@@ -112,5 +114,6 @@ export async function verify(buffers, expectedLedgerSha256) {
   check(proceeds === accepted && funded === refunds + accepted, 'Quote conservation failure');
   check(distributed === (accepted ? SALE : 0n), 'Token conservation failure');
   return {...metadata, count, qualifying, feasible, accepted, funded, refunds, tokens:distributed,
-    success:accepted > 0n, ledgerSha256:snapshot, manifestSha256:manifest.digest('hex'), executable:false};
+    success:accepted > 0n, ledgerSha256:snapshot, manifestSha256:manifest.digest('hex'),
+    allocationSha256:allocationRows.digest('hex'), executable:false};
 }

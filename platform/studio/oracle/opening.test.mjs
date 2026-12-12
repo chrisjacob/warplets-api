@@ -1,64 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {generateKeyPairSync,sign} from 'node:crypto';
+import {key,registry,signed,body} from './fixture.mjs';
 import {PROGRAM,STORAGE,registryDigest,pinRegistry} from './registry.mjs';
 import {Sale} from '../sale.mjs';
 import {openingReviewer} from './opening.mjs';
 
 const opensAt = 1_800_000_000;
 const timestamp = BigInt(opensAt)*1_000_000n;
-const key = () => {
-  const pair = generateKeyPairSync('ed25519');
-  const bytes = pair.publicKey.export({type:'spki',format:'der'}).subarray(-32);
-  return {bytes,sign:data=>sign(null,data,pair.privateKey)};
-};
-function registry(keys,at=opensAt) {
-  const data = Buffer.alloc(381);
-  data.set([209,117,255,185,196,175,68,9]);
-  data[80] = keys.length;
-  keys.forEach(([pubkey,expiry],i)=>{
-    data.set(pubkey,81+i*40);
-    data.writeBigInt64LE(BigInt(expiry),113+i*40);
-  });
-  return {owner:PROGRAM,address:STORAGE,slot:435,at,data};
-}
 const policy = r => ({registrySha256:registryDigest(r),opensAt,reviewAt:r.at});
-function signed(signer,data) {
-  const header = Buffer.alloc(102);
-  header.writeUInt32LE(2182742457);
-  header.set(signer.sign(data),4);
-  header.set(signer.bytes,68);
-  header.writeUInt16LE(data.length,100);
-  return Buffer.concat([header,data]);
-}
-
-// Fixed binary layout, deliberately independent of the parser's tag dispatch.
-function body() {
-  const data = Buffer.alloc(60);
-  data.writeUInt32LE(2479346549);
-  data.writeBigUInt64LE(timestamp,4);
-  data.set([3,1,6,0,0,0,7],12);
-  data[19]=0;
-  data.writeBigInt64LE(10_000_000_000n,20);
-  data[28]=3;
-  data.writeUInt16LE(5,29);
-  data[31]=4;
-  data.writeInt16LE(-8,32);
-  data[34]=5;
-  data.writeBigInt64LE(50_000_000n,35);
-  data.set([9,0,0,12,1],43);
-  data.writeBigUInt64LE(timestamp,48);
-  data.set([13,1,0,0],56);
-  return data;
-}
-
 function fixture(at=opensAt) {
   const signer = key();
   const cut = registry([[signer.bytes,at+10]],at);
   const config = policy(cut);
   const review = openingReviewer(cut,config);
   const encode = (edit=()=>{}) => {
-    const data = body();
+    const data = body(timestamp);
     edit(data);
     return signed(signer,data);
   };
@@ -69,7 +25,7 @@ test('official test_basic Ed25519 vector authenticates but cannot stand in for S
   // Pyth official Rust contract test_basic, revision ff92794, independent public test vector.
   const signer = Buffer.from('74313a6525edf99936aa1477e94c72bc5cc617b21745f5f03296f3154461f214','hex');
   const data = Buffer.from('b9011a82e5cddee2c1bd364c8c57e1c98a6a28d194afcad410ff412226c8b2ae931ff59a57147cb47c7307afc2a0a1abec4dd7e835a5b7113cf5aeac13a745c6bed6c60074313a6525edf99936aa1477e94c72bc5cc617b21745f5f03296f3154461f2141c0075d3c7931c9773f30a240600010102000000010000e1f50500000000','hex');
-  const cut = registry([[signer,opensAt+10]]);
+  const cut = registry([[signer,opensAt+10]],opensAt);
   const result = await pinRegistry(cut,registryDigest(cut),opensAt)(data);
   assert.equal(result.signatureVerified,true);
   assert.equal(result.payload.readUInt32LE(14),2);
@@ -122,7 +78,7 @@ test('signature verification rejects payload replacement, unpinned keys, unsuppo
     message[i]^=1;
     await assert.rejects(review(message));
   }
-  await assert.rejects(review(signed(key(),body())),/Unknown/);
+  await assert.rejects(review(signed(key(),body(timestamp))),/Unknown/);
   await assert.rejects(review({parsed:{},solana:encode()}),/message size/);
   await assert.rejects(review(Buffer.concat([encode(),Buffer.from([1])])),/message size/);
   await assert.rejects(review(encode().subarray(0,161)),/envelope/);
@@ -137,14 +93,14 @@ test('Storage address, owner, bytes, signer count, cut and exclusive signer expi
   assert.throws(()=>make({...cut,data:cut.data.subarray(1)}),/length/);
   assert.throws(()=>openingReviewer({...cut,slot:436},config),/unpinned/i);
   assert.throws(()=>openingReviewer(cut,{...config,reviewAt:opensAt+1}),/stale/);
-  assert.throws(()=>make(registry([])),/integer/);
+  assert.throws(()=>make(registry([],opensAt)),/integer/);
   const single = [signer.bytes,opensAt+1];
   const other = [key().bytes,opensAt+5];
-  assert.throws(()=>make(registry([single,other,other])),/integer/);
-  assert.throws(()=>make(registry([single,single])),/Duplicate/);
-  const expired = registry([[signer.bytes,opensAt]]);
+  assert.throws(()=>make(registry([single,other,other],opensAt)),/integer/);
+  assert.throws(()=>make(registry([single,single],opensAt)),/Duplicate/);
+  const expired = registry([[signer.bytes,opensAt]],opensAt);
   await assert.rejects(make(expired)(encode()),/expired/);
-  const rotated = registry([other,single]);
+  const rotated = registry([other,single],opensAt);
   assert.equal((await make(rotated)(encode())).signatureVerified,true);
   rotated.data[80]=1;
   await assert.rejects(make(rotated)(encode()),/Unknown/);

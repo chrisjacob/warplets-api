@@ -36,6 +36,7 @@ export class RegularRehearsal {
   audit() { return auditWhitelist(this.#db, this.terms.saleId); }
   rank(wallet) { return ownHolderRank(this.#db, this.terms.saleId, wallet); }
   balance(wallet, at) { return this.#sale.balance(wallet, at); }
+  privateSettlement() { return this.#sale.privateSettlement(); }
 
   admission(wallet) {
     return admissionState(this.#db, this.terms.saleId, wallet);
