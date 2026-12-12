@@ -57,6 +57,21 @@ function exactUsd(lexeme) {
   return String(BigInt(whole)) + (fraction ? '.' + fraction : '');
 }
 
+// JSON.parse keeps only the last occurrence. Inspect the original keys
+// after JSON syntax validation so even escaped duplicates remain visible.
+function uniqueKeys(raw) {
+  const levels=[];
+  for (const [token,name] of raw.matchAll(/("(?:[^"\\]|\\.)*")\s*:?|[{}]/g)) {
+    if (token==='{') levels.push(new Set());
+    else if (token==='}') levels.pop();
+    else if (token.endsWith(':')) {
+      const key=JSON.parse(name), keys=levels.at(-1);
+      check(!keys.has(key),'Ambiguous price response');
+      keys.add(key);
+    }
+  }
+}
+
 // Extract the exact JSON decimal rather than re-serializing a binary float.
 // A candidate still needs matching finalized stake, freshness, liquidity,
 // integrity and corroboration checks in the trusted price adapter.
@@ -64,10 +79,15 @@ export function decodeJupiterPrice(raw, mint) {
   decode58(mint, 32);
   check(typeof raw === 'string' && Buffer.byteLength(raw) <= 1_048_576, 'Price response too large.');
   const data = JSON.parse(raw, (key, value, context) => {
+    if (key === 'decimals' || key === 'blockId') {
+      check(typeof value === 'number' && /^(0|[1-9][0-9]{0,15})$/.test(context?.source) &&
+        Number.isSafeInteger(value), 'Expected exact integer price metadata.');
+    }
     if (key !== 'usdPrice') return value;
     check(typeof value === 'number' && context?.source, 'Expected numeric price with its original precision.');
     return exactUsd(context.source);
   });
+  uniqueKeys(raw);
   check(data && !Array.isArray(data) && Object.hasOwn(data, mint), 'Missing mint. Hold without cache fallback.');
   const row = data[mint];
   check(row?.decimals === 9 && typeof row.usdPrice === 'string', 'Missing price or mint precision mismatch.');

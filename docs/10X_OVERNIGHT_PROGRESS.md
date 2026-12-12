@@ -20,3 +20,7 @@
 The presale arithmetic review found no discrepancy at one-lamport boundaries. The six canonical blobs match their pin. The only whitespace findings in the full base diff are three lines in the preserved DECISIONS and FUTURE_IDEAS originals. The current Earn fixtures trust a corroboration flag. Next calculate that check using signed synthetic SOL/USD, pinned pool observations and current or outage-only Jupiter inputs. Keep limits local and prices unauthorised for real use. No jobs or provider calls.
 
 Consolidated recent milestones into the log without removing earlier verification evidence. The next entry will record the private price checks and their limitations.
+
+### Earn price evidence · 03:53
+
+45ee1a92 verified remotely. [Corroboration](10X_EARN_EVIDENCE.md#offline-corroboration-at-each-stake-checkpoint) checks a pinned synthetic SOL/USD signature, pool history, two-way depth, original Jupiter decimals and cache age. Independent review found a prior valid block could reopen a later quality hold and fractional metadata could round to an integer. Both fixed. Targeted commands in the evidence document passed 26/26. The five-minute window and 100/200 bps depth and price limits are local assumptions. No network or refresh jobs. Next bind these checks to the original founding pool during the signed campaign.
