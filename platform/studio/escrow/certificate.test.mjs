@@ -90,6 +90,22 @@ test('altered book parameters, nonmembers, rounding thresholds and under-raises 
   assert.throws(()=>units(U64+1n));
 });
 
+test('forty bids may saturate when a partial cap bucket still has lamports to distribute',()=>{
+  const terms=openingTerms(33_332_250_000_000n,0);
+  const rows=bids(41,i=>i<40?terms.maxCommit:terms.minCommit);
+  const expected=settle(rows,terms);
+  const candidate=propose(rows,terms);
+  assert.equal(candidate.accepted,1_200_039n);
+  assert.equal(candidate.saturated,40);
+  assert.equal(candidate.weight,301n);
+  const proof=validate(rows,terms,candidate);
+  assert.equal(allocation(rows[40],proof).accepted,39n);
+  for(const [i,row] of rows.entries()){
+    const {accepted,refund,tokens}=expected.allocations[i];
+    assert.deepEqual(allocation(row,proof),{accepted,refund,tokens});
+  }
+});
+
 test('1,024 seeded books match the existing reference through small bids, saturation, exits and precise prices',t=>{
   let seed=332791;
   const draw=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n;};

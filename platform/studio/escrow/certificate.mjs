@@ -39,7 +39,9 @@ export function prepare(candidate,{minRaise,maxRaise}) {
   fields(copy,['accepted','saturated','weight','quoteCut','tokenCut']);
   const {accepted,saturated,weight}=copy;
   check(units(accepted,true)>=minRaise&&accepted<=maxRaise,'Raise outside opening limits');
-  integer(saturated,0,39);
+  // A partial bucket can leave positive quote after 40 cap-sized shares.
+  // At least one unsaturated wallet must carry the remaining weight.
+  integer(saturated,0,0xffff_fffe);
   const cap=accepted/size;
   const remaining=accepted-cap*BigInt(saturated);
   check(cap>0n&&remaining>0n&&remaining<=units(weight,true),'Impossible remaining weight');

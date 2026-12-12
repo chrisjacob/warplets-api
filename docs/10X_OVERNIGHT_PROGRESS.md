@@ -204,3 +204,9 @@ Plan `dcf9f0a0` verified remotely. The isolated [proposer](../platform/studio/es
 ### Native result across every example · 09:31 AEDT
 
 Verified `a2365bba` on GitHub. The [eight native replays](../platform/studio/meteora/eight/README.md) executed 1,392 signed local transactions. The native results differ on 300 of 379 wallet rows in six cases, with 127 claims above 10M. Retained quote includes dust. Entry-only admission in the lost-access case is complemented by the separate signed Core transfer. Independent reruns produced identical bytes. No network submission. The expanded VM suite passed 24/24 in 240.9 s, including the expected mismatches. Next, test recovery and activation in the isolated candidate and verify an additional rounding boundary found during independent review.
+
+### Escrow lifecycle and size rehearsal · 09:36 AEDT
+
+Verified `2220c71a` with the remote. The [isolated model](../platform/studio/escrow/README.md) matched all 379 rows through funding, withdrawal, eligibility, close, excess refunds and 15/30-day claims. The 25 arithmetic and lifecycle tests passed. Independent review found two concrete issues. A valid partial bucket could saturate 40 bids. The old upper bound rejected it, and a focused test reproduced the error before the correction. A transferred unused Card now releases the prior owner's route without permitting a second use of a funded Card. Conflicting, abandoned and expired proposals cannot release principal. Reacquisition and the one-hour example recovery window require policy decisions.
+
+The 100,000-position scale run used 6,250 pages. A hypothetical signed 16-position legacy packet used 776 bytes. The separate-account rent illustration is 18.5136 SOL at 10,000 funded wallets under local defaults, excluding additional accounts and fees. No actual escrow bytecode, paid balance or deployment. Next, verify same-transaction opening, reserve splits and observed payments without changing the approved economics.
