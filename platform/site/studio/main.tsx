@@ -140,15 +140,16 @@ function Earn(){
   </div></section><Deferred label="reward example" anchors="example"><ExamplePanel section="earn"/></Deferred><a className="link" href="/stake#vault">Explore the reward vault →</a></>;
 }
 function App(){
+  const [canRank,setCanRank]=useState(false);
   const [wallet,setWallet]=useState<string|null>(null);
   return <>
     <a className="skip" href="#main">Skip to content</a>
     <header><div className="wrap mast"><Logo/>
       <nav aria-label="Main">{links.map(([url,label])=><a key={url} href={url} aria-current={url===path?'page':undefined}>{label}</a>)}</nav>
-      <span className="preview">Local preview</span><Wallet wallet={wallet} setWallet={setWallet}/>
+      <span className="preview">Local preview</span><Wallet wallet={wallet} setWallet={setWallet} canRank={canRank}/>
     </div></header>
     <main id="main" className={path==='/'?'':'wrap inner'}>
-      {path==='/'?<Home/>:path==='/memes'?<Memes/>:path==='/cards'?<Cards/>:path==='/stake'?<Stake/>:path==='/earn'?<Earn/>:<EligibilityPage key={wallet} wallet={wallet}/>}
+      {path==='/'?<Home/>:path==='/memes'?<Memes/>:path==='/cards'?<Cards/>:path==='/stake'?<Stake/>:path==='/earn'?<Earn/>:<EligibilityPage key={wallet} wallet={wallet} setCanRank={setCanRank}/>}
     </main>
     <footer className="wrap"><Logo/><p>Local preview · No live sales, trades or claims.</p><a className="link" href="/eligibility">Check eligibility →</a></footer>
   </>;

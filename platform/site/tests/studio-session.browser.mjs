@@ -97,13 +97,19 @@ async function fixture(t, { paged = false, launchId = 'founding', separatePorts 
 }
 
 function walletButton(page, user) {
-  return page.getByRole('button', { name: user?.label ?? 'Connect wallet', exact: true });
+  return page.getByRole('button', { name: user?.label ?? 'My holder rank', exact: true });
 }
 
-async function connect({ page, user }) {
+async function reviewMessage({ page, user }, provider='Solana wallet') {
   await walletButton(page).click();
-  await page.getByRole('button', { name: 'Solana wallet', exact: true }).click();
+  await page.getByRole('button', { name: 'Show wallets', exact: true }).click();
+  await page.getByRole('button', { name: provider, exact: true }).click();
   await page.getByText(user.wallet, { exact: true }).click();
+}
+
+async function connect(tab) {
+  const {page}=tab;
+  await reviewMessage(tab);
   await page.getByRole('button', { name: 'Sign message', exact: true }).click();
 }
 
@@ -428,4 +434,219 @@ test('a connected wallet without a holder rank can independently qualify on a re
   await page.getByRole('button',{name:'Check address'}).click();
   await page.getByText(/Eligible on the local presale list/).waitFor();
   assert.doesNotMatch(await page.locator('main').innerText(),/private|cohort|risk|founding list/i);
+});
+
+test('public checks and opening the rank explanation never discover a wallet or carry a session', {timeout:90_000}, async t=>{
+  const [a,b]=await fixture(t);
+  const {page,user}=a;
+  const lookups=[],auth=[],modules=[];
+  page.on('request',req=>{
+    const path=new URL(req.url()).pathname;
+    if(path==='/api/studio/eligibility')lookups.push(req);
+    if(path.startsWith('/api/v1/auth/'))auth.push(path);
+    if(path.includes('/wallet-adapters-'))modules.push(path);
+  });
+  await page.addInitScript(()=>{
+    window.discovery=[];
+    window.addEventListener('wallet-standard:app-ready',()=>window.discovery.push('standard'));
+    Object.defineProperty(window,'phantom',{get(){window.discovery.push('injected');return undefined;}});
+  });
+  await page.reload();
+  await walletButton(page).waitFor();
+  const field=page.getByLabel('Public wallet address');
+  const check=page.getByRole('button',{name:'Check address'});
+  for(const text of ['unusable test words '.repeat(6),'1'.repeat(31),user.wallet+'1'.repeat(64),'1'.repeat(33)]) {
+    await field.fill(text);
+    await check.click();
+    await page.getByText(/Enter a valid Solana/).waitFor();
+  }
+  assert.equal(lookups.length,0);
+  await field.fill('  '+user.wallet+' ');
+  await check.click();
+  await page.getByText(/Eligible on the local founding list/).waitFor();
+  assert.equal(lookups.length,1);
+  assert.deepEqual(lookups[0].postDataJSON(),{wallet:user.wallet});
+  await walletButton(page).click();
+  await page.getByText(/up to 24 hours/).waitFor();
+  await page.getByRole('link',{name:'Check an address without signing'}).click();
+  assert.equal(await field.inputValue(),'  '+user.wallet+' ');
+  assert.deepEqual(await page.evaluate(()=>window.discovery),[]);
+  assert.deepEqual([modules,auth],[[],[]]);
+  assert.ok(!page.url().includes(user.wallet));
+
+  await connect(a);
+  await walletButton(page,user).waitFor();
+  assert.equal(modules.length,1);
+  assert.deepEqual(auth,['/api/v1/auth/challenges','/api/v1/auth/verify']);
+  await field.fill(b.user.wallet);
+  await check.click();
+  await page.getByText(/No access on the local founding list/).waitFor();
+  assert.equal(lookups.length,2);
+  assert.deepEqual(lookups[1].postDataJSON(),{wallet:b.user.wallet});
+  assert.equal(await lookups[1].headerValue('cookie'),null);
+  await walletButton(page,user).waitFor();
+  for(const change of [{eligible:'false'},{eligible:null},{source:'other'},{executable:true},{version:0},{version:1.2}]){
+    await page.route('**/api/studio/eligibility',route=>route.fulfill({json:{
+      source:'local-preview',launchId:'founding',version:1,eligible:true,executable:false,...change,
+    }}),{times:1});
+    await check.click();
+    await page.getByText(/Check unavailable/).waitFor();
+    assert.equal(await page.getByText(/Eligible on the local/).count(),0);
+  }
+});
+
+test('no compatible provider and review cancellation both leave the public checker usable', {timeout:90_000}, async t=>{
+  const [a,b]=await fixture(t);
+  await b.page.evaluate(()=>{delete window.solana;});
+  await walletButton(b.page).click();
+  await b.page.getByRole('button',{name:'Show wallets'}).click();
+  await b.page.getByText(/No compatible wallet/).waitFor();
+  await b.page.keyboard.press('Escape');
+  await b.page.locator('#address').fill(b.user.wallet);
+  const {page,user}=a;
+  await page.setViewportSize({width:390,height:844});
+  await page.evaluate(()=>{
+    const sign=window.solana.signMessage;
+    window.presented=[];
+    window.solana.signMessage=(bytes,encoding)=>{
+      window.presented.push([new TextDecoder().decode(bytes),encoding]);
+      return sign(bytes);
+    };
+  });
+  await reviewMessage(a);
+  const text=page.locator('dialog pre');
+  const first=await text.textContent();
+  assert.ok(first.includes(user.wallet));
+  await page.getByRole('button',{name:'Cancel',exact:true}).click();
+  assert.deepEqual(await page.evaluate(()=>window.presented),[]);
+  assert.equal(await page.evaluate(()=>window.observers()),0);
+  await reviewMessage(a);
+  const fresh=await text.textContent();
+  assert.notEqual(fresh,first);
+  const dialog=page.locator('dialog');
+  assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth));
+  if(process.env.STUDIO_SCREENSHOTS)await dialog.screenshot({path:join(process.env.STUDIO_SCREENSHOTS,'rank-review-390.png')});
+  await page.getByRole('button',{name:'Sign message'}).click();
+  await walletButton(page,user).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.presented),[[fresh,'utf8']]);
+  await page.getByText('Use '+user.label,{exact:true}).click();
+  assert.equal(await page.locator('#address').inputValue(),user.wallet);
+  await page.reload();
+  await walletButton(page,user).click();
+  await page.getByRole('button',{name:'Sign out'}).click();
+  await walletButton(page).waitFor();
+  assert.equal(await page.locator('#address').inputValue(),'');
+});
+
+test('only the exact canonical five-minute challenge can reach a sign-in prompt', {timeout:150_000}, async t=>{
+  const [a,b]=await fixture(t);
+  const {page}=a;
+  const checks=[];
+  page.on('request',req=>{if(req.url().endsWith('/auth/verify'))checks.push(req.url());});
+  await page.evaluate(()=>{
+    window.attempts=0;
+    window.solana.signMessage=()=>{window.attempts++;throw Error('unexpected prompt');};
+  });
+  const shifted=(challenge,offset,ttl)=>{
+    const issued=Date.now()+offset,expiresAt=new Date(issued+ttl).toISOString();
+    return {...challenge,expiresAt,message:challenge.message.split('\n').slice(0,5)
+      .concat('Issued: '+new Date(issued).toISOString(),'Expires: '+expiresAt).join('\n')};
+  };
+  for(const change of [
+    x=>({...x,message:x.message.replace('Issued: ','Issued: check this first ')}),
+    x=>({...x,message:x.message.replace('Issued: ','Issued: \u202E')}),
+    x=>({...x,message:x.message.replace(a.user.wallet,b.user.wallet)}),
+    x=>({...x,message:x.message.replace(new URL(page.url()).origin,'https://invalid.example')}),
+    x=>({...x,message:x.message+'\n'}),x=>({...x,nonce:[x.nonce]}),
+    x=>shifted(x,60_000,300_000),x=>shifted(x,-60_000,600_000),x=>shifted(x,-310_000,300_000),
+    x=>({...x,expiresAt:x.expiresAt.replace('Z','+00:00'),message:x.message.replace(/Z$/,'+00:00')}),
+  ]){
+    await page.route('**/api/v1/auth/challenges',async route=>{
+      const response=await route.fetch({maxRedirects:0});
+      assert.equal(response.status(),201);
+      await route.fulfill({json:change(await response.json())});
+    },{times:1});
+    await reviewMessage(a);
+    await page.getByText(/Could not prepare a valid sign-in message/).waitFor();
+    assert.equal(await page.getByRole('button',{name:'Sign message'}).count(),0);
+    await page.keyboard.press('Escape');
+  }
+  await reviewMessage(a);
+  await page.locator('dialog pre').waitFor();
+  await page.evaluate(()=>{const now=Date.now();Date.now=()=>now+301_000;});
+  await page.getByRole('button',{name:'Sign message'}).click();
+  await page.getByText(/Sign-in cancelled or expired/).waitFor();
+  assert.equal(await page.evaluate(()=>window.attempts),0);
+  assert.deepEqual(checks,[]);
+});
+
+test('Wallet Standard hands off one reviewed message and rejects modified bytes, extra results and account drift', {timeout:90_000}, async t=>{
+  const [a]=await fixture(t);
+  const {page,user}=a;
+  await page.evaluate(address=>{
+    window.activity={messages:[],transactions:0,discoveries:0};
+    window.addEventListener('wallet-standard:app-ready',event=>{
+      window.activity.discoveries++;
+      const chains=['solana:localnet'];
+      const account={address,chains,features:['solana:signMessage']};
+      const payment=()=>{window.activity.transactions++;throw Error('No transaction permitted');};
+      const wallet={name:'Local Standard',version:'1.0.0',icon:'data:image/svg+xml,<svg/>',chains,accounts:[account],
+        features:{
+          'standard:connect':{version:'1.0.0',connect:async()=>({accounts:wallet.accounts=[account]})},
+          'solana:signTransaction':{version:'1.0.0',signTransaction:payment},
+          'solana:signAndSendTransaction':{version:'1.0.0',signAndSendTransaction:payment},
+          'solana:signMessage':{version:'1.0.0',signMessage:async({message})=>{
+            window.activity.messages.push(new TextDecoder().decode(message));
+            const result={signature:new Uint8Array(await window.signFixture([...message])),signedMessage:message};
+            // Return a valid signature over the original bytes so that a weak
+            // client would still establish a session in all three controls.
+            if(window.variant==='mutate')message[0]^=1;
+            if(window.variant==='extra')return [result,result];
+            if(window.variant==='removed')wallet.accounts=[];
+            return [result];
+          }},
+        }};
+      event.detail.register(wallet);
+    });
+  },user.wallet);
+  const checks=[],shown=[];
+  page.on('request',req=>{if(req.url().endsWith('/auth/verify'))checks.push(req.url());});
+  for(const mode of ['mutate','extra','removed','accepted']){
+    await page.evaluate(mode=>{window.variant=mode;},mode);
+    await reviewMessage(a,'Local Standard');
+    shown.push(await page.locator('dialog pre').textContent());
+    await page.getByRole('button',{name:'Sign message'}).click();
+    if(mode==='accepted')await walletButton(page,user).waitFor();
+    else {
+      await page.getByText(/Sign-in cancelled or expired/).waitFor();
+      assert.equal(checks.length,0);
+      await page.keyboard.press('Escape');
+    }
+  }
+  assert.equal(checks.length,1);
+  assert.deepEqual(await page.evaluate(()=>window.activity),{messages:shown,transactions:0,discoveries:1});
+});
+
+test('injected wallet changes and elapsed time during approval cannot submit a signature', {timeout:90_000}, async t=>{
+  const [a,b]=await fixture(t);
+  const {page}=a;
+  const checks=[];
+  page.on('request',req=>{if(req.url().endsWith('/auth/verify'))checks.push(req.url());});
+  for(const mode of ['switched','mutated','expired']){
+    await page.reload();
+    await page.evaluate(({address,mode})=>{
+      const original=window.solana.signMessage;
+      window.solana.signMessage=async bytes=>{
+        const signed=await original(bytes);
+        if(mode==='switched')window.solana.publicKey={toString:()=>address};
+        if(mode==='mutated')bytes[0]^=1;
+        if(mode==='expired'){const now=Date.now();Date.now=()=>now+301_000;}
+        return signed;
+      };
+    },{address:b.user.wallet,mode});
+    await connect(a);
+    await page.getByText(/Sign-in cancelled or expired/).waitFor();
+    assert.equal(await page.evaluate(()=>window.observers()),0);
+  }
+  assert.deepEqual(checks,[]);
 });

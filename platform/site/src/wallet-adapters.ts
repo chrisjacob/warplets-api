@@ -1,4 +1,5 @@
 import { getWallets } from '@wallet-standard/app';
+import { decode58, encode58 } from '../../server/base58.mjs';
 import type { Challenge } from '../../contracts/client.mjs';
 
 type StandardWallet=ReturnType<ReturnType<typeof getWallets>['get']>[number];
@@ -22,20 +23,27 @@ function standardAdapter(wallet:StandardWallet):Adapter|null{
     const {accounts}=await connect.connect!();
     const eligible=accounts.filter(a=>a.features.includes('solana:signMessage')&&a.chains.some(c=>c.startsWith('solana:')));
     if(!eligible.length)throw Error('Choose a Solana account that supports sign-in messages.');
-    return eligible.map((account):Connection=>({address:account.address,watch(changed){
-      const events=wallet.features['standard:events'] as {on?:(event:'change',listener:(props:{accounts?:readonly Account[]})=>void)=>()=>void}|undefined;
-      const off=events?.on?.('change',props=>{
-        if(props.accounts && !props.accounts.some(a=>a.address===account.address))changed(null);
-      });
-      const unregister=getWallets().on('unregister',(...removed)=>{if(removed.includes(wallet))changed(null);});
-      return ()=>{off?.();unregister();};
-    },async sign(message){
-      if(!wallet.accounts.some(a=>a.address===account.address))throw Error('The wallet account changed. Reconnect.');
-      const [result]=await sign.signMessage!({account,message});
-      if(!result || result.signedMessage.length!==message.length || !result.signedMessage.every((b,i)=>b===message[i]))
-        throw Error('The wallet changed the sign-in message.');
-      return result.signature;
-    }}));
+    return eligible.map((account):Connection=>{
+      const address=account.address;
+      const selected=()=>account.address===address && wallet.accounts.some(a=>a.address===address);
+      return {address,watch(changed){
+        const events=wallet.features['standard:events'] as {on?:(event:'change',listener:(props:{accounts?:readonly Account[]})=>void)=>()=>void}|undefined;
+        const off=events?.on?.('change',props=>{
+          if(props.accounts && !props.accounts.some(a=>a.address===address))changed(null);
+        });
+        const unregister=getWallets().on('unregister',(...removed)=>{if(removed.includes(wallet))changed(null);});
+        return ()=>{off?.();unregister();};
+      },async sign(message){
+        if(!selected())throw Error('The wallet account changed. Reconnect.');
+        // Keep the reviewed bytes separate even when a provider edits its input in place.
+        const results=await sign.signMessage!({account,message:message.slice()});
+        const [result]=results;
+        if(!selected() || results.length!==1 || !(result?.signedMessage instanceof Uint8Array)
+          || result.signedMessage.length!==message.length || !result.signedMessage.every((b,i)=>b===message[i]))
+          throw Error('The wallet changed the sign-in message.');
+        return result.signature;
+      }};
+    });
   }};
 }
 export function discoverWallets():Adapter[]{
@@ -54,7 +62,11 @@ export function discoverWallets():Adapter[]{
         return ()=>{injected.removeListener?.('accountChanged',account);injected.removeListener?.('disconnect',disconnect);};
       },async sign(bytes){
         if(injected.publicKey?.toString()!==address)throw Error('The wallet account changed. Reconnect.');
-        return (await injected.signMessage(bytes,'utf8')).signature;
+        const input=bytes.slice();
+        const result=await injected.signMessage(input,'utf8');
+        if(injected.publicKey?.toString()!==address || input.length!==bytes.length || !input.every((b,i)=>b===bytes[i]))
+          throw Error('The wallet account or message changed. Reconnect.');
+        return result.signature;
       }}];
     }});
   }
@@ -66,20 +78,21 @@ export function onWalletsChanged(update:()=>void){
   return ()=>off.forEach(unsubscribe=>unsubscribe());
 }
 export function checkChallenge(challenge:Challenge,address:string,origin:string,now=Date.now()){
-  const lines=challenge.message.split('\n');
-  if(lines.length!==7 || lines[0]!==origin+' requests a 10X.MEME wallet signature.'
-    || lines[1]!=='Action: Sign in to the local preview'||lines[2]!=='Chain: solana'||lines[3]!=='Wallet: '+address
-    || !/^[\w-]{43}$/.test(challenge.nonce)||lines[4]!=='Nonce: '+challenge.nonce||!lines[5].startsWith('Issued: ')
-    || lines[6]!=='Expires: '+challenge.expiresAt || !(Date.parse(challenge.expiresAt)>now)){
+  // Both preview issuers use one canonical five-minute UTC interval. Rebuild
+  // all seven lines so the server cannot add free text to a reviewed field.
+  if(typeof address!=='string')throw Error('Invalid address.');
+  decode58(address,32);
+  const {expiresAt,nonce,message}=challenge;
+  const expires=Date.parse(expiresAt),issued=expires-300_000;
+  if(typeof nonce!=='string' || !/^[\w-]{43}$/.test(nonce) || !(issued<=now && now<expires)
+    || expiresAt!==new Date(expires).toISOString()
+    || message!==[origin+' requests a 10X.MEME wallet signature.','Action: Sign in to the local preview',
+      'Chain: solana','Wallet: '+address,'Nonce: '+nonce,'Issued: '+new Date(issued).toISOString(),
+      'Expires: '+expiresAt].join('\n')){
     throw Error('This sign-in message is invalid or expired. Reconnect your wallet.');
   }
 }
 export function signature58(bytes:Uint8Array){
   if(!(bytes instanceof Uint8Array)||bytes.length!==64)throw Error('The wallet returned an invalid signature.');
-  const alphabet='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
-  let leading=0,n=0n,result='';
-  while(leading<bytes.length && bytes[leading]===0)leading++;
-  for(const b of bytes)n=n*256n+BigInt(b);
-  while(n){result=alphabet[Number(n%58n)]+result;n/=58n;}
-  return '1'.repeat(leading)+result;
+  return encode58(bytes);
 }

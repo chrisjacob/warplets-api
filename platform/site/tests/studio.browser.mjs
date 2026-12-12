@@ -4,12 +4,12 @@ import { once } from 'node:events';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { generateKeyPairSync, sign } from 'node:crypto';
+import { generateKeyPairSync } from 'node:crypto';
 import { chromium } from 'playwright-core';
 import { createStudio } from '../../studio/server.mjs';
 import { encode58 } from '../../server/base58.mjs';
 
-test('studio responsive routes, quote controls, eligibility and message-only authentication',async t=>{
+test('studio responsive routes, quote controls and public eligibility without wallet discovery',async t=>{
   const server=createStudio({accessFile:null});
   server.listen(0,'127.0.0.1');
   await once(server,'listening');
@@ -21,7 +21,7 @@ test('studio responsive routes, quote controls, eligibility and message-only aut
     {executablePath:process.env.BROWSER_EXE,headless:true}:{channel:'chrome',headless:true});
   t.after(()=>browser.close());
   const errors=[];
-  const {publicKey,privateKey}=generateKeyPairSync('ed25519');
+  const {publicKey}=generateKeyPairSync('ed25519');
   const wallet=encode58(publicKey.export({type:'spki',format:'der'}).subarray(-32));
   for (const width of [320,390,768,1024,1440]) {
     const context=await browser.newContext({viewport:{width,height:width<600?844:950}});
@@ -30,7 +30,7 @@ test('studio responsive routes, quote controls, eligibility and message-only aut
     page.on('pageerror',e=>errors.push(e.message));
     page.on('request',request=>{
       const url=new URL(request.url());
-      if(url.origin!==origin||url.href.includes(wallet))errors.push(url.pathname);
+      if(url.origin!==origin||url.href.includes(wallet)||/\/wallet-adapters-|\/api\/v1\/auth\//.test(url.pathname))errors.push(url.pathname);
     });
     page.on('console',msg=>{if(/Content Security Policy/i.test(msg.text()))errors.push(msg.text());});
     for(const route of ['/','/memes','/cards','/stake','/earn','/eligibility']) {
@@ -411,9 +411,9 @@ test('studio responsive routes, quote controls, eligibility and message-only aut
         await page.getByLabel(/Use demo@example.com/).check();
         await consent.click();
         await page.getByText(/Demo request recorded/).waitFor();
-        await page.getByRole('button',{name:'Connect wallet'}).click();
-        await page.getByText(/No compatible wallet/).waitFor();
-        await page.keyboard.press('Escape');
+        assert.equal(await page.getByRole('button',{name:'My holder rank'}).count(),0);
+        await page.getByRole('link',{name:'Check address'}).click();
+        await page.waitForFunction(()=>document.activeElement?.id==='address');
       }
     }
     if(width===390){
@@ -423,30 +423,8 @@ test('studio responsive routes, quote controls, eligibility and message-only aut
       await page.getByText('Inspect this reserve →').click();
       await page.locator('#history-launch').waitFor();
       assert.equal(await page.locator('#history-launch').inputValue(),'11');
-      await page.goto(origin+'/eligibility');
-      await page.exposeFunction('signFixture',bytes=>{
-        const data=Buffer.from(bytes);
-        assert.ok(data.toString().startsWith(origin+' requests a 10X.MEME wallet signature.\nAction: Sign in to the local preview\n'));
-        return Array.from(sign(null,data,privateKey));
-      });
-      await page.addInitScript(address=>{
-        const publicKey={toString:()=>address};
-        window.solana={publicKey,connect:async()=>({publicKey}),signMessage:async bytes=>({
-          signature:new Uint8Array(await window.signFixture([...bytes])),
-        })};
-      },wallet);
-      await page.reload();
-      await page.getByRole('button',{name:'Connect wallet'}).click();
-      await page.getByRole('button',{name:'Solana wallet',exact:true}).click();
-      await page.getByText(wallet,{exact:true}).click();
-      await page.getByText('Sign message',{exact:true}).click();
-      const short=wallet.slice(0,5)+'…'+wallet.slice(-5);
-      await page.getByText('Use '+short,{exact:true}).click();
-      assert.equal(await page.locator('#address').inputValue(),wallet);
-      await page.reload();
-      await page.getByText(short,{exact:true}).click();
-      await page.getByText('Sign out',{exact:true}).click();
-      await page.getByRole('button',{name:'Connect wallet'}).waitFor();
+      await page.getByRole('link',{name:'Check address'}).click();
+      await page.locator('#address').waitFor();
       assert.equal(await page.locator('#address').inputValue(),'');
     }
     await context.close();
@@ -538,7 +516,7 @@ test('mobile deep links land on their requested examples and a missing simulator
   await error.filter({hasText:/launch simulator is unavailable/}).waitFor();
   await page.locator('#history-launch').waitFor();
   assert.equal(await page.locator('nav a').count(),5);
-  await page.getByRole('button',{name:'Connect wallet'}).waitFor();
+  await page.getByRole('link',{name:'Check address'}).waitFor();
   unavailable=false;
   await error.getByRole('button',{name:'Reload page'}).click();
   await page.locator('#presale h3').waitFor();

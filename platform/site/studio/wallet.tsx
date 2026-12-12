@@ -1,26 +1,28 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { checkChallenge, discoverWallets, onWalletsChanged, signature58,
-  type Adapter, type Connection } from '../src/wallet-adapters';
+import type { Adapter, Connection } from '../src/wallet-adapters';
+import { decode58 } from '../../server/base58.mjs';
 import { AnnouncementDemo } from './announcements';
 import type { Challenge } from '../../contracts/client.mjs';
 
 export const short = (s:string) => s.slice(0,5)+'…'+s.slice(-5);
-async function api<T>(path:string, data?:unknown):Promise<T> {
+async function api<T>(path:string, data?:unknown, credentials:RequestCredentials='same-origin'):Promise<T> {
   const response = await fetch('/api/'+path, {
-    method:data===undefined?'GET':'POST', cache:'no-store', redirect:'error',
+    credentials, method:data===undefined?'GET':'POST', cache:'no-store', redirect:'error',
     headers:data===undefined?{}:{'Content-Type':'application/json'},
     body:JSON.stringify(data), signal:AbortSignal.timeout(8000),
   });
   if (!response.ok) throw Error(String(response.status));
   return response.json();
 }
-type Review = { connection:Connection; challenge:Challenge };
+type Providers=typeof import('../src/wallet-adapters');
+type Review = { connection:Connection; challenge:Challenge; providers:Providers };
 type Session = {wallet:string;revision:string;expiresAt:number};
 const sessionChanged='studio:session-changed';
 const pendingExit='studio:pending-sign-out';
 
-export function Wallet({wallet, setWallet}:{wallet:string|null;setWallet:(s:string|null)=>void}) {
+export function Wallet({wallet, setWallet, canRank}:{wallet:string|null;setWallet:(s:string|null)=>void;canRank:boolean}) {
   const dialog=useRef<HTMLDialogElement>(null);
+  const [providers,setProviders]=useState<Providers|null>(null);
   const [adapters,setAdapters]=useState<Adapter[]>([]);
   const [accounts,setAccounts]=useState<Connection[]>([]);
   const [review,setReview]=useState<Review|null>(null);
@@ -54,6 +56,7 @@ export function Wallet({wallet, setWallet}:{wallet:string|null;setWallet:(s:stri
   function showSession(next:Session|null) {
     reads.current++;
     window.clearTimeout(expiry.current);
+    setProviders(null);setAdapters([]);
     active.current=next;
     setWallet(next?.wallet??null);
     if(next) expiry.current=window.setTimeout(invalidate,Math.max(0,next.expiresAt-Date.now()));
@@ -140,15 +143,32 @@ export function Wallet({wallet, setWallet}:{wallet:string|null;setWallet:(s:stri
     window.addEventListener('pageshow',refresh);
     window.addEventListener(sessionChanged,invalidate);
     document.addEventListener('visibilitychange',visible);
-    let stop:undefined|(()=>void);
-    try {stop=onWalletsChanged(()=>setAdapters(discoverWallets()));} catch {setAdapters([]);}
     return ()=>{
       reads.current++;generation.current++;
-      stop?.();off.current?.();window.clearTimeout(expiry.current);channel.current?.close();
+      off.current?.();window.clearTimeout(expiry.current);channel.current?.close();
       window.removeEventListener('focus',refresh);window.removeEventListener('pageshow',refresh);
       window.removeEventListener(sessionChanged,invalidate);document.removeEventListener('visibilitychange',visible);
     };
   },[setWallet]);
+  // Do not load wallet discovery or touch an injected provider during public browsing.
+  useEffect(()=>{
+    if(!providers||wallet||retryExit)return;
+    const update=()=>{
+      try {setAdapters(providers.discoverWallets());} catch {setAdapters([]);}
+    };
+    update();
+    try {return providers.onWalletsChanged(update);} catch {setAdapters([]);}
+  },[providers,wallet,retryExit]);
+  async function discover() {
+    const ticket=generation.current;
+    setBusy(true);setError('');
+    try {
+      const module=await import('../src/wallet-adapters');
+      if(ticket===generation.current)setProviders(module);
+    } catch {
+      if(ticket===generation.current)setError('Wallet sign-in unavailable. You can still check an address.');
+    } finally {if(ticket===generation.current)setBusy(false);}
+  }
   async function connect(adapter:Adapter) {
     reset();setBusy(true);
     const ticket=generation.current;
@@ -159,31 +179,36 @@ export function Wallet({wallet, setWallet}:{wallet:string|null;setWallet:(s:stri
     finally {if(ticket===generation.current)setBusy(false);}
   }
   async function choose(connection:Connection) {
+    if(!providers)return;
     reset();setBusy(true);
     const ticket=generation.current;
     try {
+      if(typeof connection.address!=='string')throw Error('Invalid address');
+      decode58(connection.address,32);
       off.current=connection.watch(address=>{
         if(ticket!==generation.current||address===connection.address)return;
         void logout();
       });
       const challenge=await api<Challenge>('v1/auth/challenges',{wallet:connection.address});
-      checkChallenge(challenge,connection.address,location.origin);
-      if(ticket===generation.current) setReview({connection,challenge});
+      providers.checkChallenge(challenge,connection.address,location.origin);
+      if(ticket===generation.current) setReview({connection,challenge,providers});
     } catch {
       if(ticket===generation.current){reset();setError('Could not prepare a valid sign-in message. Reconnect to retry.');void refresh();}
     }
     finally {if(ticket===generation.current)setBusy(false);}
   }
-  async function sign({connection,challenge}:Review) {
+  async function sign({connection,challenge,providers}:Review) {
     const ticket=generation.current;
     setBusy(true);setError('');
     try {
-      checkChallenge(challenge,connection.address,location.origin);
+      providers.checkChallenge(challenge,connection.address,location.origin);
       const bytes=await connection.sign(new TextEncoder().encode(challenge.message));
       if(ticket!==generation.current)return;
       await write(async()=>{
         if(ticket!==generation.current)return;
-        const result=await api<Session>('v1/auth/verify',{nonce:challenge.nonce,signature:signature58(bytes)});
+        // A wallet prompt or a different tab may have held the session lock past expiry.
+        providers.checkChallenge(challenge,connection.address,location.origin);
+        const result=await api<Session>('v1/auth/verify',{nonce:challenge.nonce,signature:providers.signature58(bytes)});
         if(ticket!==generation.current||result.wallet!==connection.address){
           hideSession(result.revision);
           await revoke(result.revision);
@@ -197,29 +222,37 @@ export function Wallet({wallet, setWallet}:{wallet:string|null;setWallet:(s:stri
   }
   function open() {
     if (!wallet && !retryExit) {
-      reset();
-      try {setAdapters(discoverWallets());} catch {setAdapters([]);}
+      reset();setProviders(null);setAdapters([]);
     }
     dialog.current?.showModal();
   }
   function close() {
-    if (!wallet) reset();
+    if (!wallet) {reset();setProviders(null);setAdapters([]);}
     dialog.current?.close();
     void refresh();
   }
   return <>
-    <button onClick={open} disabled={writing} className="wallet"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="6" width="18" height="15" rx="3"/><path d="M4 7V5l12-3v4M21 11h-6v5h6"/></svg>{writing?'Please wait…':retryExit?'Retry sign-out':wallet?short(wallet):'Connect wallet'}</button>
+    {!wallet&&!retryExit&&!canRank&&!writing?
+      <a className="wallet" href={location.pathname==='/eligibility'?'#address':'/eligibility'}>Check address</a>:
+    <button onClick={open} disabled={writing} className="wallet"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="6" width="18" height="15" rx="3"/><path d="M4 7V5l12-3v4M21 11h-6v5h6"/></svg>{writing?'Please wait…':retryExit?'Retry sign-out':wallet?short(wallet):'My holder rank'}</button>}
     <dialog ref={dialog} onCancel={close} aria-labelledby="wallet-heading">
       <button className="close" aria-label="Close wallet" onClick={close}>×</button>
-      <h2 id="wallet-heading">{retryExit?'Sign out':wallet?'Signed in':'Connect wallet'}</h2>
+      <h2 id="wallet-heading">{retryExit?'Sign out':wallet?'Signed in':review?'Review message':'My holder rank'}</h2>
       {retryExit?<><p role="alert">Sign-out could not be confirmed. Retry closes only the earlier session. A newer sign-in in another tab stays active.</p>
         <button className="action" disabled={writing} onClick={logout}>Retry sign-out</button></>:
         wallet?<><p className="address">{wallet}</p><button className="action" disabled={busy} onClick={logout}>Sign out</button></>:<>
-        <p>Sign a message with a Solana wallet for this local session. This cannot move funds.</p>
-        {review?<><pre>{review.challenge.message}</pre><button className="action" disabled={busy} onClick={()=>sign(review)}>Sign message</button></>:
+        {review?<><p>Match the site, address and full text in your wallet. Reject any transaction, fee or different message.</p>
+          <pre dir="ltr">{review.challenge.message}</pre>
+          <div className="actions"><button className="action" disabled={busy} onClick={()=>sign(review)}>Sign message</button>
+            <button className="text" onClick={close}>Cancel</button></div></>:<>
+          <p>Sign in only to see your own rank. Choose a test wallet, then review one sign-in message. The local session lasts up to 24 hours.</p>
+          <p className="small">No transaction or fee. Never share a recovery phrase or private key.</p>
+          {!providers?<button className="action" disabled={busy} onClick={discover}>Show wallets</button>:
           accounts.length?accounts.map((a,i)=><button key={i} className="option address" disabled={busy} onClick={()=>choose(a)}>{a.address}</button>):
           adapters.length?adapters.map((a,i)=><button key={i} className="option" disabled={busy} onClick={()=>connect(a)}>{a.name}</button>):
-          <><p>No compatible wallet detected. Open in a browser with a Solana wallet, or check a public address.</p><a className="action" href="/eligibility">Check eligibility</a></>}
+          <p>No compatible wallet detected.</p>}
+          <a className="text" href="#address" onClick={close}>Check an address without signing</a>
+        </>}
         {busy&&<p role="status">Waiting for wallet…</p>}
       </>}
       {error&&<p role="alert">{error}</p>}
@@ -227,7 +260,8 @@ export function Wallet({wallet, setWallet}:{wallet:string|null;setWallet:(s:stri
   </>;
 }
 
-type Eligibility={launchId:string;eligible:boolean|null;version:number};
+type Eligibility={launchId:string;eligible:boolean|null;version:number;source:string;executable:boolean};
+type RankingAvailability={setCanRank:(ready:boolean)=>void};
 type Board={eligibilityLaunchId:string;eligibilityVersion:number;snapshotMs:number|null;snapshotKey:string|null;hasMore:boolean;
   items:{rank:number;addressLabel:string;score:number}[];own:{rank:number;score:number}|null};
 
@@ -252,7 +286,7 @@ function AccessRules() {
   </>;
 }
 
-function HolderRanking({wallet,launchId,onLaunch}:{wallet:string|null;launchId:string;onLaunch:(id:string,v?:number)=>void}) {
+function HolderRanking({wallet,launchId,onLaunch,setCanRank}:RankingAvailability&{wallet:string|null;launchId:string;onLaunch:(id:string,v?:number)=>void}) {
   const [board,setBoard]=useState<(Board&{page:number})|null>(null);
   const [request,setRequest]=useState<{page:number;expectedSnapshot?:string}>({page:0});
   const [stale,setStale]=useState(false);
@@ -265,7 +299,7 @@ function HolderRanking({wallet,launchId,onLaunch}:{wallet:string|null;launchId:s
       setBoard(null);setError('');setStale(true);onLaunch('');
     };
     setLoading(true);
-    api<Board>('studio/holders',{afterRank:page*50,expectedSnapshot,expectedWallet:wallet??undefined})
+    api<Board>('studio/holders',{afterRank:page*50,expectedSnapshot,expectedWallet:wallet??undefined},wallet?'same-origin':'omit')
       .then(data=>{
         if(!current)return;
         if(expectedSnapshot&&data.snapshotKey!==expectedSnapshot)return invalidatePage();
@@ -289,7 +323,10 @@ function HolderRanking({wallet,launchId,onLaunch}:{wallet:string|null;launchId:s
       .finally(()=>{if(current)setLoading(false);});
     return ()=>{current=false;};
   },[wallet,request,onLaunch]);
-  if(stale||(board?.snapshotMs&&launchId&&board.eligibilityLaunchId!==launchId))return <>
+  const outOfDate=stale||Boolean(board?.snapshotMs&&launchId&&board.eligibilityLaunchId!==launchId);
+  const available=Boolean(board?.snapshotMs&&!outOfDate&&!error&&!loading);
+  useEffect(()=>{setCanRank(available);},[setCanRank,available]);
+  if(outOfDate)return <>
     <p className="small" role="status">This ranking page is out of date. Start again from the first page.</p>
     <button className="text" disabled={loading} onClick={()=>{
       setBoard(null);setStale(false);setError('');setRequest({page:0});
@@ -300,21 +337,24 @@ function HolderRanking({wallet,launchId,onLaunch}:{wallet:string|null;launchId:s
     <button className="text" disabled={loading} onClick={()=>setRequest({...request})}>Retry ranking</button>
   </>;
   if(!board?.snapshotMs)return retry;
-  return <details aria-busy={loading}><summary>Holder ranking</summary>
+  return <>
+    {wallet&&!loading&&!error&&<p role="status">{board.own?
+      <>Your rank #{board.own.rank} · {board.own.score} points in the regular snapshot.</>:
+      <>Your connected wallet has no rank in this snapshot.</>} Check list access separately above.</p>}
+    <details aria-busy={loading}><summary>Holder ranking</summary>
     <p className="small">Regular presale snapshot · {new Date(board.snapshotMs).toLocaleString('en-AU',{timeZone:'UTC'})} UTC.
       {board.eligibilityLaunchId==='founding'?' Holder ranking does not grant founding access.':' Check list access separately above.'}</p>
-    {wallet&&!loading&&!error&&(board.own?<p>Your rank #{board.own.rank} · {board.own.score} points</p>:
-      <p>Your connected wallet has no rank in this snapshot. Check its list access separately above.</p>)}
     {board.items.map(row=><p key={row.rank}>#{row.rank} · {row.addressLabel} · {row.score} pts</p>)}
     {retry}
     <div className="actions">
       {board.page>0&&<button className="text" disabled={loading} onClick={()=>setRequest({page:board.page-1,expectedSnapshot:board.snapshotKey??undefined})}>Previous</button>}
       {board.hasMore&&<button className="text" disabled={loading} onClick={()=>setRequest({page:board.page+1,expectedSnapshot:board.snapshotKey??undefined})}>Next</button>}
     </div>
-  </details>;
+    </details>
+  </>;
 }
 
-export function EligibilityPage({wallet}:{wallet:string|null}) {
+export function EligibilityPage({wallet,setCanRank}:RankingAvailability&{wallet:string|null}) {
   const [value,setValue]=useState('');
   const [result,setResult]=useState('');
   const [copy,setCopy]=useState('Copy checker link');
@@ -342,7 +382,15 @@ export function EligibilityPage({wallet}:{wallet:string|null}) {
     const start=list.current;
     setResult('');setBusy(true);
     try {
-      const {eligible,version:v,launchId}=await api<Eligibility>('studio/eligibility',{wallet:value.trim()});
+      const address=value.trim();
+      try {decode58(address,32);} catch {
+        setResult('Enter a valid Solana wallet address. Only public addresses can be checked.');
+        return;
+      }
+      // Check the typed public key in isolation, even during a signed-in session.
+      const {eligible,version:v,launchId,source,executable}=await api<Eligibility>('studio/eligibility',{wallet:address},'omit');
+      if(source!=='local-preview'||executable!==false||typeof launchId!=='string'||!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$/.test(launchId)
+        || !Number.isSafeInteger(v)||v<0||(v===0?eligible!==null:typeof eligible!=='boolean')) throw Error('Unexpected list response');
       if(ticket!==version.current)return;
       if(list.current!==start&&list.current&&(list.current.id!==launchId||list.current.version>v)){
         setResult('Check this address again for the current list.');
@@ -365,20 +413,21 @@ export function EligibilityPage({wallet}:{wallet:string|null}) {
   }
   return <section className="split">
     <div><p className="kicker">{founding?'Founding presale · $10X':'Presale · Local preview'}</p><h1>Check<br/>eligibility<span>.</span></h1>
-      <p className="lead">Check one public Solana address. You can do this without signing in.</p>
+      <p className="lead">Use a public Solana address. No wallet connection, signature or fee required.</p>
       <button className="text address" onClick={share}>{copy} ↗</button></div>
     <div className="box">
       <h2>{founding?'Founding list':'Presale list'}</h2>
       <form onSubmit={lookup}>
         <label htmlFor="address">Public wallet address</label>
-        <input id="address" value={value} onChange={e=>edit(e.target.value)} placeholder="Paste a Solana address" required maxLength={64} autoComplete="off" spellCheck={false}/>
+        <input id="address" aria-describedby="address-hint" value={value} onChange={e=>edit(e.target.value)} placeholder="Paste a Solana address" required autoComplete="off" spellCheck={false}/>
+        <p className="small" id="address-hint">Enter only a public address. Never paste a recovery phrase or secret key.</p>
         {wallet&&<button type="button" className="text" onClick={()=>edit(wallet)}>Use {short(wallet)}</button>}
         <button className="action" disabled={busy||!value.trim()}>{busy?'Checking…':'Check address'}</button>
         <p role="status" className="result">{result}</p>
       </form>
       <p className="small">This preview reads a local test list. Eligibility gives no allocation or purchase commitment. A founding Card does not automatically grant access.</p>
       <AccessRules/>
-      <HolderRanking wallet={wallet} launchId={launchId} onLaunch={onLaunch}/>
+      <HolderRanking wallet={wallet} launchId={launchId} onLaunch={onLaunch} setCanRank={setCanRank}/>
       <AnnouncementDemo/>
     </div>
   </section>;

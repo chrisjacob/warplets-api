@@ -78,6 +78,22 @@ test('Studio build excludes environment values, private modules, optional SDKs a
     },
   });
   assert.ok(result.output.filter(item=>item.type==='chunk').every(item=>!item.code.includes(marker)));
+  const chunks=result.output.filter(item=>item.type==='chunk');
+  const providers=chunks.filter(item=>item.code.includes('wallet-standard:app-ready'));
+  assert.equal(providers.length,1);
+  assert.equal(providers[0].isDynamicEntry,true);
+  assert.ok(!chunks.some(item=>item.imports.includes(providers[0].fileName)));
+  for(const [marker,error] of [
+    ['solana:signAndSendTransaction',/wallet transaction API/],
+    ['solana:signMessage',/optional sign-in module/],
+  ]) {
+    await assert.rejects(compile({
+      name:'studio-signing-canary',
+      transform(code,id) {
+        if(id.endsWith('/main.tsx'))return code+'\nconsole.log('+JSON.stringify(marker)+')';
+      },
+    }),error);
+  }
   // The canaries use only generated text. Neither private files nor an actual
   // provider installation is involved in the deliberately failing builds.
   for (const path of ['../../studio/operators/example.mjs','../node_modules/optional-sdk/index.js']) {

@@ -46,6 +46,15 @@ function browserBoundary(): Plugin {
             this.error('Unexpected Studio browser dependency. Review the import before including it.');
         }
         for (const item of Object.values(bundle)) {
+          // Catch accidental introduction of transaction APIs or eager wallet
+          // discovery. These output checks complement the runtime call tests.
+          if(item.type==='chunk'){
+            if(/sign(?:AndSend|All)?Transaction|send(?:Raw)?Transaction/.test(item.code))
+              this.error('Studio must not include a wallet transaction API.');
+            if(/signMessage|wallet-standard:app-ready/.test(item.code) &&
+                !(item.isDynamicEntry && item.facadeModuleId?.endsWith('/src/wallet-adapters.ts')))
+              this.error('Studio wallet discovery must stay in the optional sign-in module.');
+          }
           if (item.fileName==='index.html') continue;
           if (!/^assets\/[A-Za-z0-9_-]+\.(js|css|webp|ttf|svg)$/.test(item.fileName))
             this.error('Unexpected Studio output file.');
