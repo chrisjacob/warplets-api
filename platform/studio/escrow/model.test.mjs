@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {DAY,RESERVES,SOL} from '../economics.mjs';
 import {U64} from '../settlement/format.mjs';
 import {rehearseEscrow,batchLimit} from './model.mjs';
-import {opensAt,samplePolicy,poolFixture,certificate,verifyAll,replay} from './exercise.mjs';
+import {opensAt,samplePolicy,sampleCard,poolFixture,certificate,verifyAll,replay} from './exercise.mjs';
 
 const founding={founding:true,noticeAt:opensAt+3*DAY};
 const make=(options={})=>rehearseEscrow({...samplePolicy,...options});
@@ -42,14 +42,14 @@ test('immutable sale, distinct permissions, one position across withdrawal and r
   policy.reference.usdMicrosPerSol=1n;
   assert.ok(Object.isFrozen(book.policy.terms));
   assert.equal(book.policy.terms.minRaise,40n*SOL);
-  for(const role of ['admit','earlyClose','advance','transfer','burn','confirmCardCut','atomicOpen','withdraw','deposit'])
+  for(const role of ['admit','earlyClose','advance','transfer','burn','reviseCard','confirmCardCut','atomicOpen','withdraw','deposit'])
     assert.equal(book[role],undefined);
   const holder=lab.admit('first');
   unchanged(book,()=>holder.deposit(0,SOL/10n-1n));
   holder.deposit(0,100n*SOL);
   unchanged(book,()=>holder.deposit(0,SOL));
   unchanged(book,()=>holder.deposit(1,1n));
-  unchanged(book,()=>lab.admit('first','different'));
+  unchanged(book,()=>lab.admit('first','different',sampleCard));
   unchanged(book,()=>holder.withdraw(1,100n*SOL-1n));
   holder.withdraw(1,100n*SOL);
   assert.equal(book.summary().qualified,0);
@@ -70,14 +70,14 @@ test('immutable sale, distinct permissions, one position across withdrawal and r
 
 test('a full withdrawal keeps the funded Card spent and retains a zero position',()=>{
   const lab=make(),book=lab.public;
-  const alice=lab.admit('alice','original');
+  const alice=lab.admit('alice','original',sampleCard);
   alice.deposit(0,SOL);
   lab.transfer('original','alice','bob');
   assert.equal(book.summary().qualified,0);
   unchanged(book,()=>alice.deposit(1,SOL));
   alice.withdraw(1,SOL);
-  unchanged(book,()=>lab.admit('bob','original'));
-  unchanged(book,()=>lab.admit('alice','substitute'));
+  unchanged(book,()=>lab.admit('bob','original',sampleCard));
+  unchanged(book,()=>lab.admit('alice','substitute',sampleCard));
   assert.equal(book.position(0).committed,0n);
   assert.equal(book.summary().positions,1);
   lab.advance(book.policy.deadline);
@@ -86,11 +86,11 @@ test('a full withdrawal keeps the funded Card spent and retains a zero position'
 
 test('unused Card transfers release the place but leave old funding handles inert',()=>{
   const lab=make(),book=lab.public;
-  const old=lab.admit('alice','asset');
+  const old=lab.admit('alice','asset',sampleCard);
   lab.transfer('asset','alice','bob');
-  unchanged(book,()=>lab.admit('other','asset'));
+  unchanged(book,()=>lab.admit('other','asset',sampleCard));
   lab.transfer('asset','bob','carol');
-  const current=lab.admit('carol','asset');
+  const current=lab.admit('carol','asset',sampleCard);
   unchanged(book,()=>old.deposit(0,SOL));
   current.deposit(0,SOL);
   assert.equal(book.position(0).wallet,'carol');
@@ -99,19 +99,19 @@ test('unused Card transfers release the place but leave old funding handles iner
   unchanged(book,()=>old.deposit(0,SOL));
   assert.equal(book.summary().qualified,0);
   lab.advance(book.policy.deadline);
-  lab.confirmCardCut({saleId:'regular',closedAt:book.policy.deadline,asset:'asset',wallet:'carol',owner:'alice',changes:1});
+  lab.confirmCardCut({saleId:'regular',closedAt:book.policy.deadline,card:sampleCard,asset:'asset',wallet:'carol',owner:'alice',changes:1});
   assert.equal(book.collect('carol').quote,SOL);
 });
 
 test('unresolved reacquisition holds settlement and cannot block expiry refunds',()=>{
   const lab=make(),book=lab.public;
   fill(lab,40);
-  lab.admit('used','asset').deposit(0,SOL);
+  lab.admit('used','asset',sampleCard).deposit(0,SOL);
   lab.transfer('asset','used','next');
   lab.transfer('asset','next','used');
   assert.equal(book.summary().unresolved,1);
   lab.advance(book.policy.deadline);
-  const cut={saleId:'regular',closedAt:book.policy.deadline,asset:'asset',wallet:'used',owner:'used'};
+  const cut={saleId:'regular',closedAt:book.policy.deadline,card:sampleCard,asset:'asset',wallet:'used',owner:'used'};
   unchanged(book,()=>lab.confirmCardCut({...cut,changes:0}));
   lab.confirmCardCut({...cut,changes:2});
   assert.equal(book.summary().phase,'hold');
@@ -124,7 +124,7 @@ test('unresolved reacquisition holds settlement and cannot block expiry refunds'
 test('early founding close requires the notice, live capacity and funded count at the exact cut',()=>{
   const lab=make(founding),book=lab.public;
   const owners=fill(lab,40,i=>i<39?100n*SOL:2n*SOL);
-  unchanged(book,()=>lab.admit('unvetted','asset'));
+  unchanged(book,()=>lab.admit('unvetted','asset',sampleCard));
   lab.advance(founding.noticeAt-1);
   unchanged(book,()=>lab.earlyClose());
   owners[39].withdraw(1,SOL+1n);
@@ -268,14 +268,14 @@ test('u64 aggregate overflow and invalid changes leave both wallet and sums unto
 test('each funded Card needs separate evidence at close before any proposal can be verified',()=>{
   const lab=make(),book=lab.public,{saleId,deadline:closedAt}=book.policy;
   fill(lab,38);
-  const a=lab.admit('alice','one'),b=lab.admit('bob','two');
+  const a=lab.admit('alice','one',sampleCard),b=lab.admit('bob','two',sampleCard);
   a.deposit(0,SOL);
   a.withdraw(1,SOL);
   assert.equal(book.summary().pendingCards,0);
   a.deposit(2,SOL);
   b.deposit(0,SOL);
-  lab.admit('unused','empty');
-  const one={saleId,closedAt,asset:'one',wallet:'alice',owner:'alice',changes:0};
+  lab.admit('unused','empty',sampleCard);
+  const one={saleId,closedAt,card:sampleCard,asset:'one',wallet:'alice',owner:'alice',changes:0};
   const two={...one,asset:'two',wallet:'bob',owner:'bob'};
   unchanged(book,()=>lab.confirmCardCut(one));
   lab.advance(closedAt);
@@ -303,9 +303,9 @@ test('a missing or conflicting Card observation cannot strand any principal at e
   for(const partial of [true,false]){
     const lab=make(),book=lab.public,{saleId,deadline:closedAt}=book.policy;
     fill(lab,39);
-    lab.admit('alice','one').deposit(0,2n*SOL);
-    lab.admit('bob','two').deposit(0,SOL);
-    const one={saleId,closedAt,asset:'one',wallet:'alice',owner:'alice',changes:0};
+    lab.admit('alice','one',sampleCard).deposit(0,2n*SOL);
+    lab.admit('bob','two',sampleCard).deposit(0,SOL);
+    const one={saleId,closedAt,card:sampleCard,asset:'one',wallet:'alice',owner:'alice',changes:0};
     const two={...one,asset:'two',wallet:'bob',owner:'bob'};
     lab.advance(closedAt);
     if(partial)lab.confirmCardCut(one);
@@ -330,27 +330,111 @@ test('a missing or conflicting Card observation cannot strand any principal at e
 test('a burn ends the Card route without disabling withdrawal or recycling the Card',()=>{
   const lab=make(),book=lab.public,{saleId,deadline:closedAt}=book.policy;
   fill(lab,39);
-  const alice=lab.admit('alice','one');
+  const alice=lab.admit('alice','one',sampleCard);
   alice.deposit(0,2n*SOL);
   lab.advance(closedAt-1);
   unchanged(book,()=>lab.burn('one','unknown'));
   lab.burn('one','alice');
   unchanged(book,()=>alice.deposit(1,SOL));
-  unchanged(book,()=>lab.admit('bob','one'));
+  unchanged(book,()=>lab.admit('bob','one',sampleCard));
   unchanged(book,()=>lab.transfer('one','alice','bob'));
   unchanged(book,()=>lab.burn('one','alice'));
   alice.withdraw(1,SOL);
   assert.equal(book.summary().qualified,39);
   lab.advance(closedAt);
-  const record={saleId,closedAt,wallet:'alice',asset:'one',owner:null,changes:1};
+  const record={saleId,closedAt,wallet:'alice',asset:'one',card:null,owner:null,changes:1};
   unchanged(book,()=>lab.confirmCardCut({...record,owner:'alice'}));
   lab.confirmCardCut(record);
   assert.equal(book.summary().phase,'refunding');
   assert.equal(book.collect('alice').quote,SOL);
   assert.equal(book.collect('alice').quote,0n);
-  const unused=make(),prior=unused.admit('alice','one');
+  const unused=make(),prior=unused.admit('alice','one',sampleCard);
   unused.burn('one','alice');
   unchanged(unused.public,()=>prior.deposit(0,SOL));
-  unchanged(unused.public,()=>unused.admit('bob','one'));
+  unchanged(unused.public,()=>unused.admit('bob','one',sampleCard));
   assert.equal(unused.public.summary().pendingCards,0);
+});
+
+test('a same-owner Level drop ends access without a transfer and leaves the exit open',()=>{
+  const lab=make(),book=lab.public,{saleId,deadline:closedAt}=book.policy;
+  fill(lab,39);
+  const inactive={...sampleCard,level:1};
+  unchanged(book,()=>lab.admit('buyer','card'));
+  for(const patch of [inactive,{latestIndex:3},{launchIndex:0},{mintedAt:opensAt+1},{mintedAt:null},{level:11}])
+    unchanged(book,()=>lab.admit('buyer','card',{...sampleCard,...patch}));
+  const snapshot={...sampleCard};
+  const holder=lab.admit('buyer','card',snapshot);
+  holder.deposit(0,2n*SOL);
+  snapshot.level=1;
+  assert.equal(book.summary().canClear,true);
+  unchanged(book,()=>lab.reviseCard('card','other',inactive));
+  for(const patch of [{collection:'other'},{launchIndex:2},{mintedAt:opensAt},{latestIndex:1}])
+    unchanged(book,()=>lab.reviseCard('card','buyer',{...inactive,...patch}));
+  lab.reviseCard('card','buyer',inactive);
+  assert.equal(book.summary().qualified,39);
+  unchanged(book,()=>holder.deposit(1,SOL));
+  holder.withdraw(1,SOL);
+  lab.advance(closedAt);
+  const record={saleId,closedAt,wallet:'buyer',asset:'card',owner:'buyer',card:inactive,changes:1};
+  for(const patch of [{level:2},{collection:'other'},{launchIndex:2},{mintedAt:opensAt},{latestIndex:3}])
+    unchanged(book,()=>lab.confirmCardCut({...record,card:{...inactive,...patch}}));
+  lab.confirmCardCut(record);
+  assert.equal(book.summary().phase,'refunding');
+  assert.equal(book.collect('buyer').quote,SOL);
+});
+
+test('mixed launch indices block top-ups and hide counts until each active route is refreshed',()=>{
+  for(const refresh of [true,false]){
+    const lab=make(),book=lab.public,{saleId,deadline:closedAt}=book.policy;
+    fill(lab,38);
+    const prior={...sampleCard,level:3},card={...prior,latestIndex:3};
+    const a=lab.admit('alice','one',prior),b=lab.admit('bob','two',prior);
+    a.deposit(0,SOL);
+    b.deposit(0,2n*SOL);
+    lab.reviseCard('one','alice',card);
+    assert.equal(book.summary().staleCards,1);
+    assert.equal(book.summary().qualified,null);
+    assert.equal(book.summary().canClear,false);
+    unchanged(book,()=>b.deposit(1,SOL));
+    b.withdraw(1,SOL);
+    assert.equal(book.summary().staleCards,1);
+    if(refresh){
+      lab.reviseCard('two','bob',card);
+      assert.equal(book.summary().qualified,40);
+      assert.equal(book.summary().staleCards,0);
+      assert.equal(book.summary().canClear,true);
+    }
+    lab.advance(closedAt);
+    const first={saleId,closedAt,wallet:'alice',owner:'alice',asset:'one',changes:1,card};
+    const second={...first,wallet:'bob',owner:'bob',asset:'two'};
+    lab.confirmCardCut(first);
+    unchanged(book,()=>lab.confirmCardCut({...second,changes:0,card:prior}));
+    if(refresh) {
+      lab.confirmCardCut(second);
+      verifyAll(book);
+      assert.equal(book.summary().accepted,40n*SOL);
+    } else {
+      unchanged(book,()=>lab.confirmCardCut(second));
+      assert.equal(book.summary().phase,'awaiting-cards');
+      lab.advance(book.summary().expiresAt);
+      assert.equal(book.collect('bob').quote,SOL);
+    }
+  }
+});
+
+test('reactivating a spent route cannot silently restore a previously lost place',()=>{
+  const lab=make(),book=lab.public,{saleId,deadline:closedAt}=book.policy;
+  fill(lab,40);
+  const holder=lab.admit('buyer','card',sampleCard);
+  holder.deposit(0,SOL);
+  lab.reviseCard('card','buyer',{...sampleCard,level:1});
+  lab.reviseCard('card','buyer',sampleCard);
+  unchanged(book,()=>holder.deposit(1,SOL));
+  lab.advance(closedAt);
+  const record={saleId,closedAt,wallet:'buyer',asset:'card',owner:'buyer',card:sampleCard,changes:2};
+  unchanged(book,()=>lab.confirmCardCut({...record,changes:0}));
+  lab.confirmCardCut(record);
+  assert.equal(book.summary().phase,'hold');
+  lab.advance(book.summary().expiresAt);
+  assert.equal(book.collect('buyer').quote,SOL);
 });

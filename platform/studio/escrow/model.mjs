@@ -4,6 +4,7 @@
 import {DAY,RESERVES,requireTime,vested} from '../economics.mjs';
 import {fields,integer,requireInput as check} from '../fields.mjs';
 import {openingTerms} from '../presale.mjs';
+import {cardWeight} from '../cards/cards.mjs';
 import {identifier} from '../settlement/format.mjs';
 import {accumulate,allocation,begin,certify,clearsMinimum,coverage,prepare,units} from './certificate.mjs';
 
@@ -41,9 +42,13 @@ export function rehearseEscrow(config) {
   const byWallet=new Map(),byCard=new Map(),positions=[];
   let now=opensAt,phase='open',closedAt=null,launchAt=null,proof=null;
   let capacity={count:0,low:0n,high:0n},unresolved=0;
-  let pendingCards=0;
+  let pendingCards=0,latestIndex=0,liveCards=0,currentCards=0;
+  function observeIndex(index) {
+    if(index>latestIndex)currentCards=0;
+    latestIndex=index;
+  }
   let principal=0n,held=0n,paidToPool=0n,returned=0n,distributed=0n;
-  const clears=()=>!unresolved&&clearsMinimum(capacity,terms);
+  const clears=()=>liveCards===currentCards&&!unresolved&&clearsMinimum(capacity,terms);
   const expires=()=>Math.max(closedAt??deadline,policy.earliestActivation)+graceSeconds;
   function ensureOpen() {
     check(phase==='open'&&now<deadline,'Window closed');
@@ -53,38 +58,65 @@ export function rehearseEscrow(config) {
     check(p?.index!==undefined,'Unknown position');
     return p;
   }
-  function update(p,balance,eligible,ambiguous) {
+  function update(p,balance,eligible,ambiguous,index=p.currentIndex) {
     const before=coverage(p.committed,p.eligible,terms);
     const after=coverage(balance,eligible,terms);
     const next=units(principal+balance-p.committed);
     capacity={count:capacity.count+after.count-before.count,low:capacity.low+after.low-before.low,
       high:capacity.high+after.high-before.high};
     unresolved+=Number(ambiguous&&balance>0n)-Number(p.ambiguous&&p.committed>0n);
-    if(p.asset!==null)pendingCards+=Number(balance>0n)-Number(p.committed>0n);
+    if(p.asset!==null) {
+      const wasLive=p.eligible&&p.committed>0n,isLive=eligible&&balance>0n;
+      pendingCards+=Number(balance>0n)-Number(p.committed>0n);
+      liveCards+=Number(isLive)-Number(wasLive);
+      currentCards+=Number(isLive&&index===latestIndex)-Number(wasLive&&p.currentIndex===latestIndex);
+      p.currentIndex=index;
+    }
     p.committed=balance;
     p.eligible=eligible;
     p.ambiguous=ambiguous;
     held=principal=next;
   }
 
+  // Privileged fixtures represent an already verified Card in a recognized
+  // collection. Preserve its anchors on every observation, including moves.
+  const cardFields=['collection','launchIndex','mintedAt','level','latestIndex'];
+  function cardState(snapshot,previous) {
+    const card=structuredClone(snapshot);
+    fields(card,cardFields);
+    identifier(card.collection);
+    integer(card.latestIndex,Math.max(1,latestIndex));
+    integer(card.launchIndex,1,card.latestIndex);
+    integer(card.mintedAt,1,now);
+    integer(card.level,1,10);
+    if(previous)check(card.collection===previous.collection&&card.launchIndex===previous.launchIndex&&
+      card.mintedAt===previous.mintedAt,'Card anchor changed');
+    return card;
+  }
+
   // A position ordinal is assigned exactly once, on first funding. Retain it
   // after full withdrawal. A wallet's original access route cannot be swapped.
-  function admit(wallet,asset=null) {
+  function admit(wallet,asset=null,evidence=null) {
     ensureOpen();
     check(!byWallet.has(identifier(wallet)),'Already admitted');
+    let card;
     if(asset!==null) {
       const prior=byCard.get(identifier(asset));
       check(!policy.founding&&(!prior||(!prior.p&&prior.owner===wallet)),'Unavailable Card');
-    }
-    const p={wallet,asset,changes:0,checked:false,committed:0n,eligible:true,ambiguous:false,sequence:0,paid:0n,claimed:0n};
+      card=cardState(evidence,prior?.card);
+      check(cardWeight(card,card.latestIndex,now)>0,'Inactive Card');
+      observeIndex(card.latestIndex);
+    } else check(evidence===null,'Unexpected Card');
+    const p={wallet,asset,currentIndex:latestIndex,changes:0,checked:false,committed:0n,eligible:true,ambiguous:false,sequence:0,paid:0n,claimed:0n};
     byWallet.set(wallet,p);
-    if(asset!==null)byCard.set(asset,{p,owner:wallet});
+    if(asset!==null)byCard.set(asset,{p,owner:wallet,card});
     function change(sequence,amount,deposit) {
       ensureOpen();
       check(integer(sequence)===p.sequence,'Stale wallet sequence');
       integer(p.sequence+1,1,0xffff_ffff);
       units(amount,true);
       check(!deposit||p.eligible,'Eligibility lost');
+      if(deposit&&asset!==null)check(byCard.get(asset).card.latestIndex===latestIndex,'Stale Card');
       const next=p.committed+(deposit?amount:-amount);
       check(next===0n||(next>=terms.minCommit&&next<=terms.maxCommit),'Balance outside limits');
       const first=p.index===undefined;
@@ -127,6 +159,27 @@ export function rehearseEscrow(config) {
   const transfer=(asset,from,to)=>ownershipChange(asset,from,identifier(to));
   const burn=(asset,owner)=>ownershipChange(asset,owner,null);
 
+  // A Level change or a later launch can end access without an owner change.
+  // Never silently reinstate a spent route after utility returns.
+  function reviseCard(asset,owner,evidence) {
+    ensureOpen();
+    const binding=byCard.get(identifier(asset));
+    check(binding&&binding.owner===identifier(owner),'Wrong Card owner');
+    const {p,card:prior}=binding;
+    const card=cardState(evidence,prior);
+    check(card.level!==prior.level||card.latestIndex!==prior.latestIndex,'Unchanged Card');
+    const active=cardWeight(card,card.latestIndex,now)>0;
+    const funded=p&&p.index!==undefined;
+    const changes=funded?integer(p.changes+1,1):0;
+    observeIndex(card.latestIndex);
+    if(p) {
+      const available=active&&p.wallet===owner;
+      update(p,p.committed,available&&(!funded||p.eligible),available&&funded&&!p.eligible,latestIndex);
+      p.changes=changes;
+    }
+    binding.card=card;
+  }
+
   // The lab supplies a hypothetical authenticated observation for one funded
   // Card at the exact cutoff. No public caller can assert that evidence.
   // Changes since funding catch an omitted round trip even when the owner
@@ -134,11 +187,19 @@ export function rehearseEscrow(config) {
   function confirmCardCut(observation) {
     check(phase==='awaiting-cards','Card cutoff not pending');
     const record=structuredClone(observation);
-    fields(record,['saleId','closedAt','asset','wallet','owner','changes']);
+    fields(record,['saleId','closedAt','asset','wallet','owner','changes','card']);
     const binding=byCard.get(identifier(record.asset)),p=binding?.p;
     check(record.saleId===policy.saleId&&record.closedAt===closedAt&&p&&p.committed>0n&&
       !p.checked&&p.wallet===record.wallet&&binding.owner===record.owner&&p.changes===record.changes,
       'Invalid Card cutoff');
+    if(binding.owner===null)check(record.card===null,'Expected burn evidence');
+    else {
+      const card=cardState(record.card,binding.card);
+      check(card.latestIndex===latestIndex&&card.latestIndex===binding.card.latestIndex&&
+        card.level===binding.card.level,'Stale Card cutoff');
+      const active=cardWeight(card,latestIndex,closedAt)>0;
+      check(!p.eligible||(active&&p.wallet===record.owner),'Inactive Card at cutoff');
+    }
     p.checked=true;
     pendingCards--;
     if(!pendingCards)phase=settledPhase();
@@ -240,13 +301,14 @@ export function rehearseEscrow(config) {
   }
   function summary() {
     return Object.freeze({phase,now,closedAt,launchAt,expiresAt:expires(),positions:positions.length,
-      qualified:capacity.count,unresolved,pendingCards,canClear:phase==='open'&&clears(),principal,held,paidToPool,returned,distributed,
+      qualified:liveCards===currentCards?capacity.count:null,unresolved,pendingCards,latestIndex,
+      staleCards:liveCards-currentCards,canClear:phase==='open'&&clears(),principal,held,paidToPool,returned,distributed,
       accepted:proof?.accepted??0n,...scope});
   }
   return Object.freeze({
     public:Object.freeze({policy,summary,position,proposeCheck,collect,
       allocation:wallet=>amounts(lookup(wallet))}),
     // Distinct, trusted roles in the local lab. No external callbacks.
-    advance,admit,transfer,burn,confirmCardCut,earlyClose:()=>seal(true),atomicOpen,
+    advance,admit,transfer,burn,reviseCard,confirmCardCut,earlyClose:()=>seal(true),atomicOpen,
   });
 }

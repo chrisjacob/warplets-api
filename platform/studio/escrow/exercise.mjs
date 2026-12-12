@@ -8,6 +8,8 @@ import {propose} from './propose.mjs';
 import {batchLimit,rehearseEscrow} from './model.mjs';
 
 export const opensAt=1_700_000_000;
+// Illustrative prior collection. The VM supplies transfer timing only.
+export const sampleCard=Object.freeze({collection:'previous',launchIndex:1,latestIndex:2,mintedAt:opensAt-1,level:2});
 export const samplePolicy=Object.freeze({saleId:'regular',mint:'testMint',pool:'testPool',
   opensAt,earliestActivation:opensAt+2*DAY,reference:Object.freeze({observedAt:opensAt,usdMicrosPerSol:100_000_000n}),graceSeconds:3600});
 
@@ -40,7 +42,7 @@ function exercise(name,rows) {
   const {deadline}=book.policy;
   const participants=new Map();
   for(const [,wallet,gross,,eligible] of rows.toReversed()) {
-    const buyer=lab.admit(wallet,eligible==='1'?null:'boundCard');
+    const buyer=eligible==='1'?lab.admit(wallet):lab.admit(wallet,'boundCard',sampleCard);
     buyer.deposit(0,BigInt(gross));
     participants.set(wallet,buyer);
   }
@@ -52,7 +54,7 @@ function exercise(name,rows) {
   lab.advance(deadline);
   for(const [,wallet,,,eligible] of rows)if(eligible==='0') {
     assert.equal(book.summary().phase,'awaiting-cards');
-    lab.confirmCardCut({saleId:name,closedAt:deadline,asset:'boundCard',wallet,owner:'newHolder',changes:1});
+    lab.confirmCardCut({saleId:name,closedAt:deadline,asset:'boundCard',wallet,owner:'newHolder',card:sampleCard,changes:1});
   }
   const success=book.summary().phase==='frozen';
   let pages=0;

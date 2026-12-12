@@ -16,7 +16,7 @@ Market, ROOT, GROSS, MINTED, OPEN, END, mint_card = (
 def experiment(sdk):
     market = Market(sdk, GROSS, setup_at=MINTED-1)
     vm = market.vm
-    asset, _, successor, instructions = mint_card(market)
+    asset, collection, successor, instructions = mint_card(market)
     original = vm.get_account(asset)
     buyer = market.buyers[40]
     assert original.data[1:33] == bytes(buyer)
@@ -48,10 +48,11 @@ def experiment(sdk):
     late = vm.get_account(asset)
     assert early == late and late.owner == original.owner
     # Never export the signature or key material. Only pass the observed public
-    # owner labels and relative timing to the arithmetic rehearsal.
+    # owner labels, public Card and collection, and timing to the model.
     labels = {bytes(buyer): "original", bytes(successor): "successor"}
     snapshots = [labels[account.data[1:33]] for account in (original, early, late)]
-    payload = dict(entered=snapshots[0], before=snapshots[1], after=snapshots[2], opensAt=OPEN, deadline=END)
+    payload = dict(entered=snapshots[0], before=snapshots[1], after=snapshots[2], opensAt=OPEN, deadline=END,
+                   asset=str(asset), collection=str(collection), mintedAt=MINTED)
     answer = json.loads(check_output(["node", "--no-addons", "card-cut.mjs"], cwd=HERE,
                                     input=json.dumps(payload).encode()))
     assert answer == {"early": "0", "late": "40000000000", "executable": False}
