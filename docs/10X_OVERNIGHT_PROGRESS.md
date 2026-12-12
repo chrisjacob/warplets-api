@@ -106,3 +106,7 @@ Shared journal 4b715a32 verified on origin. [Private instructions](../platform/s
 ## Full collection proofs · 01:24
 
 Operators a09e2a73 verified on origin. [Batch evidence](../platform/studio/claims/batch/README.md). `node --no-addons --test platform/studio/claims/batch/batch.probe.mjs` passed 6/6. Two 1,000-leaf distributions and 2,001 synthetic payouts reconciled to 689,114,278,089 token atoms including old and new owner payments. Fresh distribution counters remain distinct even for identical roots. JS projection with a fixed trusted roster only. Signature testing is limited to the separate single-Card VM experiment. Next fee decisions.
+
+## Fee decision evidence · 01:25
+
+Batch 1f4ec16f verified on origin. [Fee comparison](../platform/studio/meteora/schedule/README.md). `node --no-addons --test platform/studio/meteora/schedule/schedules.probe.mjs` passed 3/3. Repeated `-I platform/studio/meteora/schedule/compare.py` using the isolated Python and pinned VM. 31 configurations and 1,752 local swaps with both directions, locked claims, compounding and dilution. The most frequent exact endpoint solution has ten nine-second intervals and still charges 9.9% at second 89. The closest tested one-second schedule ending at exactly 1% starts at 89.999992%. No change selected. No real trades. Account 10% used. Next make multi-collection reward history and Card choices inspectable in a local scenario.
