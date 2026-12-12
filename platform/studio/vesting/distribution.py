@@ -71,7 +71,7 @@ def send(vm, ixs, payer, signers, failure=None):
 
 
 class Distribution:
-    def __init__(self, vm, admin_keypair, mint_pubkey, beneficiary_keypairs, plan, expected_supply):
+    def __init__(self, vm, admin_keypair, mint_pubkey, beneficiary_keypairs, plan, expected_supply, *, seed_key=None):
         self.vm, self.admin, self.mint = vm, admin_keypair.pubkey(), mint_pubkey
         self.expected_supply = expected_supply
         self.start, self.end, self.total = plan["start"], plan["end"], int(plan["total"])
@@ -98,8 +98,9 @@ class Distribution:
         self.initial = self.amount(self.admin)
         assert self.initial >= self.total
         pin_programs(vm)
-        seed = Keypair()
+        seed = Keypair() if seed_key is None else seed_key
         self.seed = seed.pubkey()
+        assert self.seed not in (self.admin, self.mint) and self.seed not in self.leaves
         self._signers = {key.pubkey(): key for key in [admin_keypair, seed, *pairs]}
         self.dist, self.bump = pda(b"merkle_distribution", self.mint, self.admin, self.seed)
         self.vault = ata(self.mint, self.dist)
@@ -125,14 +126,17 @@ class Distribution:
         assert token.mint == self.mint and token.owner == wallet_pubkey and token.delegate is None
         return token.amount
 
-    def fund(self, deposit, failure=None):
+    def funding_instruction(self, deposit):
         assert self.amount(self.admin) == self.initial
         assert self.vm.get_account(self.dist) is None and self.vm.get_account(self.vault) is None
         data = pack("<BBBQ", 5, self.bump, 0, deposit) + self.root + pack("<Qq", self.total, CLAWBACK)
-        ix = Instruction(PROGRAM, data, [
+        return Instruction(PROGRAM, data, [
             meta(self.admin, True, True), meta(self.admin, False, True), meta(self.seed, False, True),
             meta(self.dist, True), meta(self.mint), meta(self.vault, True), meta(ata(self.mint, self.admin), True),
             meta(SYSTEM), meta(TOKEN), meta(ASSOCIATED), *self.events])
+
+    def fund(self, deposit, failure=None):
+        ix = self.funding_instruction(deposit)
         send(self.vm, [ix], self.admin, self._signers, failure)
         self._supply()
         if failure:

@@ -112,3 +112,7 @@ f228e21b verified on origin. [Single-mint cycle](10X_ACTIVATION_EVIDENCE.md#sing
 ### Versioned transactions · 02:55
 
 f51bb30f verified on origin. [V0 exercise](10X_METEORA_REPLAY.md#versioned-withdrawal-initialization-and-lock) repeated the native 40-wallet path twice. Missing, newly extended and altered-pin checks refused lookup. One-lamport shortfall rolled back. At equal budget settings 1,257 legacy bytes became 642 with a signed 21-address frozen table in memory. Vesting still paid before trading. Usage 24%. Next investigate whether funding the vesting distribution can fit in the same VM transaction, and how timing can still diverge.
+
+### All five reserves · 02:59
+
+35d9cbd6 remotely verified with no push workflow or status entries. [Four-signature VM transaction](10X_ACTIVATION_EVIDENCE.md#can-the-transaction-allocate-the-whole-supply) allocated every reserve and locked liquidity in 1,046 bytes. Last-instruction shortfall rolled it all back. Delaying DAMM by 60 seconds still allowed early claims. Repeated `meteora/versioned/reserves.py` with matching and mismatched clocks, `activation/cycle.py` all three branches and `vesting/replay.py` 45 claims. No external transfers, funded devnet deployment or production guarantees. Next correct Card receipt order in same-slot transfer cases, seller history and integrate interactive Stake.

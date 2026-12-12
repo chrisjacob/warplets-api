@@ -30,15 +30,20 @@ class Recorder:
         return result
 
 
-def activate(lab, market, sale_id, funding=None, stop_on_rollback=False):
-    SOL, START = lab["SOL"], lab["START"]
-    market.time(START-10)
-    ops = market.build("pool")
+def endpoint_schedule(ops):
     init = ops["create"][-2]
     curves = json.loads(check_output(["node", "--no-addons", "schedules.mjs"],
                                     cwd=HERE.parent / "meteora" / "schedule",
                                     input=init["data"], text=True, encoding="ascii"))
     init["data"] = next(c["initializer"] for c in curves if c["name"] == "exact-10")
+    return ops
+
+
+def activate(lab, market, sale_id, funding=None, stop_on_rollback=False):
+    SOL, START = lab["SOL"], lab["START"]
+    market.time(START-10)
+    ops = endpoint_schedule(market.build("pool"))
+    init = ops["create"][-2]
     vm = market.vm = Recorder(market.vm)
     expected = dict(saleId=sale_id, at=START, createdAt=START-10,
                     lpQuote=str(120*SOL), lpTokens=str(lab["ALLOCATION"]),
