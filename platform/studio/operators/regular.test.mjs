@@ -41,6 +41,51 @@ test('three regular round trips conserve net SOL and vest only on activation, in
   }
 });
 
+test('curated-only sale reaches close with explicit zero inventory and zero registrations', t => {
+  const { run, apply, event } = session(t);
+  const zero = { complete: true, emptyAttested: true };
+  const registry = { slot: 1, histories: [], evidence: 'empty-registry' };
+  assert.throws(() => apply('observe', cut(1, [])), /attestation/);
+  assert.throws(() => apply('observe', { ...cut(1, []), ...zero, complete: false }), /Incomplete/);
+  assert.throws(() => apply('observe', { ...cut(1, [card]), ...zero }), /empty array/);
+  apply('observe', { ...cut(1, []), ...zero });
+  assert.throws(() => apply('snapshot', registry), /attestation/);
+  assert.throws(() => apply('snapshot', { ...registry, emptyAttested: true }), /attestation/);
+  assert.throws(() => apply('snapshot', { ...registry, ...zero, complete: false }), /Incomplete/);
+  assert.throws(() => apply('snapshot', { ...registry, ...zero, histories: [history(holder)] }), /empty array/);
+  apply('snapshot', { ...registry, ...zero });
+  assert.equal(run.rank(holder), null);
+  assert.equal(run.admission(owner).eligible, false);
+  const wallets = Array.from({ length: 40 }, (_, i) => label(i + 20));
+  apply('import', { entries: wallets.map(entry) });
+  for (const wallet of wallets) apply('deposit', { wallet, amount: SOL, slot: 1 });
+  assert.throws(() => apply('close', { slot: 1 }, deadline), /observation/);
+  assert.throws(() => apply('observe', cut(2, []), deadline), /attestation/);
+  const last = event('observe', { ...cut(2, []), ...zero }, deadline);
+  const receipt = run.observe(last);
+  apply('close', { slot: 2 }, deadline);
+  assert.equal(run.observe(last), receipt);
+  assert.equal(run.demand().qualifying, 40);
+  assert.equal(run.privateSettlement().accepted, 40n * SOL);
+  assert.equal(run.audit().eligibleCount, 40);
+});
+
+test('an empty opening still permits new mints and can never erase a previously seen asset', t => {
+  const { run, apply } = session(t);
+  apply('observe', { ...cut(1, []), emptyAttested: true });
+  apply('snapshot', { slot: 1, histories: [history(holder)], evidence: 'history' });
+  assert.equal(run.admission(holder).eligible, true);
+  assert.throws(() => apply('observe', cut(2, [card]), start + 1), /historical Card/);
+  const minted = { ...card, mintedAt: start + 1 };
+  apply('observe', cut(2, [minted]), start + 1);
+  apply('deposit', { ...first, slot: 2 }, start + 1);
+  assert.throws(() => apply('observe', { ...cut(3, []), emptyAttested: true }, deadline), /Missing Card/);
+  assert.equal(run.admission(owner).eligible, true);
+  apply('observe', cut(3, [minted]), deadline);
+  apply('close', { slot: 3 }, deadline);
+  assert.equal(run.balance(owner, deadline).refundable, SOL);
+});
+
 test('first funding is atomic with Sale, including failed amount, stale version, and replay', t => {
   const { run, open, apply, event } = session(t);
   open();

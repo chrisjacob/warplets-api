@@ -156,13 +156,26 @@ function review(db, c, context) {
   });
 }
 
+// An empty inventory is a positive statement from the fixture operator.
+// Preserve existing nonempty transcript formats and their receipt hashes.
+function attestedEmpty(c, rows) {
+  requireInput(Array.isArray(rows), 'Missing evidence rows.');
+  if (rows.length) {
+    requireInput(!Object.hasOwn(c, 'emptyAttested') && !Object.hasOwn(c, 'complete'),
+      'Empty attestation requires an empty array.');
+    return false;
+  }
+  requireInput(c.complete === true && c.emptyAttested === true, 'Require an explicit, complete empty attestation.');
+  return true;
+}
+
 function snapshot(db, c, context) {
-  fields(c, [...required, 'snapshotMs', 'histories', 'evidence']);
+  fields(c, [...required, 'snapshotMs', 'histories', 'evidence'], ['complete', 'emptyAttested']);
   id(c.evidence);
   integer(c.snapshotMs, 1);
   requireInput(c.kind === 'regular' && context.receipt.snapshotMs === null,
     'Holder snapshot is static and regular-launch only.');
-  const ranks = rankHolders(c.histories, c.snapshotMs);
+  const ranks = attestedEmpty(c, c.histories) ? [] : rankHolders(c.histories, c.snapshotMs);
   const save = db.prepare('INSERT INTO studio_access_ranks VALUES(?,?,?,?,?,?)');
   const select = db.prepare(`INSERT INTO studio_access_wallets(launch_id,wallet,holder)
     VALUES(?,?,1) ON CONFLICT(launch_id,wallet) DO UPDATE SET holder=1`);
@@ -179,7 +192,8 @@ function snapshot(db, c, context) {
 }
 
 function observe(db, c, context) {
-  fields(c, [...required, 'latestIndex', 'slot', 'at', 'cards', 'evidence'], ['overflowEvidence']);
+  fields(c, [...required, 'latestIndex', 'slot', 'at', 'cards', 'evidence'],
+    ['overflowEvidence', 'complete', 'emptyAttested']);
   id(c.evidence);
   integer(c.at, 1);
   integer(c.latestIndex, 1);
@@ -187,6 +201,12 @@ function observe(db, c, context) {
   requireInput(c.kind === 'regular' &&
     (context.receipt.latestIndex === null || context.receipt.latestIndex === c.latestIndex),
     'Only already activated collections at the fixed prior launch index can qualify.');
+  const empty = attestedEmpty(c, c.cards);
+  if (empty) {
+    requireInput(c.slot > context.receipt.lastSlot, 'Stale empty Card observation.');
+    requireInput(!db.prepare('SELECT 1 FROM studio_access_cards WHERE launch_id=? LIMIT 1').get(c.launchId),
+      'Missing previously observed Card.');
+  }
   const get = db.prepare('SELECT * FROM studio_access_cards WHERE launch_id=? AND asset=?');
   const touch = db.prepare(`INSERT INTO studio_access_wallets(launch_id,wallet)
     VALUES(?,?) ON CONFLICT(launch_id,wallet) DO NOTHING`);
@@ -194,7 +214,7 @@ function observe(db, c, context) {
     (launch_id,asset,wallet,anchor,minted_at,observed_at,slot,active)
     VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(launch_id,asset) DO UPDATE SET
     wallet=excluded.wallet, observed_at=excluded.observed_at, slot=excluded.slot, active=excluded.active`);
-  for (const card of list(c.cards, target)) {
+  for (const card of list(c.cards, target, 0)) {
     fields(card, ['asset', 'wallet', 'level', 'launchIndex', 'mintedAt']);
     decode58(card.asset, 32);
     walletKey(card.wallet);

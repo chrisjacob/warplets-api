@@ -62,8 +62,10 @@ export class RegularRehearsal {
     const { opensAt, deadline } = this.terms;
     requireInput(at < deadline || (kind === 'observe' && at === deadline), 'Admission window closed.');
     const overflow = Object.hasOwn(event, 'overflowEvidence') ? { overflowEvidence: event.overflowEvidence } : {};
+    const empty = Object.hasOwn(event, 'emptyAttested')
+      ? { emptyAttested: event.emptyAttested, complete: event.complete === true } : {};
     if (kind === 'observe') {
-      fields(event, [...versioned, 'slot', 'cards', 'complete', 'evidence'], ['overflowEvidence']);
+      fields(event, [...versioned, 'slot', 'cards', 'complete', 'evidence'], ['overflowEvidence', 'emptyAttested']);
       requireInput(event.complete === true && slot > (this.#cut?.slot ?? 0), 'Incomplete or stale Card cut.');
       // A trusted full fixture must account for every previously observed NFT.
       // Omission is unknown, never implicit transfer, expiry or abandonment.
@@ -76,15 +78,17 @@ export class RegularRehearsal {
           requireInput(!assets.has(item.asset) || item.mintedAt >= this.#cut.at, 'Unreported historical Card.');
         }
       }
-      const receipt = this.#write(event, kind, { slot, cards, at, evidence, latestIndex: this.#latestIndex, ...overflow });
+      const receipt = this.#write(event, kind, { slot, cards, at, evidence, latestIndex: this.#latestIndex,
+        ...overflow, ...empty });
       this.#cut = Object.freeze({ slot, at });
       return receipt;
     }
     if (kind === 'snapshot') {
-      fields(event, [...versioned, 'slot', 'histories', 'evidence']);
+      fields(event, [...versioned, 'slot', 'histories', 'evidence'], ['complete', 'emptyAttested']);
+      requireInput(!Object.hasOwn(event, 'complete') || event.complete === true, 'Incomplete holder registry.');
       this.#requireCut(slot, opensAt);
       requireInput(at === opensAt, 'Take the static holder snapshot at opening.');
-      return this.#write(event, kind, { snapshotMs: at * 1000, histories, evidence });
+      return this.#write(event, kind, { snapshotMs: at * 1000, histories, evidence, ...empty });
     }
     requireInput(this.#head?.snapshotMs, 'First freeze the regular holder snapshot.');
     if (kind === 'import') {

@@ -19,3 +19,7 @@ a408fed7 remote verified. [Regular close](10X_SETTLEMENT_OPTIONS.md) now checks 
 ### Reviewed activation · 01:57
 
 2b5e90ea verified remotely. `node --test platform/studio/activation/*.test.mjs platform/studio/vesting/*.test.mjs` passed 7/7 and [the offline example](10X_ACTIVATION_EVIDENCE.md) passed with the separately witnessed VM mint and digest. Exactly 100 pending balances, 400M vesting tokens from the activation second, and 970 SOL refundable. Recovery, cross-sale, early, lock, mint and duplicate cases blocked. Synthetic finality assumption only. Next address explicit empty inventories, founding review and Card reward evidence.
+
+### Curated-only rehearsal · 01:58
+
+e202eeab verified on origin. Private regular demonstrations now support genuinely empty prior inventories through explicit complete, empty evidence. An omitted or known asset still stops the cut. `node --test --test-reporter=spec --test-concurrency=1 platform/studio/access/*.test.mjs platform/studio/operators/*.test.mjs` passed 27/27 at this cut including a curated-only success, immutable empty registry, later mint, incomplete cuts, omitted assets and load. Next add a reconciled read-only reward vault and connect the founding operator.

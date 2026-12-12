@@ -238,6 +238,39 @@ test('screening cannot erase exclusions, hold funded wallets or change prior rec
   assert.deepEqual(auditWhitelist(db, 'founding'), screened);
 });
 
+test('only explicit complete empty attestations freeze zero Cards or zero registrations', t => {
+  const db = database(t);
+  const empty = { complete: true, emptyAttested: true };
+  const start = observe(0, 1, []);
+  const snapshotMs = 20 * 86_400_000;
+  const registry = entry(1, { action: 'snapshot', snapshotMs, histories: [], evidence }, 'regular');
+  for (const command of [start, registry]) {
+    for (const patch of [{}, { complete: true }, { emptyAttested: true },
+      { ...empty, complete: false }, { ...empty, emptyAttested: false }, { ...empty, evidence: '' }]) {
+      assert.throws(() => applyWhitelist(db, { ...command, ...patch }), TypeError);
+    }
+    const input = { ...command, ...empty };
+    const preview = previewWhitelist(db, input);
+    assert.equal(preview.eligibleCount, 0);
+    assert.equal(preview.latestIndex, 5);
+    assert.equal(preview.lastSlot, 1);
+    assert.deepEqual(applyWhitelist(db, input, preview.digest), preview);
+    assert.deepEqual(applyWhitelist(db, input), preview);
+    assert.deepEqual(auditWhitelist(db, 'regular'), preview);
+  }
+  assert.equal(auditWhitelist(db, 'regular').ranked, 0);
+  assert.equal(lookupEligibility(db, 'regular', alice).eligible, false);
+  assert.equal(holderLeaderboard(db, 'regular').snapshotMs, snapshotMs);
+  assert.deepEqual(holderLeaderboard(db, 'regular').items, []);
+  assert.throws(() => applyWhitelist(db, { ...registry, ...empty, expectedVersion: 2, requestId: 'again' }), /static/);
+  assert.throws(() => applyWhitelist(db, { ...observe(2, 1, []), ...empty }), /Stale/);
+  assert.throws(() => applyWhitelist(db, { ...observe(2, 2), ...empty }), /empty array/);
+  const inactive = applyWhitelist(db, observe(2, 2, [{ ...card, launchIndex: 4 }]));
+  assert.equal(inactive.eligibleCount, 0);
+  assert.throws(() => applyWhitelist(db, { ...observe(3, 3, []), ...empty }), /previously observed/);
+  assert.deepEqual(auditWhitelist(db, 'regular'), inactive);
+});
+
 test('additional cards cannot multiply a wallet, expired levels lose admission, static routes survive', t => {
   const db = database(t);
   applyWhitelist(db, batch(0, [row(alice)], 'regular'));
