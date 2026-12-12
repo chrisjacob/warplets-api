@@ -10,6 +10,7 @@ export interface PreviewInput {
 export type PreviewBuy = Readonly<Required<PreviewInput> & {
   executable: false;
   feePercent: number;
+  effectiveFeePercent: number;
   feeNumerator: bigint;
   feeDenominator: bigint;
   remainingSeconds: number;

@@ -67,6 +67,8 @@ export function Trading() {
     try {return previewBuy({spendLamports:inputSol(spend),quoteReserveLamports:120_000_000_000n,
       elapsedSeconds:second,slippageBps:slippage});} catch {return null;}
   },[second,spend,slippage]);
+  const ceiling=second===90?1n:90n;
+  const blocked=quote&&quote.feeLamports*100n>ceiling*quote.spendLamports;
   return <section id="trading" className="split block">
     <div><p className="kicker">Public launch simulator</p><h2>The first 90 seconds.</h2>
       <p>Explore the proposed fee drop from 90% to 1%. The default shows normal trading after launch protection. Earlier purchases can cost substantially more.</p>
@@ -82,15 +84,17 @@ export function Trading() {
       <p className="small">Target schedule only. The tested one-second SDK schedule ends at 1.000008%. The fee settings are still under review.</p>
     </div>
     <div className="box" aria-live="polite"><p className="kicker">Illustration · 120 SOL + 400M tokens</p>
-      {quote?<><h3>{fixed(quote.feePercent,6)}% fee</h3>
+      {quote?<><h3>{fixed(quote.effectiveFeePercent,6)}% fee</h3>
+        {blocked&&<p className="rounding" role="alert">Blocked. Whole-lamport rounding takes this fee above the {String(ceiling)}% limit.</p>}
         <Facts items={[
+          ['Scheduled rate',fixed(quote.feePercent,6)+'%'],
           ['Protection left',quote.remainingSeconds+'s'],['Trading fee',units(quote.feeLamports,9)+' SOL'],
           ['Net spend',units(quote.netLamports,9)+' SOL'],['Market FDV',units(quote.marketFdvLamports)+' SOL'],
           ['Entry FDV with fee',units(quote.entryFdvLamports)+' SOL'],
           ['Expected $10X',units(quote.expectedUnits,9)],['Minimum $10X',units(quote.minimumUnits,9)],
-          ['Price impact',fixed(quote.impactPercent,6)+'%'],['Quote source','Static example'],['Transaction','Disabled'],
+          ['Price impact',fixed(quote.impactPercent,6)+'%'],['Quote freshness','Static example'],['Transaction','Disabled'],
         ]}/>
-        <p className="small">Entry FDV uses total spend divided by tokens received, multiplied by the original supply. Network costs are excluded. No live quote or trade.</p></>:<p>Enter a positive SOL amount that leaves enough after fees.</p>}
+        <p className="small">The headline includes lamport rounding and rounds up to six decimal places. Entry FDV uses total spend divided by tokens received, multiplied by the original supply. Network costs are excluded. No live quote or trade.</p></>:<p>Enter a positive SOL amount that leaves enough after fees.</p>}
     </div>
   </section>;
 }

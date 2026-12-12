@@ -90,3 +90,7 @@ Wallet 0821a752 verified on origin. [Probe and evidence](10X_BURN_EVIDENCE.md) i
 ## Earn follow-up · 01:19
 
 Devnet 722249cb verified remotely. [QA findings and rerun](10X_EARN_EVIDENCE.md) 32/32. Fixed same-approval tie swaps at the 100th position, pre-submission settlement slots, more than a supply staked, stale ownership in the synthetic entry and an unopenable second week. New v2 private fixture checkpoints require fresh review. Claim receipts bind wallet, token and time. Atomic cross-ledger recording and authenticated external snapshots still required. Next launch fee disclosure and sustained browser protection tests.
+
+## Continuous launch review · 01:20
+
+Earn bf5e936c pushed. [Scenario results](../platform/studio/launch-qa/README.md). `node --test platform/studio/launch/*.test.mjs platform/studio/launch-qa/*.test.mjs platform/transactions/recovery-reads.test.mjs` 21/21 passed, both schedules at 91 points, exact minimum boundary, congestion and 16 competing swap preparations. `pnpm --dir platform/site build:studio` and `test:studio` 3/3 passed. Fixed a two-lamport example reporting just 1% when rounding charges 50%. The preview now flags the breach and shows the nominal and effective rates separately. Execution remains disabled. Weekly usage 10%. Next unify local Earn and claimed-token journaling without changing existing private checkpoints.

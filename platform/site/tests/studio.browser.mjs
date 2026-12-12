@@ -58,6 +58,12 @@ test('studio responsive routes, quote controls, eligibility and message-only aut
         await page.getByText('90% fee',{exact:true}).waitFor();
         await ack.uncheck();
         assert.equal(await slider.inputValue(),'90');
+        await page.locator('#spend').fill('0.000000002');
+        await page.getByText('50% fee',{exact:true}).waitFor();
+        await page.getByText(/rounding takes this fee above the 1% limit/).waitFor();
+        await page.locator('#spend').fill('0.000000100');
+        await page.getByText('1% fee',{exact:true}).waitFor();
+        assert.equal(await page.locator('#trading [role="alert"]').count(),0);
         await page.locator('#spend').fill('-1');
         await page.getByText(/Enter a positive SOL/).waitFor();
       }

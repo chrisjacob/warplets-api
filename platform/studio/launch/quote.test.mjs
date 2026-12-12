@@ -24,6 +24,10 @@ test('Ordinary trading is the default. Entry FDV includes fees and impact', () =
   assert.equal(quote.executable, false);
   assert.equal(quote.remainingSeconds, 0);
   assert.equal(quote.feePercent, 1);
+  assert.equal(quote.effectiveFeePercent,1);
+  assert.equal(previewBuy({...spend,spendLamports:2n}).effectiveFeePercent,50);
+  assert.equal(previewBuy({...spend,spendLamports:3n}).effectiveFeePercent,33.333334);
+  assert.equal(previewBuy({...spend,spendLamports:SOL+1n}).effectiveFeePercent,1.000001);
   assert.equal(quote.feeLamports, 10_000_000n);
   assert.equal(quote.netLamports, 990_000_000n);
   assert.equal(quote.expectedUnits, 3_272_997_768_410_612n);

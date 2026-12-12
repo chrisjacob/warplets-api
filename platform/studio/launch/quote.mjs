@@ -40,6 +40,8 @@ export function previewBuy({
     executable:false, schedule, spendLamports, quoteReserveLamports, tokenReserveUnits,
     elapsedSeconds, remainingSeconds:Math.max(0, 90 - elapsedSeconds), slippageBps,
     feeNumerator, feeDenominator, feePercent:Number(feeNumerator * 100n) / Number(feeDenominator),
+    // Round display upwards. The ceiling check uses the exact lamport ratio.
+    effectiveFeePercent:Number(ceil(feeLamports * 100_000_000n,spendLamports)) / 1_000_000,
     feeLamports, netLamports, expectedUnits, minimumUnits,
     marketFdvLamports:ceil(SUPPLY * quoteReserveLamports, tokenReserveUnits),
     entryFdvLamports:ceil(SUPPLY * spendLamports, expectedUnits),

@@ -135,3 +135,5 @@ footer .link{margin:0 0 0 auto}
 .box>label:first-child{margin-top:0}
 .announcements .ack{font-size:14px}
 #example dd{font-size:.95em}
+
+.box .rounding{color:#ffdf95;background:#2c230f;border-left:3px solid currentColor;padding:12px 14px;margin:16px 0;font-weight:600}
