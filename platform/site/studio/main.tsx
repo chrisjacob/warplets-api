@@ -110,7 +110,8 @@ function Stake(){
   return <><section className="split"><div><p className="kicker">Stake · $10X</p><h1>Stake<span>.</span></h1>
     <p className="lead">Stake claimed tokens to share that meme’s reward pool. Your share follows the amount staked, with no Card multiplier.</p>
     <p>There is no minimum ordinary stake or lockup. Withdraw any portion, including the full stake. Accrued rewards remain claimable.</p>
-    <a className="link" href="/memes">Explore the token supply <Arrow/></a></div>
+    <div className="actions"><a className="link" href="#vault">Try the reward vault ↓</a>
+      <a className="link" href="/memes">Explore the token supply <Arrow/></a></div></div>
     <div className="box"><p className="kicker">Before launch</p><h2>50M $10X</h2>
       <Facts items={[['Reserve','5% of supply'],['Emission period','10 calendar months'],['Wallet balance','Unavailable'],['Staked','Unavailable'],['Claimable','Unavailable']]}/>
       <p className="small">No pool is live. Deposits, withdrawals and claims are disabled. Any founder seed stake will be disclosed separately.</p>
@@ -125,7 +126,7 @@ function Earn(){
     <Facts items={[['Relevance','25'],['Originality and creativity','35'],['Community value','25'],['Organic impact','15']]}/>
     <p>At least 20 raw points are needed initially. The highest active Card Level at submission weights eligible scores. Without a Card the multiplier is 1.</p>
     <details><summary>Weekly settlement</summary><p>The global winners share each active token budget separately. A minimum denominator of 10,000 points limits payouts in quiet weeks. Factual and technical issues can be reviewed before settlement.</p></details>
-  </div></section><ExamplePanel section="earn"/></>;
+  </div></section><ExamplePanel section="earn"/><a className="link" href="/stake#vault">Explore the reward vault →</a></>;
 }
 function App(){
   const [wallet,setWallet]=useState<string|null>(null);

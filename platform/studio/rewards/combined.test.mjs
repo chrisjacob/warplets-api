@@ -44,6 +44,7 @@ function memory(t) {
 }
 function verifyBalance(j,earn,liquid) {
   assert.equal(j.earnBalance(member,meme),earn);
+  assert.deepEqual(j.rewardVault(member,meme,settleAt).earn,{claimable:earn,claimed:liquid});
   assert.equal(j.stakeBalance(meme,member,settleAt).liquid,liquid);
   assert.equal(j.stakeBalance(meme,member,settleAt).weight,amount);
 }

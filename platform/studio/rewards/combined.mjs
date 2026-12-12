@@ -2,7 +2,7 @@
 // Only the journal owns this projection. Discard it on *any* failed write.
 import { EarnLedger, encodePrivate } from '../earn/cohort.mjs';
 import { cardWeight } from '../cards/cards.mjs';
-import { requireTime } from '../economics.mjs';
+import { requireTime, sum } from '../economics.mjs';
 import { digest, fields, id, integer, requireInput as check } from '../access/validation.mjs';
 import { RewardBook, encodeEvent, decodeEvent } from './book.mjs';
 
@@ -35,6 +35,7 @@ export function decodeCombined(e) {
 export class CombinedBook extends RewardBook {
   #earn=new EarnLedger();
   #seen=new Map();
+  #claimed=new Map();
   #time=0;
   #slot=0;
   #order=0;
@@ -46,6 +47,29 @@ export class CombinedBook extends RewardBook {
   }
   report(start) {return this.#earn.report(start);}
   earnBalance(...args) {return this.#earn.balance(...args);}
+
+  // Wallet receipts belong to the claimant even after a Card changes hands.
+  // The unpaid portion, including past accrual, follows the current owner.
+  rewardVault(wallet,meme,at) {
+    const stake=this.stakeBalance(meme,wallet,at);
+    const owned=this.ownedCards(wallet);
+    const cards=sum(owned.map(card=>this.cardBalance(meme,card.assetId,at).claimable));
+    const earned=this.earnBalance(wallet,meme);
+    const paid=this.#claimed.get(JSON.stringify([wallet,meme])) ?? {cards:0n,stake:0n,earn:0n};
+    check(paid.stake===stake.paid,'Stake claim ledger mismatch');
+    return Object.freeze({meme,at,owned:owned.length,
+      cards:Object.freeze({claimable:cards,claimed:paid.cards}),
+      stake:Object.freeze({claimable:stake.claimable,claimed:paid.stake}),
+      earn:Object.freeze({claimable:earned,claimed:paid.earn}),
+      claimable:cards+stake.claimable+earned,claimed:paid.cards+paid.stake+paid.earn,executable:false});
+  }
+
+  #recordPayment(source,{wallet,meme,amount}) {
+    const key=JSON.stringify([wallet,meme]);
+    const totals=this.#claimed.get(key) ?? {cards:0n,stake:0n,earn:0n};
+    totals[source]+=amount;
+    this.#claimed.set(key,totals);
+  }
 
   #checkStake(proof,at,slot) {
     const {wallet,meme,units}=proof;
@@ -96,6 +120,9 @@ export class CombinedBook extends RewardBook {
       payload={result:original.result};
       if (kind==='launch' && event.successful) this.#earn.activate({at,id:event.id});
     }
+    if (kind==='earn' && event.action==='claim') this.#recordPayment('earn',payload.result);
+    if (kind==='claimCard') this.#recordPayment('cards',event);
+    if (kind==='claimStake') this.#recordPayment('stake',event);
     this.#time=at;
     this.#slot=slot;
     this.#order=order;

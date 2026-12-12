@@ -23,3 +23,7 @@ a408fed7 remote verified. [Regular close](10X_SETTLEMENT_OPTIONS.md) now checks 
 ### Curated-only rehearsal · 01:58
 
 e202eeab verified on origin. Private regular demonstrations now support genuinely empty prior inventories through explicit complete, empty evidence. An omitted or known asset still stops the cut. `node --test --test-reporter=spec --test-concurrency=1 platform/studio/access/*.test.mjs platform/studio/operators/*.test.mjs` passed 27/27 at this cut including a curated-only success, immutable empty registry, later mint, incomplete cuts, omitted assets and load. Next add a reconciled read-only reward vault and connect the founding operator.
+
+### Reward vault · 02:02
+
+901e87a1 remotely verified. [Local vault](../platform/studio/rewards/README.md) shows unpaid quantities and personal receipts separately. Prices default absent, stale marks disappear, full synthetic history enables the hypothetical high. No liquidation or real wallet valuation. Fixed a missing week in the transfer fixture and TS prop mismatch before final checks. Reward, server and example tests 34/34. `pnpm --dir platform/site build:studio` including strict TypeScript passed, `pnpm --dir platform/site test:studio` 3/3 at five widths. Inspected 390 and 1440 captures. Larger reference suite progressed to private preparation. Weekly usage 17%. Next integrate the founding notice and Card proof branches.

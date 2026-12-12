@@ -9,6 +9,7 @@ import { DAY, RESERVES, SOL, TOKEN } from './economics.mjs';
 
 import { address, submission, start, close, reviewPlan, evaluation, qaAt, settleAt } from './earn/fixtures.mjs';
 import { decodePythSolUsd, decodeJupiterPrice } from './earn/prices.mjs';
+import { vaultExample } from './rewards/valuation.mjs';
 import { openCombinedJournal } from './rewards/journal.mjs';
 
 const meme='10X';
@@ -129,6 +130,7 @@ function exercise(db,sale) {
   return toJson({
     simulation:true,executable:false,launchId,activation,
     demand:sale.demand(),timeline,review:restored.report(start),
+    rewards:vaultExample(restored.rewardVault(member,meme,day(13)),activation),
     card:{nextSubmissionLevel:next.level,levelAtSubmission:submitted.level,prior:before.claimable,transferred:after.claimable,
       paid:claimed.paid,remaining:claimed.claimable},
     audit:{head,idleStake:audited.stake.toBurn,stakePaid:audited.stake.paid,cardPaid:audited.cards.paid},

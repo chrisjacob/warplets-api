@@ -4,7 +4,14 @@ import { Facts } from './launch';
 type Step={at:number;label:string;staked:string;liquid:string;paid:string;claimable:string;pool:string;founderStake:string};
 type Report={submissions:number;winners:number;points:number;denominator:number;threshold:number;
   budgets:{meme:string;accrued:string;paid:string;toBurn:string}[]};
-type Example={simulation:true;executable:false;timeline:Step[];review:Report;multiToken:Report;
+type Amounts={claimed:string;claimable:string};
+type Mark={at:number;nanoUsd:string;usdCents:string};
+type Sample='missing'|'stale'|'current';
+type Rewards={
+  vault:Amounts & {at:number;owned:number;cards:Amounts;earn:Amounts;stake:Amounts};
+  prices:Record<Sample,{current:Mark|null;hypotheticalHigh:Mark|null}>;
+};
+type Example={rewards:Rewards;simulation:true;executable:false;timeline:Step[];review:Report;multiToken:Report;
   card:{levelAtSubmission:number;prior:string;transferred:string;paid:string;remaining:string}};
 
 export function quantity(units:string) {
@@ -12,6 +19,47 @@ export function quantity(units:string) {
   const digits=String(n%1_000_000_000n).padStart(9,'0').replace(/0+$/,'');
   return (n/1_000_000_000n).toLocaleString('en-US')+(digits?'.'+digits:'');
 }
+function RewardVault({rewards}:{rewards:Rewards}) {
+  const [sample,select]=useState<Sample>('missing');
+  const {vault,prices}=rewards;
+  const {current,hypotheticalHigh:high}=prices[sample];
+  const stamp=(at:number)=>new Date(at*1000).toISOString().slice(0,10)+' UTC';
+  const money=(mark:Mark|null)=>{
+    if (!mark) return 'Unavailable';
+    const cents=BigInt(mark.usdCents);
+    if (!cents&&BigInt(vault.claimable)>0n) return '< US$0.01';
+    return 'US$'+(cents/100n).toLocaleString('en-US')+'.'+String(cents%100n).padStart(2,'0');
+  };
+  return <>
+    <div><p className="kicker">Simulation · {stamp(vault.at)}</p>
+      <h2>Reward vault<span>.</span></h2>
+      <p className="lead">See what the same participant could claim after leaving the stake pool.</p>
+      <p>They still own one Card. The buyer of their other Card received its unpaid rewards. The balances below exclude presale tokens and withdrawn stake.</p>
+      <label htmlFor="vault-prices">Illustrative price history</label>
+      <select id="vault-prices" value={sample} onChange={e=>select(e.target.value as Sample)}>
+        <option value="missing">No price data</option>
+        <option value="current">Complete sample</option>
+        <option value="stale">Stale sample</option>
+      </select>
+      <div aria-live="polite">
+        <Facts items={[['Current example value',money(current)],['Hypothetical value at ATH',money(high)],['Realised proceeds','Unknown']]}/>
+        {sample==='stale'&&<p className="small">The last sample is stale. Both estimates are hidden.</p>}
+        {current&&high&&<p className="small">Sample price US${quantity(current.nanoUsd)} on {stamp(current.at)}. Sample all-time high US${quantity(high.nanoUsd)} on {stamp(high.at)}.</p>}
+      </div>
+      <p className="small">Both estimates use the same unclaimed quantity. Tokens may have accrued after the high. These test prices say nothing about a possible sale, profit or future returns.</p>
+    </div>
+    <div className="box vault-totals">
+      <p className="kicker">Claimable · $10X example</p>
+      <strong>{quantity(vault.claimable)}</strong>
+      <Facts items={[['Cards',quantity(vault.cards.claimable)],['Stake',quantity(vault.stake.claimable)],['Earn',quantity(vault.earn.claimable)]]}/>
+      <details><summary>Previously claimed $10X</summary>
+        <Facts items={[['Cards',quantity(vault.cards.claimed)],['Stake',quantity(vault.stake.claimed)],['Earn',quantity(vault.earn.claimed)],['Total claimed',quantity(vault.claimed)]]}/>
+      </details>
+      <p className="small">Claims are disabled. This example is separate from any connected wallet.</p>
+    </div>
+  </>;
+}
+
 function Position({steps}:{steps:Step[]}) {
   const [selected,setSelected]=useState(0);
   const row=steps[selected];
@@ -67,7 +115,7 @@ export function ExamplePanel({section}:{section:keyof typeof notes}) {
     return ()=>controller.abort();
   },[]);
   const [title,description]=notes[section];
-  return <section className="split block" id="example">
+  return <><section className="split block" id="example">
     <div><p className="kicker">Local simulation</p><h2>{title}</h2>
       <p>{description}</p><p className="small">These figures come from test accounts. They have no market value and do not reflect your wallet or predict returns.</p></div>
     {!data?<p role="status">{error?'Example unavailable.':'Loading example…'}</p>:
@@ -77,7 +125,10 @@ export function ExamplePanel({section}:{section:keyof typeof notes}) {
           ['After transfer',quantity(data.card.transferred)],['Buyer claims',quantity(data.card.paid)],['Still available',quantity(data.card.remaining)]]}/>
         <a className="link" href="/earn#example">See the weekly award →</a>
       </div>}
-  </section>;
+  </section>
+  {section==='stake'&&<section id="vault" className="split block">
+    {data?<RewardVault rewards={data.rewards}/>:<p>{error?'Reward example unavailable.':'Loading balances…'}</p>}
+  </section>}</>;
 }
 
 function source() {

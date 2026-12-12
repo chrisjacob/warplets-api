@@ -170,3 +170,7 @@ footer .link{margin:0 0 0 auto}
 .fee-compare dt,.fee-compare dd{font-size:15px}
 .box .simulation-outcome{border-left:2px solid var(--green);padding-left:14px;line-height:1.45}
 @media(min-width:851px) and (max-width:1080px){.fee-box{padding:20px}.fee-box dl div{gap:6px}.fee-box dd,.fee-box dt{font-size:14px}}
+
+.vault-totals strong{display:block;font:italic 900 clamp(28px,3.6vw,62px)/1.1 var(--face);color:var(--green);overflow-wrap:anywhere}
+.vault-totals summary{margin-top:14px}
+@media(max-width:440px){#vault dl div{flex-direction:column;gap:6px}#vault dd{text-align:left}}

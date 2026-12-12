@@ -103,6 +103,20 @@ test('studio responsive routes, quote controls, eligibility and message-only aut
         await step.selectOption('4');
         assert.equal(await page.getByRole('button',{name:'Next →'}).isDisabled(),true);
         assert.match(await page.locator('#example').innerText(),/641,025/);
+        const vault=page.locator('#vault');
+        const prices=vault.locator('#vault-prices');
+        assert.equal(await prices.inputValue(),'missing');
+        assert.doesNotMatch(await vault.innerText(),/US\$/);
+        await vault.locator('summary').click();
+        await prices.selectOption('current');
+        assert.match(await vault.innerText(),/US\$153\.50/);
+        assert.match(await vault.innerText(),/US\$276\.31/);
+        assert.match(await vault.innerText(),/659,446/);
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,'reward vault width');
+        if(out&&[390,1440].includes(width)) await vault.screenshot({path:join(out,'vault-'+width+'.png')});
+        await prices.selectOption('stale');
+        await vault.getByText(/last sample is stale/).waitFor();
+        assert.doesNotMatch(await vault.innerText(),/US\$/);
       }
       if(route==='/earn') {
         await page.locator('#report').selectOption('two');
