@@ -154,3 +154,7 @@ Access 02c1498d verified on origin. [Protocol evidence register](10X_PROTOCOL_EV
 ## Linear vesting · 01:47
 
 Evidence d9f8fc23 verified on origin. [Direct-wallet proof](10X_VESTING_EVIDENCE.md). `node --test platform/studio/vesting/*.test.mjs` 2/2. Repeated `-I -u platform/studio/vesting/replay.py` with and without `--depth-14` using the existing VM. Each reconciled 45 signed claims for 41 synthetic wallets to exactly 400M tokens. Zero released at activation, no cliff, day 365 claims, invalid leaves and rollback. Local packets 741/997 bytes, peak 546,253 compute in these runs. Rewards trusts supplied timestamps. No live distribution or proof of launch consent. Weekly usage 15%. Next bind the private sale review to the exact program observations.
+
+## Activation and custody evidence · 01:53
+
+3aa77fda verified remotely. Ran `node --test platform/studio/activation/evidence.test.mjs` (3 passed) and the isolated solders Python `-I -u platform/studio/activation/replay.py`. Verified actual signed packets, program and poststates, creation, full lock, unchanged early rejection, successful opening buy and eight negative controls. [Reproduction](10X_ACTIVATION_EVIDENCE.md). No submission, network finality or proof of presale custody. The ten-step fee configuration is one candidate only. The ignored one-off synthetic example is private to this worktree. Next bind independent settlement review to a closed sale, then check the activation and vesting handoff. Broader legacy tests still running. Account at 15% weekly.

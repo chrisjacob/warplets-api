@@ -1,0 +1,49 @@
+# Local DAMM activation evidence · 13 December 2026 Sydney
+
+**Verified for one synthetic standalone pool.** The pinned DAMM program created and permanently locked a 400 million token / 120 SOL position in one signed local transaction. A separate simulated trader was rejected one second before activation and received 333,055.786844296 tokens for 1 SOL at the activation second. No signature, transaction or funds were submitted to any network.
+
+The receipt describes a specific replay. It cannot prove a real sale funded the pool, a network finalized the transactions, or all public users could trade. It must never authorize a claim or unlock real funds.
+
+## Reproduce
+
+Run from the checkout root using Node 22.22.3. The first check has no installed-package requirement. For the optional VM run, follow the [Meteora replay setup](10X_METEORA_REPLAY.md) for the isolated SDK workspace, solders 0.29.0 and cached hash-pinned images. Keep native Node add-ons and installation scripts disabled. The Python run uses the existing SDK, pinned-program and [fee schedule](../platform/studio/meteora/schedule/README.md) fixtures.
+
+```powershell
+node --test platform/studio/activation/evidence.test.mjs
+& $python -I platform/studio/activation/replay.py
+
+# Optional. Create an ignored public observation file exclusively.
+& $python -I platform/studio/activation/replay.py --example
+```
+
+The [runner](../platform/studio/activation/replay.py) first reruns the baseline VM scenarios. The default mode keeps all new inputs and outputs in memory. The optional output is `platform/.local/activation-example.json`. It contains two fields, `receipt` and `receiptSha256`. It preserves any existing file and fails if that path is occupied. The receipt contains synthetic addresses, public measurements and hashes. Keypairs stay inside Python. No raw transactions, signatures or account dumps are saved. Fresh keypairs produce a different digest each run.
+
+**Checks passed.** Three [receipt tests](../platform/studio/activation/evidence.test.mjs), local creation and activation, eight negative raw-evidence checks and a round-trip check against the independently recorded digest. The raw checks covered both altered signatures, wrong image, wrong activation time, substituted program owner, insufficient wrapped SOL backing, a retained mint authority and a one-lamport mismatch in the expected quote.
+
+## What the adapter checks
+
+1. The [SDK inspector](../platform/studio/activation/inspect.probe.mjs) uses the existing bounded legacy-message decoder and strict Ed25519 provider to verify the actual packet bytes. It compares all signed instructions, account order and privileges against independently reconstructed SDK transactions. The initial transaction must have exactly the expected creator and position mint signers, token account creation, wrapped SOL funding and sync, DAMM initialization and permanent lock. The activation transaction has a distinct trader. The pinned [program image](../platform/studio/meteora/replay/pins.json) is rehashed by the VM harness before execution.
+2. The inspector derives the pool, vaults, pool authority, position and position NFT account. It verifies program owners, classic SPL token mint and vault layouts, the wrapped SOL balance against its native backing, token amounts, original supply, creator inventory, and Token-2022 position ownership and authority. Both the meme mint and freeze authorities are absent. The LP position NFT instead retains the DAMM pool authority as mint authority and the pool as freeze authority, consistent with the [Meteora initializer](https://github.com/MeteoraAg/damm-v2/blob/bc7c433f8dc05196dd32344d6076437651baf1ed/programs/cp-amm/src/instructions/initialize_pool/ix_initialize_customizable_pool.rs#L125-L134). This check does not establish future control of the position NFT.
+3. Both snapshots must show the same full-range compounding pool, no alternate vault, an enabled pool status, the expected timestamp and schedule, zero dynamic fee initialization, 20% protocol share and 5,000 bps compounding. This proof uses ten linear reductions of 8.9 percentage points every nine seconds. It tests the exact 90% and 1% candidate without selecting production economics.
+4. Initial liquidity equals the meme token atoms times the Q64.64 square root of the initial price. The program reserves `100 << 64` as dead liquidity. Every other initial liquidity unit must be permanently locked at both pool and position levels. Unlocked and vesting liquidity and position delegate permissions must be zero.
+5. At Unix second 1,699,999,999 the VM rejected the buy with `PoolDisabled` and left the inspected accounts unchanged. At 1,700,000,000 the distinct trader's successful 1 SOL buy paid a 900,000,000-lamport trading fee. The program added 180,000,000 lamports of protocol fees, 360,000,000 compounded lamports and 100,000,000 net spend to their respective accounting balances. The remaining 360,000,000 lamports accrue to LPs. The token reserve fell by the exact amount received by the trader. This swap tests availability only. Its one-atom minimum is unsuitable for real execution.
+
+| Synthetic measurement | Value |
+| --- | ---: |
+| Sale ID | `regular` |
+| Creation time, Unix seconds | 1,699,999,990 |
+| Activation time, Unix seconds | 1,700,000,000 |
+| Initial quote, lamports | 120,000,000,000 |
+| Initial tokens, atoms | 400,000,000,000,000,000 |
+| Initial square root price, Q64.64 integer | 10,103,697,841,695,462 |
+| Total liquidity units | 4,041,479,136,678,184,800,000,000,000,000,000 |
+| Dead liquidity units | 1,844,674,407,370,955,161,600 |
+| Permanently locked liquidity units | 4,041,479,136,676,340,125,592,629,044,838,400 |
+
+## Integration and limits
+
+Use [checkActivation](../platform/studio/activation/evidence.mjs) with a separately trusted policy. Supply `saleId`, `at` (activation second), `mint`, `lpQuote` and `lpTokens` (BigInt base units from the reviewed settlement), and the independently pinned `receiptSha256`. The checker validates the exact receipt shape, digest, program, image, identity, timing, fee profile, non-executable scope, price, lock and swap arithmetic. It returns a frozen result including the account addresses, amounts and digest. It deliberately keeps `chainVerified`, `custodyVerified` and `executable` false.
+
+The bundled digest permits transport checking only. Trusting a digest supplied by the same untrusted source as the receipt would allow substitution. The summary checker cannot re-verify signatures or account contents from hashes alone. Trust requires the separately witnessed inspector run and its exact receipt pin. The timestamps are controlled VM observations. Transaction signatures cover messages, not the poststates, wall-clock time, sale ID or settlement ledger.
+
+This standalone test wraps SOL from a synthetic creator's balance. The [separate combined replay](10X_METEORA_REPLAY.md) showed that native presale withdrawal can be composed with pool creation and lock, and also that the creator can withdraw separately. A matching quote and mint cannot prove the route of those funds. Before any funded release, independently enforce custody, one settlement identity, correct sale-to-pool routing, actual network finality and public trading, failure recovery, launch-conditioned vesting and controls on future program or authority changes.
