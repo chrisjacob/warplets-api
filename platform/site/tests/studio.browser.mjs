@@ -105,6 +105,15 @@ test('studio responsive routes, quote controls, eligibility and message-only aut
         await deck.getByRole('button',{name:'10X-07, Level 1X'}).click();
         await deck.getByText(/No accrued rewards/).waitFor();
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,'archive width');
+        const market=page.locator('#market');
+        await market.locator('summary').click();
+        await market.getByText(/Listing count, prices and owner/).waitFor();
+        await page.locator('#feed').selectOption('fresh');
+        await market.getByText('0.035 SOL',{exact:true}).waitFor();
+        await page.locator('#feed').selectOption('stale');
+        await market.getByText(/The snapshot is stale/).waitFor();
+        assert.equal(await market.locator('a').count(),0);
+        assert.doesNotMatch(await market.innerText(),/0\.0\d+ SOL/);
         await page.locator('#age').press('ArrowRight');
         await page.getByText('Reward Period Complete',{exact:true}).waitFor();
         await page.getByRole('checkbox').check();

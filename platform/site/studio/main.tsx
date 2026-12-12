@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { EligibilityPage, Wallet } from './wallet';
 import { ExamplePanel } from './examples';
 import { Archive } from './archive';
+import { MarketExample } from './market';
 import { Demand, Facts, Trading } from './launch';
 import hero from './assets/warplet-exponential.webp';
 import cardArt from './assets/cards-campaign.webp';
@@ -81,6 +82,7 @@ function Cards(){
         <p>Each collection will have one fixed SOL price plus buyer-paid network and mint costs. Price and marketplace links are pending. The planned primary limit is ten lifetime mints per wallet per collection. Secondary ownership is unrestricted.</p>
         <p>Regular mints are planned about 12 hours after a successful launch. Unsold Cards keep their original price. A late mint receives only the utility still remaining.</p>
       </details>
+      <MarketExample/>
     </div><img className="campaign" src={cardArt} alt="Campaign concept for the founding Cards"/></section>
     <section className="split block"><div>
       <p className="kicker">Level explorer · Example</p><h2>Count launches.</h2>

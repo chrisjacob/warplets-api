@@ -126,3 +126,7 @@ Sale review 0059172a verified remotely. [Archive fixture](../platform/studio/his
 ## Browse history · 01:30
 
 Archive ef7563db verified remotely. [Preview links](../platform/studio/README.md) connect the collection browser to the matching token reserve. Typographic samples only. `pnpm --dir platform/site build:studio` and `node --test platform/site/tests/studio.browser.mjs` passed for 320–1440px, including deep links, the transferred Card's partial balance, multi-token switch, paired material, late mint and failed month. Checked screenshots and added narrow screen shortcuts. Next market state handling, launch decision display and integrated verification.
+
+## Secondary data · 01:31
+
+Browse UI 276f88f4 pushed. [Provider evidence](10X_MARKET_EVIDENCE.md) covers Solana Core indexing, program identity, optional Launchpad, conditionally supported collection paths and royalties. `node --test --test-reporter=spec platform/studio/market/*.test.mjs` 7/7 passed. `pnpm --dir platform/site build:studio` and `node --test platform/site/tests/studio.browser.mjs` passed with fresh, stale and absent market evidence. No fixture link, listing, royalties, partnership or live provider access. Market samples are separate from the launch history. Next broad legacy integration checks, protection and protocol register.
