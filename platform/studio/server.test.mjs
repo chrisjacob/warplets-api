@@ -175,3 +175,14 @@ test('example reads remain synthetic. Consent cannot collect a real address or e
   assert.deepEqual(await receipt.json(),{accepted:true,simulation:true,externalDelivery:false});
   assert.equal((await get('/api/studio/announcements/inbox')).status,404);
 });
+
+test('archive is a stable anonymous read with no caller-selected wallet or command support',async t=>{
+  const {get,post}=await fixture(t);
+  const path='/api/studio/history';
+  const result=await (await get(path)).text();
+  assert.equal(JSON.parse(result).collections.length,11);
+  assert.equal(await (await get(path)).text(),result);
+  assert.doesNotMatch(result,/wallet|session|risk|https?:|cohort|secret|evidence|signer/i);
+  assert.equal((await get(path+'?id=1')).status,404);
+  assert.equal((await post(path,{})).status,404);
+});

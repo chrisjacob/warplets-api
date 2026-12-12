@@ -32,3 +32,7 @@ node platform/studio/cards/occupancy.mjs
 - [Reward journal](rewards/README.md), [Earn constraints](../../docs/10X_EARN_EVIDENCE.md) and [burn evidence](../../docs/10X_BURN_EVIDENCE.md) explain the assumptions and unresolved proof requirements.
 
 The browser check launches a private Chrome process against an ephemeral server and generated message-only fixture. Set BROWSER_EXE for an alternative local Chromium binary and STUDIO_SCREENSHOTS for an ignored output directory. It exercises 320, 390, 768, 1024 and 1440 pixels. The vault and pool probes have a separate [Meteora guide](../../docs/10X_METEORA_EVIDENCE.md). Never install probe SDKs into the site or load production config. See [the current handover](../../docs/10X_OVERNIGHT_PROGRESS.md) before using any test result as evidence.
+
+## Multi-launch history
+
+`node --test platform/studio/history.test.mjs platform/studio/server.test.mjs` checks the [synthetic archive](history.mjs) and its read-only route. The archive deliberately chooses example Levels to cover edge cases. Eleven successes, a failed month, twelve-hour regular delays, prior partial claims, transfers and one very late mint are replayed as a separate illustration. It is independent of the two-week onboarding example. Each meme's Card reserve reconciles future, paid, unpaid, idle and rounding units independently. The public read includes generated labels only. The entire demonstration is computed once at startup. No live holder scans, visitor history or market quotes.

@@ -1,4 +1,5 @@
 import {studioExample} from './example.mjs';
+import {studioHistory} from './history.mjs';
 import {earnDemo} from './earn/demo.mjs';
 import {createAnnouncements} from './announcements/announcements.mjs';
 import {DatabaseSync} from 'node:sqlite';
@@ -60,6 +61,7 @@ export function createStudio({accessFile=accessPath, launchId='founding', now=Da
   // No private lists, user input or per-request recalculation. Publish one
   // immutable synthetic walkthrough per process using fresh in-memory stores.
   const demo={...studioExample(),multiToken:earnDemo()};
+  const history=studioHistory();
   let access;
   // The first CLI import can arrive after the server has started. Only the
   // private CLI writes the file. An absent list is unknown, never a rejection.
@@ -82,6 +84,7 @@ export function createStudio({accessFile=accessPath, launchId='founding', now=Da
     const time = now();
     const consent=await announcements.handle(identity,request,peer,time);
     if (consent) return consent;
+    if (path==='/api/studio/history' && request.method==='GET') return json(history);
     if (path==='/api/studio/example' && request.method==='GET') return json(demo);
     if (request.method==='POST' && path.startsWith('/api/v1/auth/')) {
       if (request.headers.get('origin')!==url.origin) return denied();
