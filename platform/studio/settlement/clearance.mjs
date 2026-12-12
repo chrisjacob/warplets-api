@@ -6,6 +6,7 @@ import { digest, fields, requireInput as check, walletKey } from '../access/vali
 import { openingReviewer } from '../oracle/opening.mjs';
 import { checkFunding } from './funding.mjs';
 import { checkRefunds } from './refunds.mjs';
+import { checkDistributions } from './distributions.mjs';
 import { verify } from './verify.mjs';
 import { encode } from './format.mjs';
 import { FoundingRehearsal } from '../operators/founding.mjs';
@@ -16,7 +17,7 @@ const issued=new WeakMap();
 
 // Closed synthetic sale. The access version and independent input pins
 // are local trust anchors supplied separately from the proposer and its output.
-async function review(operator,opening,manifest,pins,refunding,refundPin) {
+async function review(operator,opening,manifest,pins,mode,pin,asOf,originalDigest) {
   const founding=operator instanceof FoundingRehearsal;
   check(founding || operator instanceof RegularRehearsal,'Expected a private sale');
   const trusted=structuredClone(pins);
@@ -25,7 +26,8 @@ async function review(operator,opening,manifest,pins,refunding,refundPin) {
   const {accessDigest,ledgerSha256,registrySha256,envelopeSha256,mint,closeId,saleId,opensAt}=trusted;
   check([accessDigest,trusted.fundingDigest,ledgerSha256,registrySha256,envelopeSha256].every(hex),'Invalid input pins');
   walletKey(mint);
-  const cut=refunding?operator.privateRefundCut():operator.privateSettlement();
+  const cut=mode==='refund'?operator.privateRefundCut():
+    mode==='launched'?operator.privateLaunchedCut():operator.privateSettlement();
   const {terms,deadline,noticeDigest,noticeAt}=operator.terms;
   if (founding) check(hex(trusted.noticeDigest) && trusted.noticeDigest===noticeDigest,'Unreviewed founding notice');
   check(founding===operator.terms.founding && saleId===operator.terms.saleId &&
@@ -35,7 +37,7 @@ async function review(operator,opening,manifest,pins,refunding,refundPin) {
   const kind=founding?'founding':'regular';
   check(access.kind===kind && access.digest===accessDigest && access.launchId===saleId && access.version===operator.version,
     'Unreviewed access history');
-  const {funding,returns}=operator.privateHistory();
+  const {funding,returns,distributions}=operator.privateHistory();
   const totals=checkFunding(funding,operator.terms,cut,operator.demand(),access.version,trusted.fundingDigest);
   const checkPrice=openingReviewer(opening.registry,{registrySha256,opensAt,reviewAt:opening.reviewAt});
   const price=await checkPrice(opening.message);
@@ -60,28 +62,45 @@ async function review(operator,opening,manifest,pins,refunding,refundPin) {
     quote:String(result.accepted),refunds:String(result.refunds),lpTokens:String(cut.lpTokens)};
   // No asynchronous gap between checking the current state and issuing a receipt.
   const flags={simulation:true,chainVerified:false,custodyVerified:false,executable:false};
-  if (refunding) {
+  if (mode==='refund') {
     check(operator.version===access.version && isDeepStrictEqual(returns,operator.privateHistory().returns),
       'Refund history changed during review');
-    const summary=checkRefunds(operator,cut,returns,trusted,refundPin);
+    const summary=checkRefunds(operator,cut,returns,trusted,pin);
     return Object.freeze({...summary,saleId,closeId,fundingDigest:trusted.fundingDigest,
       manifestSha256:result.manifestSha256,qualified:result.qualifying,
       reviewDigest:digest(['studio.'+kind+'.refunds.v1',record,summary]),...flags});
   }
-  check(result.success && operator.demand().status==='awaiting-pool' &&
+  const closeDigest=digest(['studio.'+kind+'.review.v2',record]);
+  if (mode==='launched') {
+    check(result.success && closeDigest===originalDigest,'Require the original successful close digest');
+    check(operator.version===access.version && isDeepStrictEqual(distributions,operator.privateHistory().distributions),
+      'Distribution history changed during review');
+    const ids=new Set(funding.map(event=>event.eventId));
+    check(!distributions.some(event=>ids.has(event.eventId)),'Funding observation reused');
+    const summary=checkDistributions(operator,cut,distributions,trusted,pin,asOf);
+    return Object.freeze({...summary,saleId,closeId,closeDigest,manifestSha256:result.manifestSha256,
+      reviewDigest:digest(['studio.'+kind+'.distributions.v1',closeDigest,summary]),...flags});
+  }
+  check(mode==='pending' && result.success && operator.demand().status==='awaiting-pool' &&
     operator.version===access.version,'Pending sale changed');
-  const receipt=Object.freeze({...record,reviewDigest:digest(['studio.'+kind+'.review.v2',record]),...flags});
+  const receipt=Object.freeze({...record,reviewDigest:closeDigest,...flags});
   issued.set(receipt,{operator,beneficiaries:Object.freeze(beneficiaries)});
   return receipt;
 }
 
 export function reviewClose(operator,opening,manifest,pins) {
-  return review(operator,opening,manifest,pins,false);
+  return review(operator,opening,manifest,pins,'pending');
 }
 
 // Refund summaries never enter the release registry, including after rollback.
 export function reviewRefunds(operator,opening,manifest,pins,refundPin) {
-  return review(operator,opening,manifest,pins,true,refundPin);
+  return review(operator,opening,manifest,pins,'refund',refundPin);
+}
+
+// A post-launch report reconciles a specific observation prefix and time.
+// It can neither authorize another launch nor replace the prior close digest.
+export function reviewDistributions(operator,opening,manifest,pins,{closeDigest,distributionDigest,asOf}) {
+  return review(operator,opening,manifest,pins,'launched',distributionDigest,asOf,closeDigest);
 }
 
 // A deserialized receipt cannot recover authority. Rerun reviewClose on

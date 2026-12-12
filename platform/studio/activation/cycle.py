@@ -149,6 +149,14 @@ def exercise(codec, pipe, sale, failure=False, community=False):
     if failure:
         assert verified["refundReview"]["complete"] and verified["refundReview"]["outstanding"] == "0"
         assert int(verified["refundReview"]["paid"]) == held
+        assert "distributionReview" not in verified
+    else:
+        report = verified["distributionReview"]
+        assert report["complete"] and report["outcome"] == "launched"
+        assert report["claimed"] == str(ALLOCATION) and int(report["returned"]) == held
+        assert report["claims"] == verified["claims"] and report["refundPayments"] == verified["refunds"]
+        assert not report["chainVerified"] and not report["custodyVerified"] and not report["executable"]
+        assert "refundReview" not in verified
     assert int(verified["returned"]) == held and not verified["executable"] and not verified["custodyVerified"]
     assert int(verified["distributed"]) == (0 if failure else ALLOCATION)
     reference = verified.pop("market", None)

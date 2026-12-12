@@ -6,7 +6,8 @@ import {movementBatch} from './movement.mjs';
 export {movement} from './movement.mjs';
 import {digest,fields,walletKey} from '../access/validation.mjs';
 import {closedSale,launch} from '../settlement/fixture.mjs';
-import {reviewClose,reviewRefunds} from '../settlement/clearance.mjs';
+import {reviewClose,reviewDistributions,reviewRefunds} from '../settlement/clearance.mjs';
+import {distributionDigest} from '../settlement/distributions.mjs';
 import {refundDigest} from '../settlement/refunds.mjs';
 import {allocations} from '../vesting/allocations.mjs';
 import {buildPlan} from '../vesting/tree.mjs';
@@ -38,7 +39,10 @@ async function exercise(receive,send) {
     send({closePin,accepted:String(accepted),closedAt:review.closedAt});
     const result=await receive();
     assert.equal(result.closePin,closePin);
-    const returns=[];
+    const returns=[],distributions=[];
+    const reviewPaid=asOf=>reviewDistributions(operator,opening,[manifest],pins,{
+      closeDigest:review.reviewDigest,distributionDigest:distributionDigest(pins.fundingDigest,distributions),asOf,
+    });
     const reconcile=()=>reviewRefunds(operator,opening,[manifest],pins,refundDigest(pins.fundingDigest,returns));
     let plan=null,market=null,refundReview;
     if(result.outcome==='activated') {
@@ -59,6 +63,10 @@ async function exercise(receive,send) {
       }
       const release=rehearseRelease({operator,review,reviewDigest:review.reviewDigest,
         activation:receipt,receiptSha256,at:launch});
+      // Reconstruct the expected activation from the separately checked VM
+      // receipt, before adding any signed refunds or vesting observations.
+      distributions.push({saleId,kind:'activate',at:receipt.at,eventId:'simulatedPool',
+        lpQuote:accepted,lpTokens:BigInt(review.lpTokens),permanentlyLocked:true,authoritiesRevoked:true,finalized:true});
       const schedule=allocations(operator,wallets);
       assert.equal(digest(['studio.vesting.simulation.v1',review.reviewDigest,receiptSha256,
         schedule.start,schedule.end,schedule.rows.map(r=>r.payload)]),release.planDigest);
@@ -90,7 +98,8 @@ async function exercise(receive,send) {
     let returned=0n,distributed=0n,last=launch;
     const observe=(signature,kind,at,wallet,amount)=>{
       const event={saleId,eventId:digest([releasePin,signature]),kind,at,wallet,amount};
-      if (kind==='refund') returns.push(event);
+      if (plan) distributions.push(event);
+      else returns.push(event);
       const receipt=operator.observe(event);
       assert.equal(operator.observe(event),receipt);
       assert.equal(receipt.sale.delta,amount);
@@ -107,7 +116,14 @@ async function exercise(receive,send) {
       refundReview=await reconcile();
       assert.ok(refundReview.complete && refundReview.paid===result.held && refundReview.outstanding==='0');
     }
-    const evidence=digest(['10x.cycle.returns.v1',releasePin,paid.refundPin,refundReview?.reviewDigest??null]);
+    let atLaunch,distributionReview;
+    if (plan) {
+      atLaunch=await reviewPaid(launch);
+      assert.equal(atLaunch.returned,String(returned));
+      assert.equal(atLaunch.refundable,'0');
+      assert.equal(atLaunch.released,'0');
+      assert.equal(atLaunch.complete,false);
+    }
     for (const {signature,wallet,at,amount,claimed,distributionPaid,balance} of paid.claims) {
       // Eligibility continues after the last vesting second. Sale enforces
       // chronology and the remaining entitlement, with no extra claim cliff.
@@ -126,7 +142,17 @@ async function exercise(receive,send) {
       assert.equal(row.refundable+row.pendingRefund+row.claimable,0n);
       assert.equal(row.claimed,row.tokens);
     }
-    send({saleId,outcome:result.outcome,evidence,refundReview,deposits:deposits.length,refunds:refunds.length,
+    if(plan) {
+      distributionReview=await reviewPaid(last);
+      assert.ok(distributionReview.complete);
+      assert.equal(distributionReview.claimed,String(distributed));
+      assert.equal(distributionReview.claims,paid.claims.length);
+      assert.equal(distributionReview.refundPayments,paid.refunds.length);
+    }
+    const evidence=plan?digest(['10x.cycle.distributions.v1',releasePin,paid.refundPin,
+      atLaunch.reviewDigest,distributionReview.reviewDigest]):
+      digest(['10x.cycle.returns.v1',releasePin,paid.refundPin,refundReview.reviewDigest]);
+    send({saleId,outcome:result.outcome,evidence,refundReview,distributionReview,deposits:deposits.length,refunds:refunds.length,
       returned:String(returned),claims:paid.claims.length,distributed:String(distributed),
       ...(market?{market,vestedPin:vestedPin({mint,releasePin,market,reserveOwners,claims:paid.claims})}:{}),
       simulated:true,executable:false,custodyVerified:false});

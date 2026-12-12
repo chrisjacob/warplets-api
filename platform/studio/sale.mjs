@@ -129,6 +129,12 @@ export class Sale {
     return this.#privateCut(this.#beforeRecovery??this.#result);
   }
 
+  // A launched cut can be reconciled, never passed back for activation.
+  privateLaunchedCut() {
+    check(this.#status==='launched','Require a launched sale');
+    return this.#privateCut(this.#result);
+  }
+
   #privateCut({allocations,accepted,refund,lpTokens}) {
     return {closeId:this.#closeId,closedAt:this.#closed,accepted,refund,lpTokens,
       allocations:structuredClone(allocations)};

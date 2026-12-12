@@ -118,3 +118,7 @@ Previous checkpoint `e7515bf7` verified remotely. Hide wallet and personal ranks
 ### Compare the two close boundaries · 07:32 AEDT
 
 Previous checkpoint `7a0461bb` verified remotely. The presale simulator now compares two exact withdrawals and two regular-sale Card outcomes. The latter keeps 40 SOL deposited but can lose quorum. Separate all withdrawals and the selected wallet’s withdrawal. The revised preview explains that the pinned protocol does not enforce these results. Passed the strict build, 15 focused sale and disclosure tests, compressed asset checks and three browser scenarios covering five widths, keyboard selection, mobile focus links and module recovery. Next, bind successful launch, refunds and vesting observations to the independently reviewed close.
+
+### Successful distribution review · 07:35 AEDT
+
+Previous checkpoint `fa8189b7` verified remotely. Recheck original close digest, exact funding and allocation evidence, observed activation, each excess refund and the cumulative vested amount at each claim. Private aggregate output only. The regular and founding VM cycles each reconciled 970 SOL excess through 10 refunds and 400M tokens through 102 claims. A separate rollback returned 1,090 SOL. Passed 343 core and 67 SDK tests. The full offline VM sweep continues. See [successful distribution review](10X_SETTLEMENT_OPTIONS.md#successful-launch-excess-refunds-and-vesting). Next, improve mobile fee warnings and trim unnecessary sample data on the launch page.

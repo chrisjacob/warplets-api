@@ -48,6 +48,7 @@ export class FoundingRehearsal {
   balance(wallet, at) { this.#live(); return this.#sale.balance(wallet, at); }
   privateSettlement() { this.#live(); return this.#sale.privateSettlement(); }
   privateRefundCut() { this.#live(); return this.#sale.privateRefundCut(); }
+  privateLaunchedCut() { this.#live(); return this.#sale.privateLaunchedCut(); }
   privateHistory() {
     this.#live();
     if (!this.#closed) throw Error('Require a closed sale.');
