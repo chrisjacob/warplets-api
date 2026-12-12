@@ -1,0 +1,17 @@
+{
+  "name": "@10x/farcaster-probe",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.26.0",
+  "engines": {
+    "node": ">=22.16"
+  },
+  "scripts": {
+    "test": "node --no-addons --test authorship.probe.mjs"
+  },
+  "devDependencies": {
+    "@farcaster/auth-client": "0.7.1",
+    "@farcaster/core": "0.21.0",
+    "viem": "2.55.19"
+  }
+}
