@@ -66,3 +66,7 @@ node --no-addons platform/studio/claims/capture.mjs
 ### Independent rent check
 
 The LiteSVM rent schedule above differs materially from public devnet. On 12 December 2026 around 14:17 UTC with genesis verified and finalized slot 532290067 just before the reads, [getMinimumBalanceForRentExemption](https://solana.com/docs/rpc/http/getminimumbalanceforrentexemption) returned 375,950, 540,750, 746,750 and 754,475 lamports for 18, 82, 162 and 165 bytes respectively. At the 18-byte value, 10,000 claim accounts would require 3.7595 test SOL, before other accounts and fees. Neither the simulator nor devnet is a mainnet quote. See the [manual Devnet funding attempt](10X_BURN_EVIDENCE.md).
+
+## Two complete multi-Card distributions
+
+The [signed VM exercise and commands](../platform/studio/claims/batch/vm/README.md) combine the Core and Rewards images with two consecutive 1,000-Card roots, a partial claim, a transfer and a new-owner claim. The book, on-VM wallets, claim counters and both vaults reconciled for 2,001 payouts. A 1,192-byte legacy packet fits at proof depth ten with an existing recipient token account. Adding idempotent recipient account creation took 1,234 bytes and adding both compute settings alone took 1,244. Each exceeds the 1,232-byte limit. This experiment measures correctness and packet sizes with synthetic clocks. It leaves live ownership, transaction inclusion, unit economics and proof availability open.

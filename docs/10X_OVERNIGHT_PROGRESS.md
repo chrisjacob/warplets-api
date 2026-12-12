@@ -140,3 +140,7 @@ fe2f5997 verified remotely. [Interactive Stake](http://127.0.0.1:4198/stake#stak
 ### Vesting payload integrity · 03:10
 
 c4247831 verified remotely. Tree construction now checks payload bytes against the exact sorted wallet, amount and interval. The private rehearsal also rejects incomplete or substituted forecasts before activation. Allocation, tree and rehearsal tests 7/7, including isolated single-byte changes. Reran `activation/cycle.py` offline. Full failed-lock recovery and both signed 400M distributions passed. Next update launch latency and retry guidance, then register the signed batch evidence.
+
+### Signed bulk Card payouts · 03:11
+
+482e9888 verified remotely. [VM replay](../platform/studio/claims/batch/vm/README.md) passed in three-Card and 1,000-Card modes. Full rerun matched all 689,114,278,089 base units in 2,001 claims across 101 wallets. Wrong proof, prior owner, overclaim, replay and exhausted root rejected. At depth ten the legacy packet fits only with prior recipient account setup. Account creation exceeded the limit by two bytes. Maximum observed on rerun 497,717 CU. No throughput or mainnet conclusions. Weekly usage 27%. Check a shared lookup table, launch safeguards and the 39-holder case next.
