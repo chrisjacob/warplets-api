@@ -6,7 +6,7 @@ import {fields, integer} from './fields.mjs';
 
 const transfer=['wallet','amount'];
 const shapes=new Map([
-  ['deposit',[transfer,['slot','asset']]],['withdraw',[transfer]],['refund',[transfer]],['claim',[transfer]],
+  ['deposit',[transfer,['slot','asset']]],['withdraw',[transfer,['slot']]],['refund',[transfer]],['claim',[transfer]],
   ['close',[[],['slot']]],
   ['activate',[['lpQuote','lpTokens','permanentlyLocked','authoritiesRevoked','finalized']]],
   ['recover',[['recovered','noPool','finalized']]],

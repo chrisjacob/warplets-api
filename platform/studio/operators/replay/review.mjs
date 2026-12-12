@@ -115,7 +115,7 @@ function project(capture,holderPins) {
       fields(event,[...base,'wallet','amount'],kind==='deposit'?['asset']:[]);
       const {wallet,amount}=event;
       const asset=Object.hasOwn(event,'asset')?{asset:event.asset}:{};
-      commands.push({...common,kind,wallet,amount,...(kind==='deposit'?{slot,...asset}:{})});
+      commands.push({...common,kind,wallet,amount,slot,...asset});
       head=digest([schema,head,{...event,amount:String(requireAmount(amount,true))}]);
     }
   }

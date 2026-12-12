@@ -56,3 +56,7 @@ Keep the approved economics and launch blocks. Work uses synthetic inputs, isola
 ### Native withdrawal boundary · 06:45 AEDT
 
 `node platform/studio/vm-check.mjs --check` passed prerequisites for 20 exercises. Ran the [new comparison](../platform/studio/meteora/boundary/README.md) twice locally, including the final per-escrow checks. The native creator took 400 SOL on both sides of the threshold. The approved calculation accepts 40 SOL in one case and refunds the entire 3,900.999999999 SOL in the other. In both executions 39 buyers exceeded 10M tokens. These signed VM results confirm the native failure. No live signatures or economic changes. Weekly usage 35%. Next, verify the ordered book before any local release review.
+
+### Ordered funding and cutoff · 06:46 AEDT
+
+Native checkpoint `a7074cdd` verified against the remote. The [v2 private review](10X_SETTLEMENT_OPTIONS.md) now requires original funding observations and rejects an identical final ledger with a substituted withdrawal, close second or slot. Every intermediate wallet limit, peak, net amount and fully withdrawn row is checked. Missing evidence requires re-review, with no change to withdrawal rights. Targeted Node suites including economics, sale, operators, ownership replay, settlement, resume and activation passed 89/89. Synthetic sources still require independent authentication. Next, verify the original close and every payment after failure or rollback.

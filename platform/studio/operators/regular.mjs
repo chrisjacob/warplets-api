@@ -7,6 +7,7 @@ import { fields, id, integer, requireInput } from '../access/validation.mjs';
 import { applyWhitelist, initWhitelist, admissionState, ownHolderRank } from '../access/whitelist.mjs';
 import { requireTime } from '../economics.mjs';
 import { Sale } from '../sale.mjs';
+import { privateHistory } from './history.mjs';
 
 const base = ['saleId', 'eventId', 'kind', 'at'];
 const versioned = [...base, 'expectedVersion'];
@@ -30,19 +31,26 @@ export class RegularRehearsal {
     initWhitelist(this.#db);
   }
 
-  dispose() { this.#db.close(); }
+  dispose() { if (this.#db.isOpen) this.#db.close(); }
+  #live() { requireInput(this.#db.isOpen, 'Rehearsal closed.'); }
   get terms() { return this.#sale.terms; }
   get version() { return this.#head?.version ?? 0; }
   audit() { return auditWhitelist(this.#db, this.terms.saleId); }
   rank(wallet) { return ownHolderRank(this.#db, this.terms.saleId, wallet); }
   balance(wallet, at) { return this.#sale.balance(wallet, at); }
-  privateSettlement() { return this.#sale.privateSettlement(); }
+  privateSettlement() { this.#live(); return this.#sale.privateSettlement(); }
+  privateHistory() {
+    this.#live();
+    if (!this.#closed) throw Error('Require a closed sale.');
+    return privateHistory(this.#seen);
+  }
 
   admission(wallet) {
     return admissionState(this.#db, this.terms.saleId, wallet);
   }
 
   demand() {
+    this.#live();
     return { ...this.#sale.demand(wallet => this.admission(wallet).eligible),
       version: this.version, cardCut: this.#cut ?? null };
   }
@@ -126,7 +134,7 @@ export class RegularRehearsal {
   }
 
   observe(input) {
-    requireInput(this.#db.isOpen, 'Rehearsal closed.');
+    this.#live();
     const event = structuredClone(input);
     const { saleId, eventId, kind, at, expectedVersion, slot } = event;
     requireInput(saleId === this.terms.saleId, 'Wrong sale.');

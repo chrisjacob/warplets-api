@@ -7,6 +7,7 @@ import { digest, fields, id, integer, requireInput as check } from '../access/va
 import { admissionState, applyWhitelist, initWhitelist } from '../access/whitelist.mjs';
 import { requireTime } from '../economics.mjs';
 import { Sale } from '../sale.mjs';
+import { privateHistory } from './history.mjs';
 
 const controls = new Set(['import','review','screen']);
 const versioned = ['saleId', 'eventId', 'kind', 'at', 'expectedVersion'];
@@ -45,6 +46,11 @@ export class FoundingRehearsal {
   admission(wallet) { return admissionState(this.#db, this.terms.saleId, wallet); }
   balance(wallet, at) { this.#live(); return this.#sale.balance(wallet, at); }
   privateSettlement() { this.#live(); return this.#sale.privateSettlement(); }
+  privateHistory() {
+    this.#live();
+    if (!this.#closed) throw Error('Require a closed sale.');
+    return privateHistory(this.#seen);
+  }
 
   #live() { check(this.#db.isOpen, 'Rehearsal closed.'); }
 
