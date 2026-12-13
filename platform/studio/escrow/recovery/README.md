@@ -17,6 +17,8 @@ The [Rust program](lab.rs) uses [Pinocchio](https://github.com/anza-xyz/pinocchi
 
 The fixed anniversary is 1 January 2025 UTC, 366 days after opening. For these fixtures US$100 per SOL makes the position limits 0.1–100 SOL. Minimum viability requires 40 funded buyers and at least 40 SOL summed after clipping each balance to 1 SOL. This is only a feasibility test at that exact price. A below-minimum book refunds at the deadline. A viable book waits an illustrative hour after close. No transaction is needed to advance the clock. Pre-existing account funding never counts as a buyer deposit. Excess gifts and rent stay behind.
 
+The same command also runs the [stateful accounting tests](PROPERTIES.md) against the same pinned bytes. These independently recalculate running totals and check recovery through different transaction orders.
+
 ## Results and limits
 
 [check.py](check.py) verifies both [fixture hashes](../../settlement/cases.mjs) and replays all eight books twice. Each pass returns **9,498,999,999,999 lamports** of net principal across 379 synthetic positions after no opening. Withdrawals are reconciled separately. The deadline pass uses the buyer alone. The early-close pass tries to close each book, waits for the anniversary where required and uses an independent sponsor alone for refunds. A sponsor cannot redirect the payment. One buyer per book waits another year. The two passes recorded 2,299 successes and 98 expected rejections with 11,985,000 lamports of simulated fees, excluding setup airdrops and separate boundary tests.

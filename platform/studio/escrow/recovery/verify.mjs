@@ -58,8 +58,10 @@ const first = build()
 assert(first.equals(build()), 'Two clean builds produced different programs')
 assert(!first.includes(root), 'Program contains the absolute checkout path')
 console.log('PASS byte-identical offline builds', first.length, 'bytes')
-execFileSync(python, ['-I', '-B', join(here, 'check.py')], {
-  ...options,
-  input: first,
-  stdio: ['pipe', 'inherit', 'inherit'],
-})
+for (const script of ['check.py', 'properties.py']) {
+  execFileSync(python, ['-I', '-B', join(here, script)], {
+    ...options,
+    input: first,
+    stdio: ['pipe', 'inherit', 'inherit'],
+  })
+}

@@ -301,3 +301,9 @@ Prefer the native liquidity layer and keep all buyer transaction flows disabled.
 Resumed verified `fe3ca4abcb6e065d0a8b44c6b7f22ec1adefbbd9`. The owner now explicitly authorizes a separate agent-created Devnet wallet, free faucet funds and end-to-end Devnet tests. Keep every operation pinned to Devnet. No real funds, existing wallets, production activation, paid endpoints, credential sharing or unrelated operational changes. Use only disposable test assets. Keep the expired Rust experiment isolated and avoid exposing any public deposit path.
 
 First verify official cluster identity and free funding availability. Isolate test keys locally and retain only public evidence. Reconcile each signature, finality, accounts, exact costs and failures before advancing. Exercise supported native token, refund and liquidity paths, retaining the original eight reference settlements separately from any scaled mechanical rehearsal. Extend the independent recovery tests with randomized transaction histories and interleaved refunds. Require evidence at each layer, document gaps honestly and keep every real-money gate closed.
+
+### Expanded independent recovery proof · 16:29 AEDT
+
+Verified `7dc2e0f7bf3c4920c6c784048a0dad035765bdd3`. The integrated [property checks](../platform/studio/escrow/recovery/PROPERTIES.md) passed against two byte-identical builds. Across 38 book runs, 216 ordered triples and a zero-balance recipient, 11,748 synthetic transactions succeeded and 2,485 rejections preserved accounted principal. 1,117 positive positions recovered in each fee-payer mode. These are deterministic LiteSVM observations of expired code only. They establish neither an audit nor safe real-money custody.
+
+An isolated agent-created test wallet received 0.1 Devnet SOL through an address-only faucet, verified at finalized slot 532517599. No real funds or existing account used. Next record funded transactions independently from these VM results.
