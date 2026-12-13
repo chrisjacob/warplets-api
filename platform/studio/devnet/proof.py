@@ -249,7 +249,7 @@ def wait_until(second):
         if now >= second:
             return now
         remaining = second - now
-        assert 0 < remaining <= 300
+        assert 0 < remaining <= 900
         print("Waiting on Devnet clock", remaining, "seconds", flush=True)
         time.sleep(remaining + 1)
     raise RuntimeError("Clock did not reach the target")

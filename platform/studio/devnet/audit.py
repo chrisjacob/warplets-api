@@ -11,6 +11,8 @@ import json
 from pathlib import Path
 from struct import pack
 import sys
+import time
+from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 import solders
@@ -39,9 +41,22 @@ def rpc(method, *params):
     assert method in ("getGenesisHash", "getSignatureStatuses", "getTransaction")
     body = json.dumps(dict(jsonrpc="2.0", id=1, method=method, params=params)).encode("ascii")
     request = Request(RPC, data=body, headers={"Content-Type": "application/json"})
-    with build_opener(Direct()).open(request, timeout=20) as response:
-        assert response.geturl() == RPC and response.status == 200
-        data = response.read(2_000_001)
+    for attempt in range(3):
+        if method == "getTransaction":
+            time.sleep(0.5)
+        try:
+            with build_opener(Direct()).open(request, timeout=20) as response:
+                assert response.geturl() == RPC and response.status == 200
+                data = response.read(2_000_001)
+            break
+        except HTTPError as exc:
+            exc.close()
+            if exc.code != 429 or attempt == 2:
+                raise
+            wait = max(int(exc.headers.get("Retry-After", "0")), 12 * (attempt + 1))
+            if wait > 60:
+                raise
+            time.sleep(wait)
     assert len(data) <= 2_000_000
     reply = json.loads(data)
     assert reply["jsonrpc"] == "2.0" and reply["id"] == 1
@@ -179,12 +194,16 @@ def check_step(row, receipt, payer, funded, issued):
 def audit(proof):
     payer, steps = proof["payer"], proof["steps"]
     assert Pubkey.from_string(payer).is_on_curve()
-    compare(proof, genesis=GENESIS)
+    assert proof['genesis'] == GENESIS
     assert isinstance(steps, list) and 1 <= len(steps) <= 64
+    assert steps[0]["label"] == "faucet" and all(a["slot"] < b["slot"] for a, b in zip(steps, steps[1:]))
     sigs = [step["signature"] for step in steps]
     assert len(set(sigs)) == len(steps), "Duplicate transaction"
     assert len({step["label"] for step in steps}) == len(steps), "Duplicate label"
     for row in steps:
+        assert {"label", "signature", "slot", "signer", "sha256", "bytes", "fee"} <= row.keys()
+        if row["label"] != "faucet":
+            assert {"deltas", "units", "blockTime"} <= row.keys()
         assert row["label"].isascii() and row["label"].isidentifier() and len(row["label"]) <= 64
         assert not row.get("simulationOnly") and u64(row["slot"]) > 0
         assert str(Signature.from_string(row["signature"])) == row["signature"]

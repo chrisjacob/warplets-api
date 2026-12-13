@@ -2,18 +2,15 @@
 import ctypes as c
 import json
 import os
-from base64 import b64decode
 from datetime import datetime, timezone
-from hashlib import sha256
 from pathlib import Path
 import sys
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 
 import solders
 from solders.keypair import Keypair
-from solders.pubkey import Pubkey
 
-if not __debug__ or not sys.flags.isolated or solders.__version__ != "0.29.0":
+if not __debug__ or not sys.flags.isolated or not sys.dont_write_bytecode or solders.__version__ != "0.29.0":
     raise RuntimeError("Use the pinned lab with -I -B and assertions enabled")
 
 HERE = Path(__file__).resolve().parent
