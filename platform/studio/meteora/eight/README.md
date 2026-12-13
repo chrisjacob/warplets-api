@@ -68,3 +68,20 @@ Run the [buyer-only rehearsal](../exit/replay.py) from the repository root with 
 After deposits, the harness clears the signer map and retains only disposable buyers for subsequent actions. It rebuilds the buyer instructions from public account addresses and compares them against the SDK. No creator withdrawal and no pool creation occur. There were 753 single-signer attempts, including 32 expected rejections for timing or duplication. Both pre-close withdrawals worked. All 39 wallets in the below-floor book received a full wSOL refund. A buyer in each book waited 365 simulated days. All 340 buyers in books that passed the native threshold could claim tokens despite the missing pool. All wallet amounts matched the original native output, including its discrepancies.
 
 Of 379 post-close refund attempts, 260 credited wSOL. The other 119 returned zero while buyers paid 595,000 lamports in transaction fees and funded token accounts with another 242,674,320 lamports in this VM. Account funding is distinct from fees. These calls are diagnostic only. Verify positive entitlement and destination, quote the fee and any account funding, and suppress a zero-value signing request. A successful transaction alone cannot establish that a buyer received money.
+
+### Read-only refund preview
+
+Before the diagnostic transaction, [the replay](../exit/replay.py) checks the SDK-decoded sale terms, the buyer's program-owned registry-zero record and the associated wSOL account. No private key or transaction enters the amount calculation. It distinguishes open, absent, previously settled, zero and positive results. In the isolated VM the one-signature fee was fixed at 5,000 lamports. The predicted amount, fee and account funding matched all 379 observed deltas. The diagnostic replay deliberately executes zero-value cases with disposable signers to measure the effect. No signing flow is exposed to users.
+
+[Compare the amounts independently](observed.test.mjs) against the pinned close calculations. In this comparison a failed approved sale owes all net principal even when the provider classified it as successful.
+
+| Provider quote | Approved result | Wallets |
+| --- | --- | ---: |
+| Zero | Nothing to refund | 40 |
+| Zero | Principal still owed, 78 SOL in `tooFew` and 40 SOL in `lostAccess` | 79 |
+| Positive | Smaller than the approved refund | 90 |
+| Positive | Larger than the approved refund | 91 |
+| Positive | Refund matches but the token allocation differs | 40 |
+| Positive | Both amounts match | 39 |
+
+Suppress zero-value prompts. A provider reporting zero does not cancel an outstanding obligation. Show the difference and retain a recovery record. For positive amounts, verify the entire settlement separately before presenting any result as complete. Fee and account funding estimates are specific to this fixture. A live check would require fresh authenticated state, actual costs, a reviewed payment path and independent confirmation of delivery. No such integration exists.

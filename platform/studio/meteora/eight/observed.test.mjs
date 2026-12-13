@@ -65,3 +65,26 @@ test('native amounts are identical for two 40 SOL books that differ only in fina
   assert.deepEqual(select(orders,'lostAccess').filter(row=>row.at(-1)==='0'),
     [['w040','1000000000','0','0']]);
 });
+
+test('a zero native refund can hide unpaid principal and an exact refund can hide a wrong allocation',()=>{
+  const rows=actual.map(([name,wallet,,paid,units],i)=>{
+    const [book,subject,,due,approved]=target[i];
+    assert.deepEqual([name,wallet],[book,subject]);
+    return {name,paid:BigInt(paid),due:BigInt(due),tokensMatch:units===approved};
+  });
+  const zero=rows.filter(r=>!r.paid);
+  const unpaid=zero.filter(r=>r.due>0n);
+  assert.equal(zero.length,119);
+  assert.equal(unpaid.length,79);
+  assert.deepEqual([...new Set(unpaid.map(r=>r.name))],['tooFew','lostAccess']);
+  assert.equal(sum(unpaid.map(r=>r.due)),118n*SOL);
+  assert.equal(zero.filter(r=>!r.due&&r.tokensMatch).length,40);
+
+  const positive=rows.filter(r=>r.paid>0n);
+  assert.equal(positive.length,260);
+  assert.equal(positive.filter(r=>r.paid<r.due).length,90);
+  assert.equal(positive.filter(r=>r.paid>r.due).length,91);
+  const exact=positive.filter(r=>r.paid===r.due);
+  assert.equal(exact.filter(r=>!r.tokensMatch).length,40);
+  assert.equal(exact.filter(r=>r.tokensMatch).length,39);
+});

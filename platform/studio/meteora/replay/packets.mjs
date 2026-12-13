@@ -108,6 +108,21 @@ async function build(input) {
   const client = await sale.Presale.create(connection, address, programId);
   client.setComputeUnitOptimization(false);
   const presaleAccount = client.presaleAccount;
+  if (input.action === 'readRefundTerms') {
+    // Read-only. Restrict this quote to the one-registry, zero-fee wSOL fixture.
+    const p = presaleAccount;
+    assert.equal(p.presaleMode, sale.PresaleMode.Prorata);
+    assert.equal(p.totalPresaleRegistryCount, 1);
+    assert.equal(p.quoteTokenProgramFlag, 0);
+    assert.ok(p.quoteMint.equals(quoteMint) && p.baseMint.equals(mint));
+    assert.ok(p.quoteTokenVault.equals(sale.deriveQuoteTokenVault(address, programId)));
+    const r = p.presaleRegistries[0];
+    assert.equal(r.depositFeeBps.toString(), '0');
+    assert.equal(p.totalDepositFee.toString(), '0');
+    assert.equal(r.totalDeposit.toString(), p.totalDeposit.toString());
+    return {address, end:p.presaleEndTime.toString(), minimum:p.presaleMinimumCap.toString(),
+      maximum:p.presaleMaximumCap.toString(), total:p.totalDeposit.toString()};
+  }
   if (input.action === 'withdraw') {
     assert.equal(presaleAccount.totalDeposit.toString(),String(input.before));
     const owner=buyers[input.buyer];

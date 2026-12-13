@@ -5,6 +5,7 @@ from itertools import groupby
 import json
 from pathlib import Path
 from runpy import run_path
+from struct import unpack_from
 from subprocess import PIPE, Popen
 
 from solders.instruction import AccountMeta, Instruction
@@ -22,6 +23,45 @@ ATA = pk("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL")
 AUTHORITY = pk("4Xgt6XKZiowAGNdPWngVAwpYbSwAmbBnRBPtCFXhrypc")
 MEMO = pk("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr")
 REFUND = "withdraw_remaining_quote"
+
+
+def preview(vm, sale, terms, owner):
+    """Read one position with public keys only. No instructions, proposed outcome or other bids."""
+    assert vm.get_account(sale).owner == PRESALE and terms["address"] == str(sale)
+    end, minimum, maximum, total = (int(terms[k]) for k in ("end", "minimum", "maximum", "total"))
+    assert (end, minimum, maximum) == (END, 40 * SOL, 400 * SOL)
+    if vm.get_clock().unix_timestamp < end:
+        return "open", 0, 0, 0
+
+    account = Pubkey.find_program_address([b"escrow", bytes(sale), bytes(owner), b"\0"], PRESALE)[0]
+    entry = vm.get_account(account)
+    if entry is None:
+        return "absent", 0, 0, 0
+    data = entry.data
+    assert entry.owner == PRESALE and not entry.executable and len(data) == 200
+    assert data[:8] == sha256(b"account:Escrow").digest()[:8]
+    assert data[8:72] == bytes(sale) + bytes(owner)
+    amount, _, settled, registry = unpack_from("<QQBB", data, 72)
+    assert settled in (0, 1) and registry == 0 and unpack_from("<Q", data, 120)[0] == 0
+    assert 0 <= amount <= total
+    if settled:
+        return "settled", 0, 0, 0
+    if total < minimum:
+        due = amount
+    else:
+        due = max(0, total - maximum) * amount // total
+
+    destination = Pubkey.find_program_address([bytes(owner), bytes(TOKEN), bytes(NATIVE)], ATA)[0]
+    existing = vm.get_account(destination)
+    rent = vm.minimum_balance_for_rent_exemption(165)
+    if existing is not None:
+        assert existing.owner == TOKEN and not existing.executable and len(existing.data) == 165
+        assert existing.data[:64] == bytes(NATIVE) + bytes(owner)
+        assert existing.data[108:113] == bytes([1, 1, 0, 0, 0])
+        assert existing.lamports == rent + unpack_from("<Q", existing.data, 64)[0]
+        rent = 0
+    # Hypothetical debit for this lab's one-signature transaction only.
+    return ("positive" if due else "zero"), due, 5_000, rent
 
 
 def buyer_instructions(sale, owner, mint, action, amount):
@@ -138,7 +178,11 @@ def exercise(codec, rows, counts):
     for i, (buyer, _) in enumerate(people):
         escrow(market, sale, buyer, net[i])
 
+    terms = market.build("readRefundTerms", state=market.encoded(sale))
+    assert int(terms["total"]) == total
+    assert preview(market.vm, sale, terms, people[0][0]) == ("open", 0, 0, 0)
     market.time(END)
+    assert preview(market.vm, sale, terms, market.admin) == ("absent", 0, 0, 0)
     submit(0, "withdraw", actions["withdraw"], amount=SOL // 100, error=6013)
     failed = total < 40 * SOL
     refunds, tokens = [], []
@@ -149,7 +193,15 @@ def exercise(codec, rows, counts):
             market.time(END + 365 * DAY)
             if exits[i]:
                 assert market.balance(row["quote"]) == exits[i]
+            terms = market.build("readRefundTerms", state=market.encoded(sale))
+        # Observe the quote before building or signing the diagnostic transaction.
+        status, estimate, fee, rent = preview(market.vm, sale, terms, buyer)
+        previous_fees, previous_rent = counts["fees"], counts["ataRent"]
         paid = submit(i, REFUND, row["refund"])
+        assert status == ("positive" if paid else "zero") and estimate == paid
+        assert counts["fees"] - previous_fees == fee
+        assert counts["ataRent"] - previous_rent == rent
+        assert preview(market.vm, sale, terms, buyer) == ("settled", 0, 0, 0)
         expected = net[i] if failed else max(0, total - 400 * SOL) * net[i] // total
         assert paid == expected and market.balance(row["quote"]) == paid + exits[i]
         refunds.append(paid)
@@ -197,6 +249,16 @@ def main():
         "fees": 3_765_000, "ataRent": 1_466_242_320, "zeroRefundFees": 595_000,
         "zeroRefundRent": 242_674_320,
     }
+    zero = Counter()
+    for expected_row, actual_row in zip(fixture["expected"].splitlines()[1:], output[1:], strict=True):
+        name, label, _, target, _ = expected_row.split("\t")
+        book, subject, _, paid, _ = actual_row.split("\t")
+        assert (name, label) == (book, subject)
+        if int(paid) == 0:
+            zero["unpaid" if int(target) else "noRefundNeeded"] += 1
+            zero["missingLamports"] += int(target)
+    assert zero == {"unpaid": 79, "missingLamports": 118 * SOL, "noRefundNeeded": 40}
+    print("Read-only native preview matched 379 amounts and costs. Zero quotes", dict(zero))
     print("Buyer-only attempts, costs in lamports", json.dumps(counts))
     print("PASS matching native outcomes with no creator withdrawal or pool.", report)
 
