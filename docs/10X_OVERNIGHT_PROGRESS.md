@@ -274,3 +274,7 @@ Retain approved caps, pricing, liquidity, admission and refunds. Keep the wallet
 ### Native custody boundary · 15:30 AEDT
 
 Verified plan at `b39f04c6`. The [registry comparison](../platform/studio/meteora/eight/README.md#can-multiple-registries-solve-the-mismatch) and earlier controls passed 14 focused tests. Splitting deposits cannot supply the 50 missing refunds even with ideal per-book targets on the four approved successes. [Direct buyer replay](../platform/studio/meteora/eight/README.md#exit-with-no-operator) verified 753 buyer-only attempts across all 379 rows. No pool was required for token release. 119 diagnostic refund calls succeeded for zero value. The SDK and preset program still disagree with six approved books. Keep the shared liquidity layer and investigate a narrowly scoped local recovery experiment.
+
+### Verify the native liquidity layer · 15:37 AEDT
+
+Started from verified `42335b9061096352ac1fbc3480cdfc6e67cdf569`. All 31 cases in `node platform/studio/vm-check.mjs --full` passed offline, including buyer-only Presale exits and [DAMM v2 event reconciliation](../platform/studio/meteora/liquidity-proof/README.md). In a separate cooperative 120 SOL simulation, six decoded events matched signed transactions and measured state, eight altered examples failed and the LP collected 360,120,531 lamports with one remaining in the vault. This supports reusing the native pool, lock and fee machinery. It cannot compel the creator to use the intended path or establish a deployed identity. Keep the fee endpoint and integration unapproved.

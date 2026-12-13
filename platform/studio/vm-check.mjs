@@ -29,6 +29,8 @@ const extended = [
   ['claims/batch/vm/replay.py', '--full', '--versioned'],
   ['meteora/boundary/compare.py'],
   ['meteora/eight/compare.py'],
+  ['meteora/exit/replay.py'],
+  ['meteora/liquidity-proof/replay.py'],
   ['meteora/atomic-open/replay.py'],
   ['meteora/atomic-vesting/replay.py'],
   ['escrow/vm/replay.py'],
