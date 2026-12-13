@@ -3,6 +3,7 @@ import {Claims, doc, format, PersonalStatus, standard, usePortfolio, type Collec
 import {Deferred} from './deferred';
 import {Facts} from './facts';
 import art from './assets/cards-campaign.webp';
+import preview from './preview-v1.json';
 import './cards.css';
 
 const Archive=lazy(()=>import('./archive').then(m=>({default:m.Archive})));
@@ -25,9 +26,9 @@ function LevelStudy(){
   const [level,select]=useState(1);
   const [age,change]=useState(0);
   return <section className="split block" id="level-study">
-    <div><p className="kicker">Example · Utility timing unconfirmed</p>
+    <div><p className="kicker">Example · Successful launch cycles</p>
       <h2>Try a pairing<span>.</span></h2>
-      <p>This example counts successful launches after activation. The final utility clock is still under review. Only minted, active Cards can accrue rewards.</p>
+      <p>This example counts successful launches since the collection’s meme launched. Failed launches and skipped months don’t advance the clock. Only minted, active Cards can accrue rewards.</p>
       <label htmlFor="level">Pair two Cards of the same Level and collection</label>
       <select id="level" value={level} onChange={e=>select(Number(e.target.value))}>
         {levels.map((count,i)=><option key={i} value={i+1}>{i+1}X · {count} of 1,000 at mint</option>)}
@@ -97,8 +98,14 @@ function Collection(){
     </section>
     <section className="card-terms split">
       <div><h3>Before you collect</h3><p>The founding collection has no confirmed sale date or price. If $10X never launches, utility may never start. A Card gives no automatic entry to its own presale.</p>
+        <details><summary>How do rewards reach my wallet?</summary>
+          <p>Rewards build up on a minted, active Card. They don’t arrive in your wallet automatically. The current owner can request a claim, even after utility ends.</p>
+          <p>In the example the owner pays a network fee when claiming. Token accounts and claim records can require separate SOL deposits. Claims are unavailable and final costs are unconfirmed.</p>
+          <a className="link" href={doc('/cards/rewards/')}>How Card claims work ↗</a>
+        </details>
         <details><summary>Mint price, ownership and refunds</summary>
-          <p>Sale order and refund terms remain unconfirmed. Check the final terms before buying a transferable Card. Assume no discretionary refund. Statutory rights are unaffected.</p>
+          <p>Paid founding mints and reservations are closed. Refund terms still need confirmation. Check the final terms before buying a transferable Card. Assume no discretionary refund. Statutory rights are unaffected.</p>
+          <p>Regular mints in the preview open around {preview.regularMintDelayHours} hours after a successful launch. Previous active Cards can keep earning during the wait.</p>
           <p>The planned price is fixed in SOL per collection, plus buyer-paid fees. The limit of {standard.mintLimit} lifetime primary mints per wallet per collection does not limit secondary ownership.</p>
         </details>
         <a className="link" href={doc('/cards/collecting/')}>Collecting guide ↗</a></div>

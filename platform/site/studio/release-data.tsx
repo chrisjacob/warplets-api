@@ -5,13 +5,15 @@ import './releases.css';
 
 // Only the review server's static announcement and read-only test snapshots.
 // Times are UTC milliseconds. Amounts are base-unit strings, never JSON floats.
+// Only this schedule has been selected for the one-second preview.
+export const previewSchedule='exact-finish';
 export type Release = {
   id:string; ticker:string; name:string; spec:string;
   phase:'upcoming'|'presale'|'launch'|'active'|'historical';
   story?:string; deviations?:string; mint?:string;
   opensAt?:number; closesAt?:number; activatedAt?:number; asOf?:number; validUntil?:number;
   sale?:{funded:string; peak:string; min:string; max:string; feasible:string; wallets:number};
-  pool?:{quote:string; tokens:string; schedule:'target'};
+  pool?:{quote:string; tokens:string; schedule:typeof previewSchedule};
   market?:{fdv:string; openFdv:string; highFdv:string};
 };
 export const founding:Release={
@@ -44,7 +46,7 @@ export function isRelease(x:unknown):x is Release {
     || !amount(sale.feasible) || !amount(sale.peak) || BigInt(sale.funded)>BigInt(sale.peak)
     || BigInt(sale.feasible)>BigInt(sale.funded) || BigInt(sale.feasible)>BigInt(sale.max)
     || typeof sale.wallets!=='number'||!Number.isSafeInteger(sale.wallets)||sale.wallets<0)) return false;
-  if(pool!==undefined && (!record(pool) || pool.schedule!=='target' || !amount(pool.quote)|| pool.quote==='0'
+  if(pool!==undefined && (!record(pool) || pool.schedule!==previewSchedule || !amount(pool.quote)|| pool.quote==='0'
     || !amount(pool.tokens)||pool.tokens==='0'||BigInt(pool.tokens)>BigInt(standard.supply)*10n**9n)) return false;
   if(market!==undefined && (!record(market)|| !amount(market.fdv) || !amount(market.highFdv)
     || !amount(market.openFdv)|| BigInt(market.highFdv)<BigInt(market.fdv)

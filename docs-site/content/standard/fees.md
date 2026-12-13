@@ -1,8 +1,10 @@
 # Trading fees
 
-The standard targets an opening swap fee of **{{openingFeePercent}}%**, falling linearly to **{{normalFeePercent}}%** over **{{protectionSeconds}} seconds**. The ordinary rate then stays at {{normalFeePercent}}% in the official pool.
+**{{openingFeePercent}}% is the rounded opening rate.** The preview uses **{{previewOpeningPercent}}%** at activation. It falls in equal steps every second to **{{normalFeePercent}}%** after **{{protectionSeconds}} seconds**. No live pool is verified here.
 
-At the opening rate, a 1 SOL swap could pay 0.9 SOL in pool fees alone. The remaining 0.1 SOL would enter the trade before market impact. Waiting for the ordinary rate is the default choice in the preview.
+At the first step, a simulated 1 SOL purchase costs {{previewFeeSol}} SOL in trading fees. The remaining {{previewNetSol}} SOL enters the trade before market impact. The preview defaults to waiting for the ordinary rate.
+
+Fees round up to whole lamports. On a very small purchase, this can put the effective rate above the fee ceiling. In that case the preview blocks the review.
 
 ## Where fees go
 

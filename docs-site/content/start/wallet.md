@@ -2,6 +2,13 @@
 
 You can browse all five sections and check public eligibility without connecting or signing. Choose **Check address** to open **Eligibility**. Enter only a public Solana address to check it against the local test list.
 
+## What each request means
+
+- **Check address** sends the public address to the local list checker. This lookup never calls a smart contract. Cancel any wallet prompt that appears during the check.
+- **Connect** shares the selected public address with the app. You can stop before signing anything.
+- **Sign message** proves control of that address for the optional sign-in below. Read the exact message first.
+- **Approve transaction** can move assets or change permissions. The preview does not offer this action. Check the [official contracts](/resources/contracts/) before considering a future presale.
+
 ## Viewing your own rank
 
 **My holder rank** appears on Eligibility only when a holder ranking is available. If you do not see it, you can still check a public address. The rank and eligibility results are separate.

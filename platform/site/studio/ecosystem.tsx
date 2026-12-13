@@ -6,10 +6,8 @@ import {readJson, requestSignal} from './response';
 import standard from '../../studio/standard-v1.json';
 export {standard};
 
-export function doc(path:string) {
-  const local=['127.0.0.1','localhost'].includes(location.hostname);
-  return (local?'http://127.0.0.1:4321':'https://docs.10x.meme')+path;
-}
+import {doc} from './guide';
+export {doc};
 
 type Feed={releases:Release[];pools:Pool[];posts:Post[];simulation:boolean};
 const announcement:Feed={releases:[founding],pools:[],posts:[],simulation:false};
@@ -174,9 +172,13 @@ export function Claims({position,only}:{position:Position;only?:Category}) {
   return <div className="claims">{rows.map(k=><details key={k}>
     <summary>{categories[k]} <strong>{format(position[k])} {k==='refund'?'SOL':'$'+position.ticker}</strong></summary>
     {k==='refund'?<p>A refund returns SOL to the original wallet. No reinvestment or fee payment is requested here.</p>:
-      <><p>{k==='cards'?'The current Card owner must be verified at claim time. ':''}Claim to your wallet first. If you later choose to stake, verify the claim settled before approving a separate stake. A failed stake leaves the claimed tokens in your wallet.</p>
+      <>{k==='cards'&&<>
+        <p>Only the current Card owner can request the unpaid amount. A transfer passes that right to the new owner. The app must recheck ownership before each claim.</p>
+        <p className="small">In this example you pay the network fee. A failed transaction can still cost a fee. Check who pays and compare the SOL needed upfront with the final cost. Token accounts, claim records and Card updates can require separate deposits.</p>
+      </>}
+      <p>Claim to your wallet first. If you later choose to stake, verify the claim settled before approving a separate stake. A failed stake leaves the claimed tokens in your wallet.</p>
       <div className="actions"><button disabled className="option">Claim</button><button disabled className="option">Claim &amp; {k==='stake'?'Restake':'Stake'}</button></div></>}
     <p className="small">Transfers are unavailable. Fees, delivery and recovery have yet to be verified. No automatic staking.</p>
-    <a className="link" href={doc(k==='refund'?'/memes/commitments/':'/stake/claims/')}>How {k==='refund'?'refunds':'claims'} work →</a>
+    <a className="link" href={doc(k==='refund'?'/memes/commitments/':k==='cards'?'/cards/rewards/':'/stake/claims/')}>How {k==='refund'?'refunds':'claims'} work →</a>
   </details>)}</div>;
 }

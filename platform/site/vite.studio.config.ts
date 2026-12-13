@@ -7,7 +7,7 @@ import react from '@vitejs/plugin-react';
 // optional vendor SDKs and the original application. Review shared imports
 // deliberately, including lazy chunks and modules removed by tree shaking.
 const shared = new Set([
-  'site/src/wallet-adapters.ts', 'domain/collections/policy.mjs',
+  'site/src/wallet-adapters.ts', 'site/studio/preview-v1.json', 'domain/collections/policy.mjs',
   'security/canonical.mjs', 'server/base58.mjs',
   'earn/supported-post.mjs', 'earn/validation.mjs', 'studio/standard-v1.json',
   'studio/economics.mjs', 'studio/fields.mjs', 'studio/presale.mjs', 'studio/sale.mjs',

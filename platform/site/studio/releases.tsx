@@ -1,5 +1,6 @@
 import {lazy, useEffect, useState} from 'react';
 import {Deferred} from './deferred';
+import preview from './preview-v1.json';
 import {Claims, doc, format, PersonalStatus, standard, useFeed, usePortfolio} from './ecosystem';
 import {Facts, quantity} from './facts';
 import {isCurrent, pathFor, useReleaseTime, type Release} from './release-data';
@@ -21,7 +22,8 @@ function LaunchPlan() {
     <summary>How the planned presale works</summary>
     <p>Commit {dollars(standard.commitmentUsd)} in SOL at the opening conversion rate. Withdraw before close. At least {standard.minWallets} eligible wallets must fund {dollars(standard.raiseUsd)} in accepted commitments.</p>
     <p>Everyone pays the same final price. Commitments are allocated proportionally up to {standard.capPercent}% of supply per wallet. Excess SOL is refundable. Tokens vest continuously over {standard.vestingDays} days from public launch, with no upfront unlock.</p>
-    <p>The founding sale targets three days. A one-year hard deadline depends on verified early settlement and a published closing policy. No dates are confirmed.</p>
+    <p>The founding example targets {preview.foundingTargetHours} hours. Early closing requires at least {preview.minimumNoticeHours} hours’ notice, repeated after rescheduling. If the minimums are unmet, the sale can continue until the one-year deadline.</p>
+    <p>In this example, a verified public opening must follow within {preview.openingWindowMinutes} minutes of closing or the full commitment becomes refundable. No sale dates are confirmed.</p>
     <p>Regular sales are planned for {standard.presaleHours} hours. If one fails, participants can reclaim their commitments and the associated Card drop is cancelled.</p>
     <a href={doc('/memes/commitments/')} className="link">Commitments and refunds ↗</a>
   </details>;
@@ -46,6 +48,7 @@ function ReleaseCover({release:r,detail=false}:{release:Release;detail?:boolean}
         {upcoming&&(!detail?<a className="link" href="/eligibility">Check eligibility →</a>:
           <a className="link" href={doc('/memes/eligibility/')}>How eligibility works ↗</a>)}
       </div>
+      {upcoming&&detail&&<p className="small">Public address only. No wallet connection, signature or fee.</p>}
     </div>
   </section>;
 }

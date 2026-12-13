@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Facts } from './facts';
+import { previewSchedule } from './release-data';
 import { illustrateBoundary, illustrateSale, parseSol, scenarios, type Boundary, type Outcome } from '../../studio/launch/disclosure.mjs';
 import { entryFdv, launchRate, previewBuy, type LaunchSchedule } from '../../studio/launch/quote.mjs';
 import { rehearseBuy } from '../../studio/launch/rehearse.mjs';
@@ -158,10 +159,10 @@ export function LaunchExamples() {
 }
 
 const options:Record<LaunchSchedule,string>={
-  target:'Target · linear, 1s steps',
+  'exact-finish':'Preview · 1s steps, exact 1% end',
+  target:'Ideal curve · 1s steps',
   sdk:'SDK · ends at 1.000008%',
   'nine-second':'Exact endpoints · 9s steps',
-  'exact-finish':'Exact 1% end · lower start',
 };
 const outcomes:Record<string,string>={
   'within-limits':'The example stays within the original limits.',
@@ -176,7 +177,7 @@ const outcomes:Record<string,string>={
 };
 function Comparison({second}:{second:number}) {
   return <details className="fee-compare"><summary>Compare fee schedules</summary>
-    <p>Example rates at second {second}, before lamport rounding. No launch fee schedule has been chosen.</p>
+    <p>Example rates at second {second}, before lamport rounding. The preview uses one-second steps. Other curves are included for comparison only.</p>
     <Facts items={(Object.keys(options) as LaunchSchedule[]).map(schedule=>{
       const q=launchRate(second,schedule);
       return [options[schedule].split(' · ')[0],fixed(q.feePercent,7)+'%'];
@@ -191,7 +192,7 @@ function Trading({reserve,token}:{reserve:bigint|null;token:string}) {
   const [second,setSecond]=useState(90);
   const [ack,confirm]=useState(false);
   const [slippage,setSlippage]=useState(100);
-  const [schedule,setSchedule]=useState<LaunchSchedule>('target');
+  const [schedule,setSchedule]=useState<LaunchSchedule>(previewSchedule);
   const [scenario,setScenario]=useState('short');
   const [playing,play]=useState(false);
   useEffect(()=>{
@@ -232,11 +233,11 @@ function Trading({reserve,token}:{reserve:bigint|null;token:string}) {
     unknown?'Unconfirmed · Check before retrying':stopped?'Stopped · Review the quote':
     second<90?'Launch protection active':'Within the example limits';
   function resetFees() {
-    play(false);confirm(false);setSecond(90);setSchedule('target');
+    play(false);confirm(false);setSecond(90);setSchedule(previewSchedule);
   }
   return <section id="trading" className="split block" data-state={state}>
     <div><p className="kicker">Public launch simulator</p><h2>The first 90 seconds.</h2>
-      <p>Explore the proposed fee drop from 90% to 1%. The default shows normal trading after launch protection. Earlier purchases can cost substantially more.</p>
+      <p>The preview starts at {fixed(launchRate(0,previewSchedule).feePercent,7)}% (90% rounded) and drops every second to exactly 1%. The default shows normal trading after protection.</p>
       <label htmlFor="spend">Example spend in SOL</label>
       <input id="spend" aria-invalid={!quote} aria-describedby={!quote?'quote-error':undefined} inputMode="decimal" value={spend} onChange={e=>setSpend(e.target.value)} maxLength={64}/>
       <label htmlFor="slippage">Maximum slippage</label>
@@ -263,7 +264,7 @@ function Trading({reserve,token}:{reserve:bigint|null;token:string}) {
       <button className="text" type="button" disabled={!ack} onClick={()=>play(!playing)}>
         {playing?'Stop simulation':'Play 90-second simulation'}
       </button>
-      {(ack||schedule!=='target')&&<button className="text reset-fees" type="button" onClick={resetFees}>Reset fee controls</button>}
+      {(ack||schedule!==previewSchedule)&&<button className="text reset-fees" type="button" onClick={resetFees}>Reset fee controls</button>}
       <Comparison second={second}/>
       <label htmlFor="latency">Simulated transaction conditions</label>
       <select id="latency" value={scenario} onChange={e=>setScenario(e.target.value)}>

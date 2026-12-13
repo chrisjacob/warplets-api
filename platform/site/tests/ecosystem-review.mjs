@@ -22,7 +22,7 @@ export function snapshot(mode='active',now=Date.now()){
     asOf:now,validUntil:now+300_000};
   if(phase==='presale')Object.assign(release,{opensAt:now-60000,closesAt:now+3600_000,
     sale:{funded:'480000000000',peak:'500000000000',min:'40000000000',max:'400000000000',feasible:'400000000000',wallets:80}});
-  if(phase==='launch')Object.assign(release,{activatedAt:now,pool:{quote:'120000000000',tokens:'400000000000000000',schedule:'target'}});
+  if(phase==='launch')Object.assign(release,{activatedAt:now,pool:{quote:'120000000000',tokens:'400000000000000000',schedule:'exact-finish'}});
   if(['active','historical'].includes(phase))Object.assign(release,{activatedAt:now-(phase==='active'?12:400)*86400_000,
     market:{fdv:'330000000000',openFdv:'300000000000',highFdv:'370000000000'}});
   const hasPosition=['active','historical'].includes(phase)&&mode!=='empty';

@@ -10,6 +10,8 @@ Read each line separately. A claimable amount is not yet part of your spendable 
 | [Earn](/earn/rewards/) | Settled award for each token |
 | [Refunds](/memes/commitments/) | SOL owed after settlement or failure |
 
+For a Card, the [current owner requests a claim](/cards/rewards/). Rewards accumulate separately for each meme. You do not receive a transfer every time your share increases.
+
 ## Review each step
 
 Verify the wallet, asset, destination, amount and costs. If a result is pending or a request fails, check the transaction record and refreshed balance before retrying. An old screen can still show an amount already paid.

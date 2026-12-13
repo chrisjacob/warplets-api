@@ -47,6 +47,17 @@ test('keyboard navigation, archived terms, and the two-way public guide journey'
     await page.getByText(/Open preview/).first().click();
     await page.waitForURL(app+'/eligibility');
     await page.getByLabel('Public wallet address').waitFor();
+    await page.getByText('What can 10X ask me to sign?').click();
+    await page.getByRole('link',{name:/Verify contracts/}).click();
+    await page.waitForURL(guide+'/resources/contracts/');
+    await page.getByText(/No verified production addresses/).first().waitFor();
+    await page.goto(app+'/cards');
+    await page.getByText('How do rewards reach my wallet?').click();
+    await page.getByRole('link',{name:/How Card claims work/}).click();
+    await page.waitForURL(guide+'/cards/rewards/');
+    await page.getByText(/person claiming pays the network fee/).first().waitFor();
+    await page.goto(guide+'/standard/fees/');
+    await page.getByText(/0\.89999992 SOL/).first().waitFor();
     assert.deepEqual(issues,[]);
     await page.close();
   }

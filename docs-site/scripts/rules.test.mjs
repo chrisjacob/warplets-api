@@ -36,6 +36,48 @@ test('Planned sale terms and target fee schedule match the offline calculations'
   assert.equal(launchRate(rules.protectionSeconds).feePercent,rules.normalFeePercent);
 });
 
+test('Opening example uses the exact preview, including the last protected second and whole SOL split',()=>{
+  const entries=guides();
+  const fees=entries.find(p=>p.slug==='standard/fees');
+  const protection=entries.find(p=>p.slug==='memes/protection');
+  for (const text of [fees.markdownBody,fees.document,protection.markdownBody,protection.document]) {
+    assert(text.includes('89.999992%') && text.includes('90%') && text.includes('1%'));
+  }
+  assert.match(fees.markdownBody,/0\.89999992 SOL.*0\.10000008 SOL/);
+  assert.match(protection.document,/1\.9888888%/);
+  for(let t=0;t<=rules.protectionSeconds;t++) {
+    const rate=launchRate(t,'exact-finish');
+    assert.equal(rate.feeNumerator,899_999_920n-9_888_888n*BigInt(t));
+    assert.equal(rate.feeDenominator,1_000_000_000n);
+  }
+  assert.equal(launchRate(90,'exact-finish').feePercent,rules.normalFeePercent);
+  assert(!entries.find(p=>p.slug==='archive/standard-v1').document.includes('89.999992%'));
+});
+
+test('Card accrual, current-owner claims, costs and wallet permissions stay separate',()=>{
+  const entries=guides();
+  const cards=entries.find(p=>p.slug==='cards/rewards').markdownBody;
+  assert.match(cards,/claim on demand/);
+  assert.match(cards,/earlier owner can claim before transferring/);
+  assert.match(cards,/fee payer has yet to be confirmed/);
+  assert.match(cards,/person claiming pays the network fee.*failed transaction/);
+  assert.match(cards,/set up a token account.*record your claim.*upfront balance required.*net SOL spent/);
+  const wallet=entries.find(p=>p.slug==='start/wallet').markdownBody;
+  assert.match(wallet,/lookup never calls a smart contract/);
+  assert.match(wallet,/Approve transaction.*preview does not offer this action/);
+});
+
+test('Founding notice and Card timing remain preview examples separate from the standard',()=>{
+  const entries=guides();
+  const text=slug=>entries.find(p=>p.slug===slug).markdownBody;
+  assert.match(text('memes/commitments'),/72-hour target.*24 hours’ notice.*fresh notice/);
+  assert.match(text('memes/commitments'),/within 60 minutes.*full commitment becomes refundable/);
+  assert.match(text('cards/collecting'),/12 hours after a successful meme launch/);
+  assert.match(text('cards/utility'),/failed launch or skipped month does not use up a cycle/);
+  assert.match(text('memes/eligibility'),/Active Cards from previous collections/);
+  assert.doesNotMatch(text('archive/standard-v1'),/72-hour target/);
+});
+
 test('Earn defaults are labelled as initial parameters, never an automatic change in scoring',()=>{
   assert.deepEqual(rules.earn,{stakeUsd:10,quality:20,rankingInfluence:1,dailyLimit:1,winners:100,pointsFloor:10000});
   const entries = guides();

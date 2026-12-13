@@ -1,6 +1,8 @@
 # Public launch protection
 
-The first **{{protectionSeconds}} seconds** after public activation are designed to carry a high trading fee. It starts at {{openingFeePercent}}% and falls toward {{normalFeePercent}}%. The preview defaults to the normal fee period and cannot place a trade.
+The preview opens at **{{previewOpeningPercent}}%** ({{openingFeePercent}}% rounded). The fee drops every second for **{{protectionSeconds}} seconds**. During the last second of protection the scheduled rate is still {{previewPenultimatePercent}}%. It then reaches {{normalFeePercent}}%.
+
+The default is to wait for the normal fee period. No live pool is verified and the preview cannot place a trade.
 
 ## Read a quote
 

@@ -13,7 +13,7 @@ const founding={id:'10x',ticker:'10X',name:'10X Everything',phase:'upcoming',spe
 const fresh={asOf:at,validUntil:at+120_000};
 const sale={...founding,...fresh,phase:'presale',opensAt:at-60_000,closesAt:at+30_000,
   sale:{funded:'1090000000000',peak:'1200000000000',min:'40000000000',max:'400000000000',feasible:'120000000000',wallets:100}};
-const launch={...founding,...fresh,phase:'launch',activatedAt:at,pool:{quote:'120000000000',tokens:'400000000000000000',schedule:'target'}};
+const launch={...founding,...fresh,phase:'launch',activatedAt:at,pool:{quote:'120000000000',tokens:'400000000000000000',schedule:'exact-finish'}};
 const active={...founding,...fresh,phase:'active',activatedAt:at-100_000,
   market:{fdv:'335000000000',openFdv:'300000000000',highFdv:'450000000000'}};
 const archive={...active,id:'test',name:'Example history',ticker:'TEST',phase:'historical',activatedAt:at-400*86400000};
@@ -136,12 +136,14 @@ for(const width of [320,390,1440])test('funded demand, feasible raise, closing a
   await event.getByText('Book closed').waitFor();
   assert.equal(await event.getByRole('progressbar').count(),0);
   await navigate('/memes/10x',[{...launch,activatedAt:at+30000,asOf:at+30000,validUntil:at+130000}]);
-  await event.locator('h2').getByText('90%',{exact:true}).waitFor();
+  await event.locator('h2').getByText('89.999992%',{exact:true}).waitFor();
   assert.equal(await banner.getByRole('timer').textContent(),'00:01:30');
   const ack=event.getByRole('checkbox');
   assert.equal(await ack.isChecked(),false);
   await event.getByText(/Default · Wait for 1%/).waitFor();
-  await event.getByText('0.9 SOL · 90%').waitFor();
+  await event.getByText('0.89999992 SOL · 89.999992%').waitFor();
+  await event.getByText('0.10000008 SOL',{exact:true}).waitFor();
+  await event.getByText(/89\.999992% \(90% rounded\) and drops every second to 1% at 90 seconds/).waitFor();
   for(const value of ['Market FDV','Fee-inclusive entry FDV','Price impact before fees','Expected $10X','Minimum $10X','Fee ceiling'])
     await event.getByText(value,{exact:true}).waitFor();
   await fits('protection');
@@ -156,7 +158,10 @@ for(const width of [320,390,1440])test('funded demand, feasible raise, closing a
   await ack.check();
   await event.getByLabel('Maximum slippage').selectOption('50');
   assert.equal(await ack.isChecked(),false);
-  await advance(89999);
+  await advance(45000);
+  await event.locator('h2 span').filter({hasText:/^45\.499996%$/}).waitFor();
+  await advance(44999);
+  await event.locator('h2 span').filter({hasText:/^1\.9888888%$/}).waitFor();
   // The event queues a React update. Wait for its commit while wall time
   // stays frozen at the last millisecond of protection.
   await banner.getByRole('timer').filter({hasText:/^00:00:01$/}).waitFor();
@@ -178,7 +183,7 @@ for(const width of [320,390,1440])test('funded demand, feasible raise, closing a
 test('unsupported, contradictory, unmarked or stale snapshots cannot advertise demand or a transaction',async t=>{
   const {page,navigate,banner,event,issues}=await fixture(t,390);
   for(const bad of [{...sale,spec:'unapproved'},{...sale,sale:{...sale.sale,peak:'0'}},
-    {...launch,pool:{...launch.pool,schedule:'unchecked'}},{...sale,id:'../unsafe'},sale]){
+    {...launch,pool:{...launch.pool,schedule:'target'}},{...launch,pool:{...launch.pool,schedule:'unchecked'}},{...sale,id:'../unsafe'},sale]){
     await navigate('/memes/10x',[bad],bad!==sale,false);
     await page.getByText(/Release updates unavailable/).waitFor();
     assert.equal(await banner.count(),0);

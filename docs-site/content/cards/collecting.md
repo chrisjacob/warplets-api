@@ -2,6 +2,10 @@
 
 Each planned collection pairs a meme with {{cardCount}} themed digital collectibles. A Card’s artwork and its [Level](/cards/levels/) travel together in your wallet. Campaign art illustrates the theme. It does not reveal a particular mint.
 
+## When could I collect?
+
+Paid founding mints and reservations are closed. The preview places a regular mint around **{{preview.regularMintDelayHours}} hours after a successful meme launch**. This is an example, with no confirmed sale date. Earlier active Cards can continue earning while the new collection waits. No unminted Card earns during that gap.
+
 ## Before a mint
 
 Look for the verified collection address, opening time, fixed price in SOL, network and minting costs, and the conditions for [utility](/cards/utility/) to start. No sale is open here. A Card may never activate if its associated meme fails to launch.

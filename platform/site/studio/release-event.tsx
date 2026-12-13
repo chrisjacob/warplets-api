@@ -3,7 +3,7 @@ import {launchRate, previewBuy} from '../../studio/launch/quote.mjs';
 import {parseSol} from '../../studio/launch/disclosure.mjs';
 import {doc, standard} from './ecosystem';
 import {Facts, quantity} from './facts';
-import {isCurrent, phaseDeadline, remaining, type Release, useReleaseTime} from './release-data';
+import {isCurrent, phaseDeadline, previewSchedule, remaining, type Release, useReleaseTime} from './release-data';
 
 const stamp=(ms:number)=>new Date(ms).toISOString().slice(0,19).replace('T',' ')+' UTC';
 const sol=(v:string|bigint)=>quantity(String(v))+' SOL';
@@ -112,7 +112,7 @@ function FeeReview({r,second,pool}:{r:Release;second:number;pool:NonNullable<Rel
         ['Expected $'+r.ticker,quantity(String(quote.expectedUnits))],['Minimum $'+r.ticker,quantity(String(quote.minimumUnits))],
         ['Fee ceiling',cap+'%'],
       ]}/>:<p>No usable estimate.</p>}
-      <p className="small">Pool snapshot · {stamp(r.asOf!)}. Estimates use fixed reserves. Network costs are extra. Prices can move while signing and a failed transaction can still cost fees.</p>
+      <p className="small">Pool snapshot · {stamp(r.asOf!)}. Estimates use fixed reserves. The fee rounds up to whole lamports. Network costs are extra. Prices can move while signing and a failed transaction can still cost fees.</p>
     </div>
     <div>
       {protectedWindow&&quote&&!aboveLimit&&<label className="ack">
@@ -142,7 +142,7 @@ function Protection({r,now}:{r:Release;now:number}) {
       </div>
       <div>
         <p className="event-warning">Fees can take up to {standard.openingFeePercent}% of a purchase during the first {standard.protectionSeconds} seconds. Waiting avoids launch fees. The price can still fall to zero.</p>
-        <p className="small">Target schedule only. The official pool would share fees with 10X. Exact on-chain steps remain unverified.</p>
+        <p className="small">The preview opens at {percent(launchRate(0,previewSchedule).feePercent)} ({standard.openingFeePercent}% rounded) and drops every second to {standard.normalFeePercent}% at {standard.protectionSeconds} seconds. Pool fees would be shared with 10X. No live pool is verified.</p>
         <a className="link" href={doc('/memes/protection/')}>How launch protection works ↗</a>
       </div>
     </div>

@@ -9,6 +9,12 @@ A commitment is the SOL a wallet puts into a presale. The **accepted amount** is
 - Limits convert to fixed SOL amounts at opening. Their dollar equivalents can drift.
 - Withdrawals are planned until closing. Check the published closing and early-close rules before funding.
 
+## Founding example
+
+The preview uses a **{{preview.foundingTargetHours}}-hour target**. If requirements are unmet, funding can continue up to the one-year deadline. In this example, an early close needs at least {{preview.minimumNoticeHours}} hours’ notice, with a fresh notice period after any rescheduling.
+
+The example requires a verified public opening within {{preview.openingWindowMinutes}} minutes of close. If it fails to open in time, the full commitment becomes refundable. No confirmed schedule or active refund service is available here.
+
 ## Why acceptance can be lower
 
 The largest feasible total must respect the **{{capPercent}}% of supply** cap per wallet. Commitments scale proportionally, subject to this cap. If exactly {{minWallets}} wallets fund the sale, each must receive the same token amount to fill it. Small commitments can therefore limit the whole sale.

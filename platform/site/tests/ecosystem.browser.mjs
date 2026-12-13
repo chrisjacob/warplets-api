@@ -41,6 +41,13 @@ test('personal dashboard separates every balance, pairs only owned matches, and 
     await page.getByRole('link',{name:'My Cards →'}).click();
     await page.locator('.inventory').waitFor();
     await capture(page,'owned',width);
+    const cardClaim=page.locator('.claims details').first();
+    await cardClaim.locator('summary').click();
+    await cardClaim.getByText(/Only the current Card owner/).waitFor();
+    await cardClaim.getByText(/In this example you pay the network fee.*SOL needed upfront.*claim records.*separate deposits/).waitFor();
+    assert.ok(await cardClaim.getByRole('button',{name:'Claim',exact:true}).isDisabled());
+    assert.match(await cardClaim.getByRole('link').getAttribute('href'),/\/cards\/rewards\/$/);
+    await capture(page,'card-claim',width);
     const second=page.locator('#material');
     assert.deepEqual(await second.locator('option').allTextContents(),['Choose a matching Card','Example 81 · 5X']);
     await second.selectOption('Example 81');

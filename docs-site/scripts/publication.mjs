@@ -5,8 +5,15 @@ import { join, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { origin, pages } from './catalog.mjs';
 import rules from '../../platform/studio/standard-v1.json' with { type: 'json' };
+import preview from '../../platform/site/studio/preview-v1.json' with { type: 'json' };
+import {launchRate, previewBuy} from '../../platform/studio/launch/quote.mjs';
 
-const format = n => n.toLocaleString('en-US');
+const format = n => n.toLocaleString('en-US',{maximumFractionDigits:9});
+// The selected preview shares the app's integer schedule. The archived
+// standard remains the original rounded target, without a deployment claim.
+const sol=1_000_000_000n;
+const opening=previewBuy({spendLamports:sol,quoteReserveLamports:120n*sol,
+  elapsedSeconds:0,schedule:'exact-finish'});
 const { presale, liquidity, cards, stake, earn, founder } = rules.allocation;
 const rows = [
   ['Presale', presale], ['Permanent initial liquidity', liquidity],
@@ -14,6 +21,11 @@ const rows = [
 ];
 const fields = {
   ...rules,
+  preview,
+  previewOpeningPercent:opening.feePercent,
+  previewPenultimatePercent:launchRate(rules.protectionSeconds-1,opening.schedule).feePercent,
+  previewFeeSol:Number(opening.feeLamports)/Number(sol),
+  previewNetSol:Number(opening.netLamports)/Number(sol),
   fdvMultiple: 100 / presale,
   community: cards + stake + earn,
   allocationTable: ['| Allocation | Share | Tokens |', '| --- | ---: | ---: |',

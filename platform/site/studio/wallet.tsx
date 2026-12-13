@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEve
 import type { Adapter, Connection } from '../src/wallet-adapters';
 import { decode58 } from '../../server/base58.mjs';
 import { AnnouncementDemo } from './announcements';
+import { doc } from './guide';
 import { readJson, requestSignal } from './response';
 import type { Challenge } from '../../contracts/client.mjs';
 
@@ -286,7 +287,7 @@ export function Wallet({wallet, setWallet, canRank}:{wallet:string|null;setWalle
           <pre dir="ltr">{review.challenge.message}</pre>
           <div className="actions"><button className="action" disabled={busy} onClick={()=>sign(review)}>Sign message</button>
             <button className="text" onClick={close}>Cancel</button></div></>:<>
-          <p>To see your rank and local eligibility on Home, choose a test wallet and review one sign-in message. The local session lasts up to 24 hours.</p>
+          <p>Connecting shares your selected public address. To see your rank on Home, review one sign-in message with a test wallet. The local session lasts up to 24 hours.</p>
           <p className="small">No transaction or fee. Never share a recovery phrase or private key.</p>
           {!providers?<button className="action" disabled={busy} onClick={discover}>Show wallets</button>:
           accounts.length?accounts.map((a,i)=><button key={i} className="option address" disabled={busy} onClick={()=>choose(a)}>{a.address}</button>):
@@ -310,7 +311,7 @@ function AccessRules() {
   return <>
     <details><summary>How eligibility works</summary>
       <p><strong>Founding sale.</strong> The team reviews and selects wallets from Solana communities. The list can grow beyond 10,000 wallets. Everyone has the same price and caps.</p>
-      <p><strong>Regular sales.</strong> The plan gives active Cards priority, with a holder ranking filling remaining places toward a target of 10,000 wallets. Which collections qualify still needs confirmation. Multiple Cards or routes give no extra allowance.</p>
+      <p><strong>Regular sales.</strong> The plan gives active Cards from previous collections priority. Holder rankings fill the remaining places toward a target of 10,000 wallets. Multiple Cards or routes give no extra allowance.</p>
       <p>Until first funding, Card access moves with the Card. Once used, it cannot qualify a second wallet for that sale. If it’s your only route, keep the same Card active and in your wallet for further deposits and at close. You can still withdraw before close if you lose access.</p>
     </details>
     <details><summary>How holder scores work</summary>
@@ -466,7 +467,14 @@ export function EligibilityPage({wallet,setCanRank}:RankingAvailability&{wallet:
         <button className="action" disabled={busy||!value.trim()}>{busy?'Checking…':'Check address'}</button>
         <p role="status" className="result">{result}</p>
       </form>
-      <p className="small">This preview reads a local test list. Eligibility gives no allocation or purchase commitment. A founding Card does not automatically grant access.</p>
+      <p className="small">Only the public address goes to the local list checker. A match gives no guaranteed allocation. A founding Card does not automatically grant access.</p>
+      <details><summary>What can 10X ask me to sign?</summary>
+        <p><strong>Eligibility check</strong> · Nothing. No contract is involved. Cancel any wallet prompt during this check.</p>
+        <p><strong>Optional holder rank</strong> · Connecting shares a public address. A separate sign-in message proves control of that address for this site.</p>
+        <p><strong>Transactions</strong> · There is no verified live presale contract here. Never send SOL to secure a place on the list.</p>
+        <div className="actions"><a className="link" href={doc('/start/wallet/')}>Wallet guide ↗</a>
+          <a className="link" href={doc('/resources/contracts/')}>Verify contracts ↗</a></div>
+      </details>
       <AccessRules/>
       <HolderRanking wallet={wallet} launchId={launchId} onLaunch={onLaunch} setCanRank={setCanRank}/>
       <p className="small">Personal sign-in is offered only when a holder ranking exists. Your dashboard uses that same local session.</p>
