@@ -41,4 +41,4 @@ Four signed runs exercised the exact deadline with a partial withdrawal and a fu
 
 The VM began with 22 million lamports for the creator and 6 million for the buyer. The largest signed transaction measured 856 bytes. Each run retained all 400 million presale tokens in the base vault and left the quote vault empty. Simulations at one second before expiry and after recovery rejected the refund with codes 6014 and 6022. The independent check rejected a one-lamport change, a different destination, a changed signing requirement and an extra instruction. Repeated or wrong-phase requests also failed locally.
 
-These results demonstrate the pinned native failed-sale behavior in a local simulator. A funded Devnet result requires separately recorded signatures and finalized state. No custom contract is used here.
+These results demonstrate the pinned native failed-sale behavior in a local simulator. See the separate [public Devnet transactions and finalized balances](AUDIT.md). No custom contract is used here.

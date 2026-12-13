@@ -1,6 +1,10 @@
 # SPL reserve burns · 13 December 2026
 
-**Evidence level — local simulation and independent decoding.** No devnet transaction, mainnet read, production signing key, live token or paid RPC. Local virtual balances and signatures cannot establish a public burn.
+**Later funded control.** The [new Devnet evidence](../platform/studio/devnet/README.md) includes a separate disposable fixed-supply mint and a [finalized burn and account closure](https://explorer.solana.com/tx/4oxoGCcWAAEa5pSZTGSKFiwW8tq5Qw81mFAuoiEY2z24ppY8LL5cXYUw3fxvpv9kgbME1WJAiDKdzSJgKn6Jh4T5?cluster=devnet) at slot 532518756. The public reader verifies the checked amount, mint authority revocation and account closure. The funded control burns an entire synthetic supply. The three reserve obligations below still have no public settlement.
+
+## Original isolated experiment
+
+The following observations predate the funded run. They cover local simulation and independent decoding.
 
 ## Program contract
 
@@ -48,4 +52,4 @@ The [isolated probe](../platform/studio/burn/devnet.probe.mjs) uses a fresh, emp
 - `node --no-addons platform/studio/burn/devnet.probe.mjs --offline` checked byte layout, signature verification, amount, authority and rent bounds. No RPC.
 - On the manual `--devnet-once` attempt, a first [unfunded simulation](https://solana.com/docs/rpc/http/simulatetransaction) returned InvalidAccountForFee, outside the original expected AccountNotFound result. The guard now accepts either empty-payer failure. With fresh empty accounts verified at finalized slot 532289913, [sigVerify](https://solana.com/docs/rpc/http/simulatetransaction) enabled, the 628-byte packet was rejected at slot 532289919 with InvalidAccountForFee. Disposable public payer `3JFTrvngecuFbnXLWJX5y2A2TqvVENyciePK53Kgmbtc`.
 - On 12 December at 14:16:23 UTC our single [requestAirdrop](https://solana.com/docs/rpc/http/requestairdrop) for 0.01 devnet SOL received HTTP 410. No alternate faucets, retries, credentials or paid endpoints. No airdrop signature, successful simulation, submission, finalized burn or transaction ID. No inference about network-wide availability. The script is excluded from the normal suite. Do not rerun on a timer or automatically retry unknown outcomes.
-- Further funded testing requires an available free, authorized isolated devnet environment. Before using a fixture for real reconciliation, bind its exact instructions, CPI and finality to the real deployment and validate account changes independently. No simulated evidence here authorizes a release.
+- This original probe remains unfunded. Before using a fixture for real reconciliation, bind its exact instructions, CPI and finality to the real deployment and validate account changes independently. No simulated evidence here authorizes a release.

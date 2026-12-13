@@ -2,6 +2,8 @@
 
 This is a scaled success control for the [exact-floor book](../eight/README.md). All 40 synthetic wallets commit 250,000 lamports each. One zero-fee registry has a minimum of 10,000,000 lamports and ceiling of 100,000,000. The admission cap equals a single commitment. The funding window is compressed to 780 or 900 seconds. Each wallet has the same 10-million-token allocation in this book. The agreement depends on equal inputs. This profile cannot enforce the approved dynamic 1% cap, independent 40-wallet minimum or eligibility at close across arbitrary books.
 
+See [the independent public receipt checks](AUDIT.md). [The separate Devnet controller](../../devnet/README.md) also has a separate test for same-mint reserve funding and trading.
+
 ## Reproduce locally
 
 Use the [prepared VM environment](../../VM_CHECKS.md#local-inputs), the installed Studio SDKs and the two [pinned program images](../replay/pins.json). From the repository root in PowerShell run

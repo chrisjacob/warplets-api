@@ -2,6 +2,14 @@
 
 **Recommendation for review. Keep the approved sale terms, retain DAMM v2 for liquidity and investigate one narrowly scoped escrow program.** Continue to block deposits. No tested provider enforces all the requirements. The new [Rust experiment](../platform/studio/escrow/recovery/README.md) controls synthetic SOL only inside LiteSVM. It has no successful release path. No custom program is deployed or connected to Studio.
 
+[Public Devnet evidence](../platform/studio/devnet/README.md) now covers native transactions with an isolated sponsor. [Signed recovery tests](../platform/studio/escrow/recovery/PROPERTIES.md) and a [separate mathematical model](../platform/studio/escrow/recovery/ARITHMETIC.md) address the local Rust experiment. The program cannot route principal into a pool or attest to Card ownership at close. Its test-only window has expired. Keep these findings separate when assessing custody risk.
+
+### Real Devnet timing observation
+
+The [cooperative withdrawal and locked opening](https://explorer.solana.com/tx/2jnLUzZJpPsvT6YGa2ubLbBDDmSn2p5zJqPPdc3HFbyJZLrZMNR4ky7uEH7Z7SFwiV33ypghAuvXh8CpC1TZjyDg?cluster=devnet) recorded DAMM activation at 06:01:29 UTC, 14 seconds after the native Presale deadline. The [first buyer claim](https://explorer.solana.com/tx/2aNsMwEvfBrNVRjoUK9e9WFhmVzWFdMh4aLNJnhCHAjy3MxwmzkGD73mnRMSodboBnWjq1aiMzrJEkewcWrpK7EQ?cluster=devnet) transferred 108.024691358 tokens. For a 10-million-token share over 2,592,000 seconds, that amount uniquely identifies 28 elapsed whole seconds. Only 14 seconds had elapsed since activation. The same calculation from activation would deliver 54.012345679 tokens.
+
+The discrepancy comes from the choice of start time. It persisted even though the cooperating creator withdrew proceeds, opened the pool and permanently locked the position in one transaction. Reducing submission latency cannot guarantee identical timestamps. A viable design must bind the vesting clock to verified tradability and keep principal recoverable if opening fails.
+
 ## What to reuse and where 10X adds value
 
 | Responsibility | Recommendation | Evidence needed before a buyer can rely on it |

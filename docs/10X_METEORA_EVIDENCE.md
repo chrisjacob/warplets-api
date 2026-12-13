@@ -1,6 +1,6 @@
 # Meteora evidence · 13 December 2026 Sydney
 
-**No-go for a funded sale.** The native vault cannot express the approved settlement or launch guarantees. DAMM v2 warrants further isolated tests. No transaction was signed, submitted, or simulated on Solana. No secret, payer, faucet, mainnet call or fee was needed.
+**No-go for a real-money sale.** The native vault cannot express the approved settlement or launch guarantees. The initial SDK inspection below did not sign or submit any transactions. The subsequent [funded Devnet controls](../platform/studio/devnet/README.md) exercised native sale and DAMM v2 mechanics. They leave the [enforcement decision](10X_ESCROW_DESIGN.md) unchanged.
 
 The [Core ownership test](../platform/studio/meteora/eligibility/README.md) executed a Card transfer in the same VM as the presale. Native creator proceeds and beneficiary claims stayed unchanged after the original Card buyer lost eligibility. The [withdrawal boundary](../platform/studio/meteora/boundary/README.md) and [founding timing](../platform/studio/meteora/early/README.md) tests isolate separate failures.
 

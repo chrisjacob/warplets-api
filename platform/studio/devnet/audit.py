@@ -191,10 +191,10 @@ def check_step(row, receipt, payer, funded, issued):
     return dict(label=label, signature=sig, slot=row["slot"], **change, **observed, **detail)
 
 
-def audit(proof):
+def validate(proof):
     payer, steps = proof["payer"], proof["steps"]
     assert Pubkey.from_string(payer).is_on_curve()
-    assert proof['genesis'] == GENESIS
+    assert proof["genesis"] == GENESIS
     assert isinstance(steps, list) and 1 <= len(steps) <= 64
     assert steps[0]["label"] == "faucet" and all(a["slot"] < b["slot"] for a, b in zip(steps, steps[1:]))
     sigs = [step["signature"] for step in steps]
@@ -207,22 +207,41 @@ def audit(proof):
         assert row["label"].isascii() and row["label"].isidentifier() and len(row["label"]) <= 64
         assert not row.get("simulationOnly") and u64(row["slot"]) > 0
         assert str(Signature.from_string(row["signature"])) == row["signature"]
+    return sigs
+
+
+def audit(proof, capture=None):
+    sigs = validate(proof)
     assert rpc("getGenesisHash") == GENESIS
     statuses = rpc("getSignatureStatuses", sigs, {"searchTransactionHistory": True})
-    result, funded, issued = [], {payer: 0}, {}
-    for step, status in zip(steps, statuses["value"], strict=True):
+    receipts = {}
+    for step, status in zip(proof["steps"], statuses["value"], strict=True):
         assert status and status["confirmationStatus"] == "finalized" and status["err"] is None
         assert status["slot"] == step["slot"] <= statuses["context"]["slot"]
-        receipt = rpc("getTransaction", step["signature"],
-                      dict(commitment="finalized", encoding="base64", maxSupportedTransactionVersion=0))
+        receipts[step["label"]] = rpc("getTransaction", step["signature"],
+            dict(commitment="finalized", encoding="base64", maxSupportedTransactionVersion=0))
+    report = verify(proof, receipts)
+    if capture is not None:
+        capture.update(receipts)
+    return dict(finalizedTransactions=len(receipts), **report)
+
+
+def verify(proof, receipts):
+    """Verify signed content and supplied execution records. Finality requires audit()."""
+    validate(proof)
+    payer, steps = proof["payer"], proof["steps"]
+    assert set(receipts) == {row["label"] for row in steps}
+    result, funded, issued = [], {payer: 0}, {}
+    for step in steps:
+        receipt = receipts[step["label"]]
         try:
             result.append(check_step(step, receipt, payer, funded, issued))
         except Exception as exc:
             raise ValueError(f"Verification failed for {step['label']}") from exc
-    totals = dict(finalizedTransactions=len(result), payerDelta=sum(x["payerDelta"] for x in result),
+    totals = dict(payerDelta=sum(x["payerDelta"] for x in result),
                   totalFees=sum(x["fee"] for x in result),
                   payerFees=sum(x["fee"] for x in result if x["signer"] == payer))
-    compare(proof, **totals)
+    compare(proof, finalizedTransactions=len(result), **totals)
     return dict(genesis=GENESIS, payer=payer, steps=result, **totals)
 
 
