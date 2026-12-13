@@ -2,7 +2,7 @@
 
 **Hold production. The six-page Studio is ready for local review.** Keep deposits, paid Card mints, public trading and reward releases disabled. The decisive problem is what the program permits a participant or operator to do with funds. The local calculator can identify the correct outcome, but it cannot compel a vault to honor it.
 
-The [tested code](https://github.com/chrisjacob/warplets-api/commit/8da1f3186672bf08843a84f14f36667715c8f3b7) is on `work/10x-monthly-meme-studio`. The [handover](10X_OVERNIGHT_PROGRESS.md) covers the local preview, exact versions and reproduction commands. The [launch gates](10X_LAUNCH_GATES.md) record the specific failures and recovery constraints.
+Use the [new-chat handover](10X_HANDOVER.md) for checkout verification and offline evidence checks. The [tested code](https://github.com/chrisjacob/warplets-api/commit/8da1f3186672bf08843a84f14f36667715c8f3b7) is on `work/10x-monthly-meme-studio`. The [handover](10X_OVERNIGHT_PROGRESS.md) covers the local preview, exact versions and reproduction commands. The [launch gates](10X_LAUNCH_GATES.md) record the specific failures and recovery constraints.
 
 **[Funded Devnet results](../platform/studio/devnet/README.md).** All 49 transactions reconciled, including the free faucet grant. A cooperative sale reached a locked Meteora DAMM v2 pool, partial buyer claim, reserve funding, swaps and fee collection on one mint. A separate failed sale returned its buyer’s principal. The [14-second gap](10X_ESCROW_DESIGN.md#real-devnet-timing-observation) between close and activation let the first buyer claim twice the amount due from activation. One sponsor controlled the test keys. Reserve funding did not establish enforceable distributions.
 

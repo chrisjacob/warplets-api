@@ -1,5 +1,7 @@
 # 10X overnight handover · 13 December 2026 Sydney
 
+**Starting a new chat?** Use the [concise handover](10X_HANDOVER.md) first. It includes the active checkout, offline receipt checks and current scope. The entries below preserve the chronology.
+
 - Branch `work/10x-monthly-meme-studio` at `C:\Users\ichri\.codex\worktrees\monthly-studio\WarpletsAPI`, attached to the task. Use this checkout only.
 - Base `origin/work/10x-prd-foundation` at `0ca1850fa78018b28e21b81b57499392bd0d543f`. Original at `C:\Users\ichri\Documents\Codex\10x` has 32 tracked modifications and many untracked QA files, artwork and local databases. Left intact. No active app-local Node host or connector found. Latest local QA instructions point to port 4182. No tunnel changes.
 - Canonical `origin/docs/10x-meme-2026-12-10` at `7b76a36145f30e968559d2161c154c3665d8603a`. Read all six documents. Staged exact blobs only, verified with git diff against pin. D24–D37 govern conflicts.
@@ -47,7 +49,7 @@ An earlier cookie will not restore this sign-in. Use a disposable test profile. 
 
 ## Resume instructions
 
-> Continue on work/10x-monthly-meme-studio in the attached Windows worktree. Verify GitHub HEAD, clean status, canonical and billing pause pins. Read docs/10X_ESCROW_DESIGN.md and docs/10X_PRODUCTION_READINESS.md. Preserve the signature-free public checker. Keep the buyer-only and sponsored recovery tests. Check the founding notice, price thresholds and allocation against the frozen book locally. Prefer native Meteora liquidity and verify provider support before adding any custom program authority. The recovery-only exercise is unaudited. No release path is approved. Regular Card access still needs authenticated activity and ownership at the cutoff, including same-slot ordering. Preserve transfers and approved economics. The owner authorized isolated free Devnet tests only. No production, real funds, paid activity, resets, live wallets, outreach or unapproved authority changes. Test and checkpoint on this branch only.
+> Read [the handover](10X_HANDOVER.md), verify the current GitHub branch and preserve user edits. Use the owner’s new goal to set priorities. For continued presale work, follow the [escrow investigation](10X_ESCROW_DESIGN.md) and [production decision](10X_PRODUCTION_READINESS.md). Use the existing public receipts to reproduce results without sending transactions.
 
 The original overnight handover at 04:02 AEDT was verified at `a67c1a30`. The manual continuation follows.
 
@@ -348,3 +350,7 @@ The signature archive can be checked without a wallet or network. Historical exe
 Verified `8da1f3186672bf08843a84f14f36667715c8f3b7` against GitHub. GitHub returned no workflow runs or combined statuses for this push. Local checks passed for generated contracts, 409 core tests, 67 SDK probes, 31 offline VM exercises, the isolated recovery rebuild and properties, the arithmetic model, both new native success controls, the reserve rollback test and the public archive suite. The fresh public response matched 49 archived records and all four current account checks. No sender, waiting controller or automated task remains active. The six approved source paths and nine Cloudflare billing-pause paths matched the earlier pins.
 
 Keep existing user wallets and the site disconnected from these experiments. The next acceptance test is zero refund and token discrepancies across the eight approved books under enforced custody, activation and recovery. A cooperative opening alone cannot meet it. The test wallet has 5,487,795 native Devnet lamports left. The example Core Candy Machine alone previously required 46,138,850 lamports for account funding. Public Card minting, the full vesting period and beneficiary distributions remain outside this funded proof. No automatic faucet retries or paid infrastructure.
+
+### New-chat handover · 17:24 AEDT
+
+Verified local and remote `afb87501b3296e2ce979abc6e6f81fb96118b7d8` before this documentation update. The [new-chat starting point](10X_HANDOVER.md) separates the completed native Devnet rehearsal from the unresolved custody and timing requirements. It identifies the active worktree and the original planning snapshot. Rechecked all six approved source paths and nine pause files, ran 41 focused settlement tests and verified the 49 archived transactions plus eight evidence tests offline. No application changes, wallet access or new transactions.

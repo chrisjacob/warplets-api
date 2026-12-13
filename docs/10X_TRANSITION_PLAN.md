@@ -1,10 +1,12 @@
 # Monthly studio transition · 13 December 2026
 
-## Boundary and current state
+**Current checkout.** Follow the [new-chat handover](10X_HANDOVER.md) on `work/10x-monthly-meme-studio`. The foundation branch below was the starting point. The nine billing-pause files have already been restored. Verify them against their pin before making changes.
 
-The local QA instructions, remote head and restored checkout agree on work/10x-prd-foundation (0ca1850f). The last documented root at app-local.10x.meme uses platform/qa/serve.mjs, synthetic Season 0 and six-month datasets, port 4182. /poc/ has a separate gated runner. Neither was running at inspection. Keep both, the dirty November artwork/UI changes, all databases, the tunnel and historical work directories intact. The older codex branches and default dev are references. The six specification files come exclusively from 7b76a361.
+## Original transition scope
 
-The production root Worker, app Pages functions, web, bots, snap, Network, OpenSea/Dune, historical Warplets and D1 are outside this cutover. Restore the nine-file 83e6248c pause delta because this base precedes it and the nine preimages match. Keep Network scans, wallet refresh, Stonklets market/CMC and request refresh paused. The separate platform/edge validation bindings have no production role. No Cloudflare jobs, deployment or ingestion. Any later service work first needs account-wide usage, cycle, indexed read/write forecast and headroom below USD10 including fixed fees.
+The original QA instructions, remote head and restored checkout agreed on work/10x-prd-foundation (0ca1850f). The last documented root at app-local.10x.meme uses platform/qa/serve.mjs, synthetic Season 0 and six-month datasets, port 4182. /poc/ has a separate gated runner. Neither was running at inspection. Keep both, the dirty November artwork/UI changes, all databases, the tunnel and historical work directories intact. The older codex branches and default dev are references. The six specification files come exclusively from 7b76a361.
+
+The production root Worker, app Pages functions, web, bots, snap, Network, OpenSea/Dune, historical Warplets and D1 are outside this cutover. The transition restored the nine files from 83e6248c because the foundation base preceded that change and the nine preimages matched. Keep Network scans, wallet refresh, Stonklets market/CMC and request refresh paused. The separate platform/edge validation bindings have no production role. No Cloudflare jobs, deployment or ingestion. Any later service work first needs account-wide usage, cycle, indexed read/write forecast and headroom below USD10 including fixed fees.
 
 ## Code disposition
 

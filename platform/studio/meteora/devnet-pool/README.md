@@ -1,6 +1,6 @@
 # Scaled DAMM v2 rehearsal
 
-This directory has no RPC transport or real-wallet signer. It tests one deliberately small native DAMM v2 pool using the [pinned Devnet image](../replay/pins.json) inside LiteSVM, with public inputs to the SDK. Nothing in the replay can produce a Devnet receipt.
+The offline replay and its adapters have no RPC transport or real-wallet signer. The separate [receipt verifier](AUDIT.md) makes read-only calls to public Devnet. The replay tests one deliberately small native DAMM v2 pool using the [pinned Devnet image](../replay/pins.json) inside LiteSVM, with public inputs to the SDK. Nothing in the replay can produce a Devnet receipt.
 
 ## Run offline
 

@@ -1,5 +1,7 @@
 # 10X.meme local studio
 
+See the [new-chat handover](../../docs/10X_HANDOVER.md) for the verified branch, public Devnet evidence and production boundaries.
+
 Run from the **transition repository root** using Node 22.22.3 and pnpm 10.26.0. No API key, funding, public host or real wallet is required.
 
 ```powershell
@@ -32,7 +34,7 @@ pnpm --dir platform/beacon install --frozen-lockfile --ignore-scripts
 node platform/studio/check.mjs probes
 ```
 
-For signed in-memory program exercises in a prepared local lab, run `node platform/studio/vm-check.mjs --check` to verify the prerequisites, then `node platform/studio/vm-check.mjs --full` for all 27 cases. [Offline VM checks](VM_CHECKS.md) lists the inputs and the shorter command. The checks never install dependencies or load external wallets.
+For signed in-memory program exercises in a prepared local lab, run `node platform/studio/vm-check.mjs --check` to verify the prerequisites, then `node platform/studio/vm-check.mjs --full` for all 31 cases. [Offline VM checks](VM_CHECKS.md) lists the inputs and the shorter command. The checks never install dependencies or load external wallets.
 
 For narrower direct checks, select from the following commands.
 
