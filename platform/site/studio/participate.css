@@ -1,0 +1,152 @@
+.stake-intro, .stake-wait, .weekly-board {
+  display:grid;
+  grid-template-columns:minmax(0, 1.3fr) minmax(0, 1fr);
+  align-items:center;
+  gap:clamp(32px, 7vw, 110px);
+}
+.stake-intro svg {width:min(100%, 380px);justify-self:center}
+.stake-intro text {font:italic 900 68px var(--face)}
+.stake-intro .lead {max-width:44ch}
+.stake-discovery, .weekly-board, .participation-example {
+  margin-top:clamp(32px, 4vw, 56px);
+  border-top:1px solid var(--line);
+  padding:clamp(24px, 3.5vw, 48px) 0 0;
+}
+.participation-switch {
+  display:inline-flex;
+  background:#111512;
+  padding:4px;
+  border-radius:32px;
+  border:1px solid var(--line);
+  margin-bottom:26px;
+}
+.participation-switch button {
+  font-size:15px;
+  font-weight:650;
+  color:#bcc8bf;
+  border-radius:28px;
+  padding:0 24px;
+  min-height:44px;
+  scroll-margin-top:112px;
+}
+.participation-switch [aria-pressed="true"] {background:var(--green);color:#021a0b}
+.participation-switch [aria-pressed="false"]:enabled:hover {background:#252b27;color:white}
+.stake-wait {background:#101311;border:1px solid var(--line);border-radius:15px;padding:clamp(22px, 3vw, 44px)}
+.stake-wait strong {font-size:21px}
+.stake-wait .kicker {margin-bottom:10px}
+.stake-wait p:not(.kicker) {margin-top:12px}
+.stake-wait .link, .stake-panel .link, .rubric .link, .post-check .link {margin-top:10px}
+.pool-grid {display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 345px),1fr));gap:22px;align-items:start}
+.stake-panel, .post-check {overflow-wrap:anywhere;min-width:0}
+.pool-metrics dl, .manage-stake dl, .entry-summary dl {
+  display:grid;
+  grid-template-columns:repeat(2, minmax(0, 1fr));
+  gap:12px;
+}
+.pool-metrics dl div, .manage-stake dl div, .entry-summary dl div {display:block;padding:7px 0 14px}
+.pool-metrics dt, .manage-stake dt, .entry-summary dt {font-size:14px}
+.pool-metrics dd, .manage-stake dd, .entry-summary dd {margin-top:8px;text-align:left;max-width:100%;font-size:18px}
+.pool-metrics .small, .manage-stake .small, .post-check .small {font-size:14px;margin-top:10px}
+.manage-stake .participation-switch {margin:20px 0 0;background:black}
+.stake-amount {display:flex;align-items:center;gap:12px}
+.stake-amount input {min-width:0}
+.stake-amount button {color:var(--green);font-weight:650;min-height:44px;flex:none}
+.stake-amount input[aria-invalid=true], #post-url[aria-invalid=true] {border-color:#ff7d86}
+.participation-example {padding-top:16px}
+.participation-example>summary {padding:10px 0;line-height:1.55}
+.participation-example>.block {border-top:0;padding-bottom:0}
+.earn-intro h1 {color:var(--green)}
+.earn-intro h1 span {display:block;color:#ff646e}
+.earn-intro .lead {max-width:42ch}
+.entry-summary {margin-top:24px}
+.entry-summary dl {grid-template-columns:minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr)}
+.post-check, .weekly-board {scroll-margin-top:104px}
+.post-check input[aria-invalid=true]+p {color:#ff949c}
+.post-eligibility {display:flex;flex-wrap:wrap;gap:8px 18px;margin:22px 0}
+.post-eligibility strong {color:var(--muted)}
+.post-eligibility .met, .post-eligibility strong+strong {color:var(--green)}
+.post-eligibility span {width:100%;font-size:15px}
+.weekly-board {align-items:start}
+.weekly-board h2 {font-size:clamp(40px, 5.1vw, 76px)}
+.weekly-board ol {padding:0;margin:0}
+.creator-row {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr);
+  gap:0 20px;
+  padding:22px 0 6px;
+  border-bottom:1px solid var(--line);
+  overflow-wrap:anywhere;
+}
+.creator-row strong {font:italic 900 32px/1 var(--face);color:var(--green)}
+.creator-row bdi {font-weight:700}
+.creator-row p {margin:10px 0}
+.creator-row span {font-size:14px;color:var(--muted)}
+.creator-row a {grid-column:2}
+.rubric .kicker {margin-bottom:0}
+.rubric dl {margin-top:10px}
+.rubric dl div {padding:10px 0;border-bottom:none;position:relative}
+.rubric dl div:after {
+  content:"";position:absolute;inset:auto 0 0;height:2px;
+  background:linear-gradient(to right,var(--green) var(--points),var(--line) var(--points));
+}
+.rubric dl div:nth-child(1) {--points:35%}
+.rubric dl div:nth-child(2), .rubric dl div:nth-child(3) {--points:25%}
+.rubric dl div:nth-child(4) {--points:15%}
+@media(max-width:850px) {
+  .stake-intro {gap:18px}
+  .stake-wait, .weekly-board {gap:24px}
+  .earn-intro h1 span {display:inline}
+  .earn-intro .lead {max-width:100%}
+}
+@media(max-width:640px) {
+  .stake-intro, .stake-wait, .weekly-board {grid-template-columns:minmax(0,1fr)}
+  .stake-intro {position:relative}
+  .stake-intro svg {position:absolute;right:0;top:18px;width:min(37%, 147px)}
+  .stake-intro .lead {margin-top:8vw}
+  .stake-wait>div+div {padding-top:20px;border-top:1px solid var(--line)}
+  .participation-switch button {padding:0 18px}
+  .entry-summary dl {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .entry-summary dl div:first-child {grid-column:1/-1}
+  .stake-panel .option {white-space:normal}
+}
+@media(max-width:420px) {
+  .stake-intro svg {top:29px}
+  .stake-wait, .weekly-board {gap:20px}
+  .pool-metrics dd, .manage-stake dd {font-size:16px}
+  .stake-amount button {font-size:14px}
+}
+.stake-panel.embedded {margin-top:32px}
+.stake-panel.embedded>a+a {margin-left:24px}
+.stake-panel {container-type:inline-size}
+.stake-body>.pool-metrics:only-child dl {grid-template-columns:repeat(auto-fit,minmax(min(145px,45%),1fr))}
+.stake-body .claims {margin-top:16px}
+@container (min-width:715px) {
+  .stake-body:has(>div+div) {display:grid;grid-template-columns:1fr 1fr;gap:clamp(32px,5cqi,68px)}
+  .stake-body>* {min-width:0}
+}
+.compact-stake svg {max-width:220px}
+.compact-stake h1 {font-size:clamp(50px,6vw,88px)}
+.compact-stake a.link {margin-top:6px}
+@media(min-width:851px) {
+  .earn-intro.with-entries {grid-template-areas:"heading submit" "entries submit";row-gap:12px}
+  .with-entries>div:first-child {grid-area:heading}
+  .with-entries .post-check {grid-area:submit}
+  .with-entries .entry-summary {grid-area:entries;align-self:start}
+}
+@media(max-width:850px) {
+  .earn-intro.with-entries {gap:22px}
+  .earn-intro.with-entries .entry-summary {margin-top:0}
+  .earn-intro h1+p, .earn-intro p+p, .earn-intro p+.link {margin-top:12px}
+  .earn-intro .kicker {margin-bottom:12px}
+  .earn-intro h1 {font-size:min(16.8vw,72px)}
+  .compact-stake svg {max-width:104px;top:18px}
+  .compact-stake .lead {margin-top:22px}
+  .compact-stake+.stake-discovery {margin-top:14px;padding-top:16px}
+}
+@media(max-width:640px) {
+  .compact-stake .kicker {font-size:10px}
+  .post-check h2 {font-size:10vw}
+  .post-check label {margin-top:16px}
+  .post-check h2+p {margin-top:12px}
+  .post-eligibility {margin:16px 0}
+}

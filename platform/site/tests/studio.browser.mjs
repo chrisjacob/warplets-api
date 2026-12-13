@@ -37,6 +37,12 @@ test('studio responsive routes, quote controls and public eligibility without wa
       const response=await page.goto(origin+route);
       assert.equal(response.status(),200);
       await page.locator('h1').waitFor();
+      // Simulations are opt-in. Review the actual landing view first.
+      await page.evaluate(()=>document.fonts.ready);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,route+' overflow at '+width);
+      if(out&&[390,1440].includes(width)) await page.screenshot({path:join(out,(route.slice(1)||'home')+'-'+width+'.png')});
+      const lab={'/memes':'release-examples','/cards':'card-examples','/stake':'stake-example','/earn':'earn-example'}[route];
+      if(lab) await page.locator('#'+lab+' > summary').click();
       if(route==='/memes') await page.locator('#presale h3').waitFor();
       if(route==='/cards') await page.locator('#edition').waitFor();
       if(route==='/stake') await page.locator('#stake-practice').waitFor();
@@ -47,7 +53,7 @@ test('studio responsive routes, quote controls and public eligibility without wa
       assert.doesNotMatch(copy,/ATTN|attention tokens?|genesis collection|10k pfp|trend(ing)? tokens/i);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,route+' overflow at '+width);
       assert.equal(await page.evaluate(()=>Array.from(document.images).every(im=>im.loading==='lazy'||im.naturalWidth>0)),true);
-      if(out&&[390,1440].includes(width)) await page.screenshot({path:join(out,(route.slice(1)||'home')+'-'+width+'.png'),fullPage:route!=='/'});
+
       if(route==='/memes') {
         await page.getByText('How the planned presale works').click();
         await page.getByText(/reclaim their commitments and the associated Card drop is cancelled/).waitFor();

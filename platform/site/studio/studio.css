@@ -1,4 +1,4 @@
-@font-face{font-family:Barlow;src:url(../src/assets/brand/BarlowCondensed-BlackItalic.ttf) format("truetype");font-style:italic;font-weight:900;font-display:swap}
+@font-face{font-family:Barlow;src:url(./assets/BarlowCondensed-BlackItalic-Studio.ttf) format("truetype");font-style:italic;font-weight:900;font-display:swap}
 :root{--green:#00ff66;--paper:#f5f5f5;--muted:#a9aeaa;--line:#2d312f;--black:#030403;--face:Barlow,"Arial Narrow",Impact,sans-serif;font-family:Inter,"Segoe UI",Arial,sans-serif;background:var(--black);color:var(--paper);color-scheme:dark}
 *{box-sizing:border-box}
 body,h1,h2,h3,p,dl,dd{margin:0}

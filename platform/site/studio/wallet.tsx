@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import type { Adapter, Connection } from '../src/wallet-adapters';
 import { decode58 } from '../../server/base58.mjs';
 import { AnnouncementDemo } from './announcements';
+import { readJson, requestSignal } from './response';
 import type { Challenge } from '../../contracts/client.mjs';
 
 export const short = (s:string) => s.slice(0,5)+'…'+s.slice(-5);
@@ -9,18 +10,29 @@ async function api<T>(path:string, data?:unknown, credentials:RequestCredentials
   const response = await fetch('/api/'+path, {
     credentials, method:data===undefined?'GET':'POST', cache:'no-store', redirect:'error',
     headers:data===undefined?{}:{'Content-Type':'application/json'},
-    body:JSON.stringify(data), signal:AbortSignal.timeout(8000),
+    body:JSON.stringify(data), signal:requestSignal(),
   });
-  if (!response.ok) throw Error(String(response.status));
-  return response.json();
+  return readJson(response);
 }
 type Providers=typeof import('../src/wallet-adapters');
 type Review = { connection:Connection; challenge:Challenge; providers:Providers };
-type Session = {wallet:string;revision:string;expiresAt:number};
+export type Session = {wallet:string;revision:string;expiresAt:number};
+// Only a canonical, current Studio profile may identify a private view.
+// The server remains authoritative for authentication and expiration.
+function checkedSession(session:Session & {chain:string}) {
+  const now=Date.now();
+  if(session?.chain!=='solana'||typeof session.wallet!=='string'||
+    typeof session.revision!=='string'||!/^[a-f0-9]{64}$/.test(session.revision)||
+    !Number.isSafeInteger(session.expiresAt)||session.expiresAt<=now||session.expiresAt>now+86_400_000)
+    throw Error('Invalid Studio session');
+  decode58(session.wallet,32);
+  return session;
+}
 const sessionChanged='studio:session-changed';
+export const sessionConflict='studio:session-conflict';
 const pendingExit='studio:pending-sign-out';
 
-export function Wallet({wallet, setWallet, canRank}:{wallet:string|null;setWallet:(s:string|null)=>void;canRank:boolean}) {
+export function Wallet({wallet, setWallet, canRank}:{wallet:string|null;setWallet:(s:Session|null)=>void;canRank:boolean}) {
   const dialog=useRef<HTMLDialogElement>(null);
   const [providers,setProviders]=useState<Providers|null>(null);
   const [adapters,setAdapters]=useState<Adapter[]>([]);
@@ -39,6 +51,13 @@ export function Wallet({wallet, setWallet, canRank}:{wallet:string|null;setWalle
   const channel=useRef<BroadcastChannel|null>(null);
   const expiry=useRef<number|undefined>(undefined);
   const off=useRef<(()=>void)|undefined>(undefined);
+  // A frozen tab can miss the cross-tab notification. Mask the entire
+  // previous document before it enters the page cache. Keep the provider
+  // observer and any draft alive only if the same session is revalidated.
+  const [checking,setChecking]=useState(false);
+  useLayoutEffect(()=>{
+    if(!checking)document.documentElement.classList.remove('checking-session');
+  },[checking,wallet]);
   function rememberExit(revision:string|null) {
     const previous=retiring.current;
     retiring.current=revision;
@@ -58,14 +77,15 @@ export function Wallet({wallet, setWallet, canRank}:{wallet:string|null;setWalle
     window.clearTimeout(expiry.current);
     setProviders(null);setAdapters([]);
     active.current=next;
-    setWallet(next?.wallet??null);
+    setWallet(next);
+    setChecking(false);
     if(next) expiry.current=window.setTimeout(invalidate,Math.max(0,next.expiresAt-Date.now()));
   }
   async function refresh() {
     if(writes.current) return;
     const ticket=++reads.current;
     let next:Session|null=null;
-    try {next=await api<Session>('v1/me');} catch (e) {
+    try {next=checkedSession(await api('v1/me'));} catch (e) {
       // A temporary error cannot confirm that the old cookie is gone.
       if(retiring.current && !(e instanceof Error && e.message==='401'))return;
     }
@@ -74,8 +94,15 @@ export function Wallet({wallet, setWallet, canRank}:{wallet:string|null;setWalle
       if(next?.revision===retiring.current)return;
       rememberExit(null);setRetryExit(false);dialog.current?.close();
     }
-    if(next && next.expiresAt<=Date.now())next=null;
-    if(next?.revision===active.current?.revision)return;
+    // A revision identifies one immutable server session.
+    const current=active.current;
+    if(current&&next?.revision===current.revision&&
+      (next.wallet!==current.wallet||next.expiresAt!==current.expiresAt))next=null;
+    if(next?.revision===active.current?.revision){
+      document.documentElement.classList.remove('checking-session');
+      setChecking(false);
+      return;
+    }
     reset();dialog.current?.close();
     showSession(next);
   }
@@ -125,7 +152,17 @@ export function Wallet({wallet, setWallet, canRank}:{wallet:string|null;setWalle
     await write(()=>revoke(revision));
   }
   useEffect(()=>{
-    const visible=()=>{if(!document.hidden)void refresh();};
+    const conceal=()=>{
+      if(!active.current)return;
+      reads.current++;
+      document.documentElement.classList.add('checking-session');
+      setChecking(true);
+    };
+    // Revalidate in place. A conflict with an unchanged cookie must leave
+    // the manual retry visible, never remount the failing private request.
+    const revalidate=()=>{conceal();void refresh();};
+    const restore=(event:PageTransitionEvent)=>{if(event.persisted)revalidate();};
+    const visible=()=>{if(document.hidden)conceal();else revalidate();};
     // Restore only the retry prompt. Never revoke from storage automatically.
     try {
       const revision=sessionStorage.getItem(pendingExit);
@@ -139,14 +176,18 @@ export function Wallet({wallet, setWallet, canRank}:{wallet:string|null;setWalle
       channel.current.onmessage=invalidate;
     } catch { /* Focus and pageshow still revalidate the cookie. */ }
     void refresh();
-    window.addEventListener('focus',refresh);
-    window.addEventListener('pageshow',refresh);
+    window.addEventListener('focus',revalidate);
+    window.addEventListener(sessionConflict,revalidate);
+    window.addEventListener('pagehide',conceal);
+    window.addEventListener('pageshow',restore);
     window.addEventListener(sessionChanged,invalidate);
     document.addEventListener('visibilitychange',visible);
     return ()=>{
       reads.current++;generation.current++;
       off.current?.();window.clearTimeout(expiry.current);channel.current?.close();
-      window.removeEventListener('focus',refresh);window.removeEventListener('pageshow',refresh);
+      window.removeEventListener('pagehide',conceal);
+      window.removeEventListener('focus',revalidate);window.removeEventListener('pageshow',restore);
+      window.removeEventListener(sessionConflict,revalidate);
       window.removeEventListener(sessionChanged,invalidate);document.removeEventListener('visibilitychange',visible);
     };
   },[setWallet]);
@@ -208,7 +249,7 @@ export function Wallet({wallet, setWallet, canRank}:{wallet:string|null;setWalle
         if(ticket!==generation.current)return;
         // A wallet prompt or a different tab may have held the session lock past expiry.
         providers.checkChallenge(challenge,connection.address,location.origin);
-        const result=await api<Session>('v1/auth/verify',{nonce:challenge.nonce,signature:providers.signature58(bytes)});
+        const result=checkedSession(await api('v1/auth/verify',{nonce:challenge.nonce,signature:providers.signature58(bytes)}));
         if(ticket!==generation.current||result.wallet!==connection.address){
           hideSession(result.revision);
           await revoke(result.revision);
@@ -245,7 +286,7 @@ export function Wallet({wallet, setWallet, canRank}:{wallet:string|null;setWalle
           <pre dir="ltr">{review.challenge.message}</pre>
           <div className="actions"><button className="action" disabled={busy} onClick={()=>sign(review)}>Sign message</button>
             <button className="text" onClick={close}>Cancel</button></div></>:<>
-          <p>Sign in only to see your own rank. Choose a test wallet, then review one sign-in message. The local session lasts up to 24 hours.</p>
+          <p>To see your rank and local eligibility on Home, choose a test wallet and review one sign-in message. The local session lasts up to 24 hours.</p>
           <p className="small">No transaction or fee. Never share a recovery phrase or private key.</p>
           {!providers?<button className="action" disabled={busy} onClick={discover}>Show wallets</button>:
           accounts.length?accounts.map((a,i)=><button key={i} className="option address" disabled={busy} onClick={()=>choose(a)}>{a.address}</button>):
@@ -269,7 +310,7 @@ function AccessRules() {
   return <>
     <details><summary>How eligibility works</summary>
       <p><strong>Founding sale.</strong> The team reviews and selects wallets from Solana communities. The list can grow beyond 10,000 wallets. Everyone has the same price and caps.</p>
-      <p><strong>Regular sales.</strong> Active Cards from earlier launches take priority. A fixed holder ranking fills remaining places toward a target of 10,000 wallets. Multiple Cards or routes give no extra allowance.</p>
+      <p><strong>Regular sales.</strong> The plan gives active Cards priority, with a holder ranking filling remaining places toward a target of 10,000 wallets. Which collections qualify still needs confirmation. Multiple Cards or routes give no extra allowance.</p>
       <p>Until first funding, Card access moves with the Card. Once used, it cannot qualify a second wallet for that sale. If it’s your only route, keep the same Card active and in your wallet for further deposits and at close. You can still withdraw before close if you lose access.</p>
     </details>
     <details><summary>How holder scores work</summary>
@@ -309,8 +350,8 @@ function HolderRanking({wallet,launchId,onLaunch,setCanRank}:RankingAvailability
       .catch(e=>{
         if(!current)return;
         if(e.message==='409') {
-          setBoard(null);setError('');
-          window.dispatchEvent(new Event(sessionChanged));
+          setBoard(null);setError('Holder ranking could not be verified. Try again.');
+          if(wallet)window.dispatchEvent(new Event(sessionConflict));
           return;
         }
         if(e.message==='412')return invalidatePage();
@@ -428,6 +469,7 @@ export function EligibilityPage({wallet,setCanRank}:RankingAvailability&{wallet:
       <p className="small">This preview reads a local test list. Eligibility gives no allocation or purchase commitment. A founding Card does not automatically grant access.</p>
       <AccessRules/>
       <HolderRanking wallet={wallet} launchId={launchId} onLaunch={onLaunch} setCanRank={setCanRank}/>
+      <p className="small">Personal sign-in is offered only when a holder ranking exists. Your dashboard uses that same local session.</p>
       <AnnouncementDemo/>
     </div>
   </section>;

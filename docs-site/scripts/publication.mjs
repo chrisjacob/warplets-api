@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { gunzipSync } from 'node:zlib';
+import { origin, pages } from './catalog.mjs';
+import rules from '../../platform/studio/standard-v1.json' with { type: 'json' };
+
+const format = n => n.toLocaleString('en-US');
+const { presale, liquidity, cards, stake, earn, founder } = rules.allocation;
+const rows = [
+  ['Presale', presale], ['Permanent initial liquidity', liquidity],
+  ['Card rewards', cards], ['Stake rewards', stake], ['Earn or Burn', earn],
+];
+const fields = {
+  ...rules,
+  fdvMultiple: 100 / presale,
+  community: cards + stake + earn,
+  allocationTable: ['| Allocation | Share | Tokens |', '| --- | ---: | ---: |',
+    ...rows.map(([name,n]) => '| ' + name + ' | ' + n + '% | ' + format(n * rules.supply / 100) + ' |'),
+  ].join('\n'),
+  levelsTable: ['| Level | Initial Cards |', '| ---: | ---: |',
+    ...rules.levels.map((n,i) => '| ' + (i+1) + 'X | ' + n + ' |').reverse(),
+  ].join('\n'),
+};
+
+export const brand = {
+  'mark.svg':'../platform/site/studio/mark.svg',
+  'campaign.webp':'../platform/site/studio/assets/warplet-exponential.webp',
+  'BarlowCondensed-BlackItalic.ttf':'../platform/site/studio/assets/BarlowCondensed-BlackItalic-Studio.ttf',
+  'OFL.txt':'../platform/site/src/assets/brand/OFL.txt',
+};
+
+export function inventory(root) {
+  assert.equal(realpathSync(root),resolve(root),'No linked publication directories');
+  function files(dir) {
+    return readdirSync(dir,{withFileTypes:true}).flatMap(f => {
+      assert(!f.isSymbolicLink(),'No linked publication files');
+      if (f.isDirectory()) return files(join(dir,f.name)).map(item => f.name + '/' + item);
+      assert(f.isFile() && lstatSync(join(dir,f.name)).nlink===1,'Expected a standalone regular publication file');
+      return [f.name];
+    });
+  }
+  return files(root).sort();
+}
+
+export function generatedAsset(file) {
+  return /^_astro\/(?:common|print)\.[\w-]{8}\.css$/.test(file)
+    || /^_astro\/(?:ui-core|starlight-toc|(?:Search|(?:Mobile)?TableOfContents)\.astro_astro_type_script_index_0_lang)\.[\w-]{8}\.js$/.test(file)
+    || /^pagefind\/(?:index\/en_[\da-f]{7,}\.pf_index|fragment\/en_[\da-f]{7,}\.pf_fragment)$/.test(file);
+}
+
+// Pagefind 1.6's index count alone cannot establish which guides will surface.
+export function searchPath(compressed) {
+  const text = gunzipSync(compressed,{maxOutputLength:1024*1024}).toString('utf8');
+  const magic = 'pagefind_dcd';
+  assert(text.startsWith(magic),'Unknown Pagefind format');
+  const fragment = JSON.parse(text.slice(magic.length));
+  publicText(JSON.stringify(fragment));
+  assert(fragment.content?.trim(),'Empty search fragment');
+  return fragment.url;
+}
+
+export function checkScripts(html) {
+  const policy = html.match(/<meta http-equiv="content-security-policy" content="([^"]+)"/i)?.[1];
+  const scripts = policy?.split(';').map(rule=>rule.trim()).find(rule=>rule.startsWith('script-src '));
+  assert(scripts && /^script-src 'self' 'wasm-unsafe-eval'( 'sha256-[\w+/]{43}=')+$/.test(scripts),
+    'Expected same-origin scripts, Pagefind WebAssembly and hashed inline scripts');
+  for (const [,source] of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
+    if (!source) continue;
+    const digest = createHash('sha256').update(source.replace(/\r\n?/g,'\n')).digest('base64');
+    assert(scripts.includes("'sha256-"+digest+"'"),'Review inline script and CSP hash '+digest);
+  }
+}
+
+export function publicText(source) {
+  assert(!/(?:\b(?:AGENTS|PRODUCT|TOKENOMICS|DECISIONS|FUTURE_IDEAS|10X_[A-Z_]+)\.md|\.env\b|platform\/studio|[a-z]:[\\/]Users[\\/]|\.local[\\/]|app-local\.|node_modules|docs-site\/|\.git\/|\/api\/|-----BEGIN [\w ]*PRIVATE KEY|(?:password|token|secret|api[_-]?key)\s*[:=]\s*["']?[A-Za-z0-9_-]{8}|(?:github_pat_|gh[pousr]_|sk-)[a-z0-9_-]{12}|[1-9A-HJ-NP-Za-km-z]{32,88}\b)/i.test(source),
+    'Possible internal content or credential in public text');
+}
+
+// Only the explicitly marked numerical slots can expand. No evaluation or imports.
+export function render(page, raw) {
+  const text = raw.replace(/\r\n/g,'\n').trim().replace(/\{\{([\w.]+)\}\}/g,(_,key) => {
+    if (['allocationTable','levelsTable'].includes(key)) return fields[key];
+    const value = key.split('.').reduce((obj,k) => Object.hasOwn(obj,k) ? obj[k] : undefined,fields);
+    assert(Number.isFinite(value),'Unknown public number ' + key);
+    return format(value);
+  });
+  publicText(text);
+  const clean = page.file === 'index.mdx' ? text.replace(/<kbd>(Ctrl|K)<\/kbd>/g,'$1') : text;
+  assert(!/[<{}]|^(?:import|export|---)\b|!\[|(?:https?:|javascript:|data:|file:|\/\/)/im.test(clean),
+    'Only reviewed prose and local links belong in public guides');
+  const match = text.match(/^# ([\w .?&-]+)\n\n([\s\S]+)$/);
+  assert(match,'Use a plain title and a nonempty body in ' + page.file);
+  const [,title,body] = match;
+  const document = '---\ntitle: ' + JSON.stringify(title) + '\n---\n\n' + body + '\n';
+  const markdown = '# ' + title + '\n\n> Pre-launch guide. Planned rules only. No live sale.\n\n'
+    + clean.split('\n').slice(2).join('\n').replace(/\]\(\//g,'](' + origin + '/') + '\n';
+  return { ...page, title, document, markdownBody: markdown };
+}
+
+export function guides() {
+  assert.equal(rows.reduce((sum,[,n]) => sum+n,founder),100);
+  assert.equal(rules.levels.reduce((a,b) => a+b,0),rules.cardCount);
+  assert.equal(new Set(pages.map(page => page.path)).size,pages.length);
+  assert.deepEqual(inventory('content'),pages.map(p => p.file).sort(),'Only manifest content may be published');
+  return pages.map(page => {
+    assert(/^(?:index\.mdx|[a-z-]+\/[a-z0-9-]+\.md)$/.test(page.file));
+    return render(page,readFileSync('content/'+page.file,'utf8'));
+  });
+}
+
+export function llms(entries) {
+  const lines = ['# 10X.meme', '', '> Public pre-launch guides. No live sale. Amounts describe plans or examples.', ''];
+  let group;
+  for (const p of entries) {
+    if (group !== p.group) {
+      lines.push('','## '+p.group,'');
+      group = p.group;
+    }
+    lines.push('- [' + p.title + '](' + origin + p.markdown + ')');
+  }
+  return lines.join('\n')+'\n';
+}

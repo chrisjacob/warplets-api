@@ -21,7 +21,7 @@ export class Deferred extends Component<Props,{failed:boolean}> {
     const {children,label,anchors}=this.props;
     if(this.state.failed) return <p role="alert">The {label} is unavailable.{' '}
       <button type="button" className="text" onClick={()=>location.reload()}>Reload page</button></p>;
-    return <Suspense fallback={<p className="small" role="status">Loading {label}…</p>}>
+    return <Suspense fallback={<p className="small loading" role="status">Loading {label}…</p>}>
       {children}<RestoreAnchor anchors={anchors}/>
     </Suspense>;
   }

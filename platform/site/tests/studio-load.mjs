@@ -24,6 +24,22 @@ try {
     });
     const page=await context.newPage();
     page.on('pageerror',error=>errors.push(error.message));
+    let sessions=0;
+    page.on('requestfinished',request=>{
+      if(new URL(request.url()).pathname==='/api/v1/me')sessions++;
+    });
+    page.on('requestfailed',request=>errors.push('Incomplete request '+new URL(request.url()).pathname));
+    await page.addInitScript(()=>{
+      window.unexpectedShift=0;
+      window.footerShift=0;
+      new PerformanceObserver(list=>{
+        for(const entry of list.getEntries()){
+          if(entry.hadRecentInput) continue;
+          window.unexpectedShift+=entry.value;
+          if(entry.sources.some(s=>s.node?.tagName==='FOOTER'))window.footerShift+=entry.value;
+        }
+      }).observe({type:'layout-shift',buffered:true});
+    });
     await page.goto(origin+path,{waitUntil:'networkidle'});
     await page.locator('h1').waitFor({timeout:5000});
     const row=await page.evaluate(async()=>{
@@ -34,6 +50,8 @@ try {
         samples:performance.getEntriesByType('resource')
           .filter(r=>/^\/api\/studio\/(?:example|history|launches)$/.test(new URL(r.name).pathname))
           .reduce((n,r)=>n+r.encodedBodySize,0),
+        sessionReads:performance.getEntriesByType('resource')
+          .filter(r=>new URL(r.name).pathname==='/api/v1/me').length,
         scripts:resources.filter(r=>/\.js$/.test(r.name)).length,
         js:total(/\.js$/,'encodedBodySize'),
         jsDecoded:total(/\.js$/,'decodedBodySize'),
@@ -42,19 +60,24 @@ try {
         images:total(/\.webp$/,'encodedBodySize'),
         staticBytes:total(/./,'encodedBodySize'),
         width:document.documentElement.scrollWidth,
+        unexpectedShift:window.unexpectedShift,
+        footerShift:window.footerShift,
       };
     });
     assert.ok(row.js>0 && row.css>0 && row.font>0,path+' missing expected resources');
     assert.equal(row.width,390,path+' overflow');
-    if (path==='/memes') assert.ok(row.samples>0&&row.samples<5000,'Memes fetched the full Card archive');
-    assert.ok(row.js<row.jsDecoded&&row.font<60_000,path+' expected compressed public assets');
+    assert.equal(row.footerShift,0,path+' footer jumped as page loaded');
+    assert.equal(row.samples,0,path+' fetched sample ledgers before opt-in');
+    assert.equal(row.sessionReads,1,path+' initial session checks');
+    assert.equal(sessions,1,path+' signed-out check must finish without timing out');
+    assert.ok(row.js<row.jsDecoded&&row.font<30_000,path+' expected compressed public assets');
     // Preserve room for small additions while catching a return to one
     // monolithic bundle or a font preloaded twice. Count response bodies.
     if (path==='/'||path==='/eligibility') {
       assert.equal(row.scripts,1,path+' fetched unrelated examples');
       assert.ok(row.jsDecoded<250_000,path+' base JavaScript budget');
     }
-    assert.ok(row.staticBytes-row.images<165_000,path+' script, style and font budget');
+    assert.ok(row.staticBytes-row.images<115_000,path+' script, style and font budget');
     assert.deepEqual(errors,[]);
     measurements.push({path,...row});
     await context.close();

@@ -1,0 +1,39 @@
+.card-heading,.shelf,.rarity{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.card-heading{margin-bottom:32px}
+.card-heading h1{font-size:clamp(62px,7vw,116px)}
+.shelf{border-radius:36px;background:#171917;padding:4px;gap:2px}
+.shelf a{font-size:15px;font-weight:650;padding:14px 22px;color:#b5bcb6;border-radius:32px}
+.shelf [aria-current]{background:var(--green);color:#021e0d}
+.showcase figure{margin:0;text-align:center}
+.showcase img{width:100%;height:auto;display:block;aspect-ratio:1280/1254}
+.showcase figcaption{color:var(--muted);font-size:13px}
+.showcase h2{font-size:clamp(42px,5vw,76px)}
+.level-grid,.inventory{display:grid;gap:9px;margin:24px 0 16px;grid-template-columns:repeat(5,1fr)}
+.level-grid button,.inventory button{background:#101411;border:1px solid #393d3a;border-radius:8px;min-height:48px;font:italic 900 24px/1 var(--face)}
+.level-grid button:last-child{color:var(--gold)}
+.level-grid button[aria-pressed=true],.inventory button[aria-pressed=true]{color:var(--green);border-color:currentColor;background:#002d16}
+.level-grid button:last-child[aria-pressed=true]{background:#2d240d;color:var(--gold)}
+.rarity{gap:6px;font-size:14px}
+.rarity strong{font-size:18px}
+.card-terms{padding:48px 0;border-top:1px solid var(--line);margin-top:48px}
+.card-terms h3,.owned h3{font-size:clamp(36px,4vw,54px)}
+.card-page .actions .link{margin-top:12px}
+.inventory{grid-template-columns:repeat(2,minmax(0,1fr))}
+.inventory button{padding:10px;font:inherit;text-align:left;overflow-wrap:anywhere}
+.inventory img{width:100%;border-radius:6px}
+.inventory span,.inventory strong{display:block;padding:4px}
+.inventory span{font-size:14px}
+.owned{margin:40px 0;overflow-wrap:anywhere}
+.upgrade{margin:20px 0}
+.upgrade p+p{margin-top:12px}
+#card-examples>summary{color:var(--green);font-size:17px;padding-block:17px}
+#level-study{border-top:none;padding:26px 0}
+@media(max-width:850px){
+ .card-page{margin-top:-12px}
+ .card-heading{margin-bottom:16px}
+ .showcase{gap:22px}
+ .showcase figure{max-width:405px;margin:auto}
+ .card-terms{margin-top:24px;padding-top:30px}
+ .card-heading h1{font-size:clamp(48px,13vw,82px)}
+ .shelf a{font-size:14px;padding:14px 18px}
+}

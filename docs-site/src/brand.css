@@ -1,0 +1,114 @@
+@font-face {
+  font-family: Barlow;
+  src: url('/BarlowCondensed-BlackItalic.ttf') format('truetype');
+  font-style: italic;
+  font-weight: 900;
+  font-display: swap;
+}
+:root {
+  --sl-color-accent-low: #133b23;
+  --sl-color-accent: #00c556;
+  --sl-color-accent-high: #00ff66;
+  --sl-color-text-accent: #00ff66;
+  --sl-color-black: #030403;
+  --sl-color-bg-nav: #090b0a;
+  --sl-color-bg-sidebar: #090b0a;
+  --sl-color-hairline: #272f2a;
+  --sl-color-hairline-light: #272f2a;
+  --sl-color-text: #d5dcd8;
+  --sl-color-text-invert: #050605;
+  --sl-font: Inter, "Segoe UI", Arial, sans-serif;
+  --display: italic 900 1rem/1 Barlow, Impact, sans-serif;
+  --notice: #ff817b;
+  --muted: #a6b4ab;
+  --sl-content-width: 45rem;
+}
+:root[data-theme='light'] {
+  --sl-color-accent-low: #e1f9e9;
+  --sl-color-accent: #00652e;
+  --sl-color-accent-high: #004620;
+  --sl-color-text-accent: #00652e;
+  --sl-color-black: #fff;
+  --sl-color-bg-nav: #f9fbfa;
+  --sl-color-bg-sidebar: #f9fbfa;
+  --sl-color-hairline: #d7e2db;
+  --sl-color-hairline-light: #d7e2db;
+  --sl-color-text: #242d27;
+  --sl-color-text-invert: #fff;
+  --notice: #b02221;
+  --muted: #55635c;
+}
+.wordmark, .context-line, .edition {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem 0.85rem;
+  font-size: .82rem;
+  color: var(--muted);
+}
+.wordmark {
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.wordmark > span {
+  font: var(--display);
+  font-size: 2.05rem;
+  color: var(--sl-color-white);
+}
+.wordmark strong {
+  letter-spacing: .08em;
+  border-inline-start: 1px solid currentColor;
+  padding-inline-start: .85rem;
+}
+.brand-green, .context-line a, .edition a { color: var(--sl-color-text-accent); }
+.context-line {
+  justify-content: space-between;
+  margin: .5rem 0 1.125rem;
+}
+.context-line > span, .edition strong {
+  color: var(--muted);
+  font-size: .73rem;
+  letter-spacing: .1em;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.title-block h1 {
+  margin: 0;
+  font: var(--display);
+  font-size: clamp(2.65rem,6vw,4.3rem);
+  text-transform: uppercase;
+  line-height: .98;
+  text-wrap: balance;
+}
+.intro {
+  border-radius: 1rem;
+  padding: clamp(1.2rem,4vw,2.25rem);
+  background: linear-gradient(90deg, #010201 12%, #010201b3 52%, transparent 80%), url('/campaign.webp') no-repeat 67% 42% / cover;
+  background-color: #000;
+  min-height: clamp(12rem, 23vw, 18rem);
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+}
+.intro h1 { color: #fff; font-size: clamp(2.3rem, 4.7vw, 4rem); }
+.intro p { margin-top: .6rem; color: #f5f5f5; font-weight: 600; text-wrap: balance; }
+.intro em { color: #00ff66; font-style: normal; }
+.edition { margin-top: 1.325rem; flex-wrap: wrap; }
+.edition strong { color: var(--notice); }
+.edition a { margin-inline-start: auto; }
+.sl-markdown-content > p:first-child { font-size: 1.14rem; text-wrap: pretty; }
+.sl-markdown-content h2 { font-size: 1.42rem; }
+.sl-markdown-content td { font-variant-numeric: tabular-nums; }
+.sl-markdown-content a, .context-line a, .edition a { text-underline-offset: .18em; }
+.sl-markdown-content blockquote { border-color: var(--notice); color: var(--sl-color-white); }
+:focus-visible { outline: 3px solid var(--sl-color-text-accent); outline-offset: .2rem; }
+@media (max-width: 34rem) {
+  .wordmark > span { font-size: 1.7rem; }
+  .wordmark strong { padding-inline-start: .55rem; font-size: .72rem; }
+  .wordmark { gap: .55rem; }
+  .intro { background-position: 73% 37%; }
+  .intro h1 { font-size: clamp(1.85rem, 8.6vw, 2.5rem); }
+  .intro p { max-width: 60%; font-size: .94rem; }
+  .sl-markdown-content > p:first-child { font-size: 1.06rem; }
+  .edition a { margin-inline-start: 0; }
+}

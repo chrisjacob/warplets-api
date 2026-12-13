@@ -1,0 +1,74 @@
+// Optional local-only check. Reuses the browser dependency pinned in platform/site.
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { pages } from './catalog.mjs';
+import { headers } from './headers.mjs';
+
+const {chromium} = createRequire(new URL('../../platform/site/package.json',import.meta.url))('playwright-core');
+const origin = 'http://127.0.0.1:4321';
+const browser = await chromium.launch(process.env.BROWSER_EXE
+  ? {executablePath:process.env.BROWSER_EXE,headless:true}
+  : {channel:'chrome',headless:true});
+const out = process.env.STUDIO_SCREENSHOTS;
+if (out) mkdirSync(out,{recursive:true});
+const issues = [];
+try {
+  for (const width of [1440,390,320,768,1024]) {
+    const page = await browser.newPage({viewport:{width,height:width<600?844:960},colorScheme:'dark'});
+    page.setDefaultTimeout(6000);
+    page.on('pageerror',e=>issues.push(e.message));
+    page.on('console',m=>{if(m.type()==='error')issues.push(m.text());});
+    page.on('response',r=>{if(r.status()>=400)issues.push(r.url());});
+    await page.route('**/*',route=>{
+      if (new URL(route.request().url()).origin===origin) return route.continue();
+      issues.push('Attempted unexpected request');
+      return route.abort();
+    });
+    const targets = pages.filter(p=>width===320||width===1440||
+      ['index','cards/levels','memes/eligibility','standard/tokenomics','stake/claims'].includes(p.slug));
+    for (const p of targets) {
+      const res = await page.goto(origin+p.path);
+      assert.equal(res.status(),200);
+      for (const [name,value] of Object.entries(headers)) {
+        assert.equal(res.headers()[name.toLowerCase()],value,'Missing preview header '+name);
+      }
+      await page.locator('[data-app-link]').waitFor();
+      await page.evaluate(()=>document.fonts.ready);
+      assert.deepEqual(await page.evaluate(()=>performance.getEntriesByType('resource')
+        .filter(r=>r.name.endsWith('/BarlowCondensed-BlackItalic.ttf')).map(r=>r.initiatorType)),['link']);
+      assert.equal(await page.locator('h1').count(),1);
+      if (['start/wallet','memes/eligibility'].includes(p.slug)) {
+        assert.equal(await page.locator('[data-app-link]').getAttribute('href'),'http://127.0.0.1:4198/eligibility');
+      }
+      assert.equal(await page.locator('.context-line a').getAttribute('href'),p.markdown);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,p.slug);
+      if (out && ['index','standard/tokenomics'].includes(p.slug) && [1440,390,320].includes(width)) {
+        await page.screenshot({path:out+'/docs-'+(p.slug==='index'?'guide':'supply')+'-'+width+'.png'});
+      }
+      if (p.slug!=='index') continue;
+      if (width>=1024) {
+        const select = page.getByLabel('Select theme').first();
+        await select.selectOption('light');
+        assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
+        if(out && width===1440)await page.screenshot({path:out+'/docs-light-1440.png'});
+        await select.selectOption('dark');
+        await page.keyboard.press('Control+k');
+      } else {
+        await page.locator('.sl-menu-button').click();
+        await page.locator('a[aria-current="page"]').first().waitFor();
+        await page.keyboard.press('Escape');
+        await page.locator('[data-open-modal]').click();
+      }
+      await page.locator('dialog input').fill('vesting');
+      await page.locator('dialog a[href*="/memes/vesting/"]').first().waitFor();
+      if (out && width===390) await page.screenshot({path:out+'/docs-search-390.png'});
+      await page.keyboard.press('Escape');
+    }
+    await page.close();
+    console.log('Pass: %dpx, %d routes and search',width,targets.length);
+  }
+  assert.deepEqual(issues,[]);
+} finally {
+  await browser.close();
+}

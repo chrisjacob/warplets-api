@@ -1,0 +1,128 @@
+/* The Studio mast and campaign photography are shared by all public routes. */
+:root{--red:#ff6269;--gold:#ffcf74}
+.checking-session #studio,.checking-session dialog{visibility:hidden}
+.checking-session body:before{position:fixed;inset:0;display:grid;place-items:center;content:"Checking session…";color:var(--muted)}
+html{scroll-padding-block:16px 36px}
+main:focus{outline:none}
+/* Keep the footer below the fold while the top-level page chunk loads. */
+main.inner:has(>.loading){min-height:100svh}
+.mast .manual,.utility,.billboard,.sendoff,.next,.cycle-grid a>span{display:flex;align-items:center}
+.manual{margin-left:auto;color:#cbd0cd;gap:8px;font-weight:600;font-size:14px;min-height:44px;justify-content:center}
+.manual svg,nav svg{width:20px;height:20px}
+.manual:hover,.utility a:hover{color:var(--green)}
+nav svg{display:none}
+.utility{margin-left:auto;gap:6px 22px;flex-wrap:wrap;font-size:14px}
+.utility a{padding:12px 0}
+.notice{text-align:center;background:#342810;color:#ffda90;padding:8px 3%;font-weight:650;font-size:13px}
+.notice button{text-decoration:underline}
+.hero .kicker{color:#fafdfa}
+.preview-tag{color:#eee;border-left:1px solid #ffffff70;padding-left:12px;margin-left:3px;font-size:10px;letter-spacing:.1em}
+.hero .lead{max-width:min(445px,45%)}
+.hero-copy .action span{font-size:20px}
+.billboard{padding:40px 0;gap:clamp(22px,3vw,48px);border-top:1px solid var(--line)}
+.billboard h2{font-size:clamp(36px,3.6vw,60px);overflow-wrap:anywhere}
+.billboard .kicker,.next .kicker{color:var(--green);font-size:11px;margin-bottom:10px}
+.billboard>div:nth-child(2){flex:1}
+.billboard>div:nth-child(3){width:34%}
+.billboard .small{margin-top:6px}
+.billboard .link,.sendoff .action,.next .action{flex-shrink:0}
+.stamp{display:grid;place-items:center;flex:none;width:clamp(72px,7vw,105px);aspect-ratio:1;border-radius:50%;background:var(--green);border:3px solid #02180b;outline:2px solid var(--green);color:#032110;font:italic 900 clamp(38px,4vw,62px)/1 var(--face);letter-spacing:-.04em;transform:rotate(-12deg)}
+.standard,.balance-layout{display:grid;grid-template-columns:4fr 5fr;gap:8%}
+.standard dl{margin:0}
+.standard dl div{padding:20px 0}
+.standard dt{font-weight:650;color:white}
+.standard dd{color:var(--green);font-weight:500;line-height:1.35}
+.standard p{max-width:38ch}
+.cycle-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin:34px 0}
+.cycle-grid a{padding:24px 0;border-top:1px solid #515853}
+.cycle-grid a>span{justify-content:space-between;color:var(--green);font:700 14px/1.3 monospace}
+.cycle-grid b{font-size:24px}
+.cycle-grid h3{margin:32px 0 12px;font-size:clamp(38px,4vw,64px)}
+.cycle-grid p{margin:0;max-width:26ch}
+.cycle-grid a:hover{color:var(--green);border-color:currentColor}
+.collection-feature .campaign{max-width:100%}
+.ledger{padding:32px 0 0;border-top:2px solid var(--red)}
+.ledger .link{display:flex;width:fit-content}
+.community p{overflow-wrap:anywhere}
+.sendoff,.next{background:#0e1912;border:1px solid #254331;border-radius:16px;justify-content:space-between;gap:24px;margin:0 0 74px;padding:clamp(28px,4vw,64px)}
+.sendoff h2,.next h2{font-size:clamp(38px,4vw,65px)}
+.inner:has(.account){padding-top:clamp(24px,3vw,50px)}
+.account-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.account-heading h1{font-size:clamp(48px,6vw,78px)}
+.account-heading .kicker{margin:0}
+.account .next{margin:24px 0 36px;overflow:hidden;padding:30px 4%;background:linear-gradient(90deg,#0c1510 12%,#0c1510ee 42%,#0c151033 72%),url(./assets/warplet-exponential.webp) right 19%/70% auto no-repeat}
+.account .next h2{font-size:clamp(34px,3.5vw,54px)}
+.account .next p:not(.kicker){margin:10px 0 16px;max-width:min(46vw,50ch)}
+.account .next .action{min-height:44px;font-size:15px;padding:0 20px}
+.account h3{font-size:clamp(32px,3.3vw,50px)}
+.balance-layout{grid-template-columns:1fr 1fr}
+.balance-layout>*{min-width:0}
+.holding{margin-top:32px}
+.holding .kicker{color:var(--green);font-size:15px;margin:0}
+.holding dl{margin:4px 0}
+.holding h4{font-size:19px;margin:28px 0 16px}
+.claims summary strong{color:var(--green);overflow-wrap:anywhere;margin-left:.5em}
+.claims .actions{gap:8px}
+.claims .option{width:auto;margin:0}
+@media(max-width:1050px){
+ .billboard{flex-wrap:wrap}.billboard>div:nth-child(3){width:31%}
+ .cycle-grid{grid-template-columns:1fr 1fr}.cycle-grid p{max-width:36ch}
+ .standard{gap:5%}
+}
+@media(max-width:850px){
+ body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+ html{scroll-padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+ .mast{padding:0;min-height:68px;flex-wrap:nowrap}
+ .manual{width:44px}.manual span{display:none}
+ nav{position:fixed;z-index:20;inset:auto 0 0;background:#090c0afa;border-top:1px solid #353836;padding-bottom:env(safe-area-inset-bottom)}
+ nav a{display:flex;align-items:center;justify-content:center;flex:1;gap:6px;min-height:67px;padding:8px 0;flex-direction:column;font-size:12px}
+ nav svg{display:block;width:22px;height:22px}
+ nav [aria-current]{color:var(--green)}
+ nav [aria-current]:after{bottom:auto;top:0;height:2px;left:28%;right:28%}
+ nav a:focus-visible{outline-offset:-4px}
+ .standard,.balance-layout{grid-template-columns:1fr;gap:32px}
+ .billboard{display:grid;grid-template-columns:auto 1fr;gap:18px 26px}
+ .billboard>div:nth-child(3),.billboard .link{grid-column:1/-1;width:auto}
+ .billboard .link{margin:0}
+ .collection-feature{gap:8px}
+ .collection-feature .campaign{margin:auto;max-width:440px}
+ .utility{margin-left:0}
+ footer{display:block}footer .logo{display:inline-block;margin:12px 0 20px}
+ footer p{margin-bottom:10px}
+ .next,.sendoff{flex-direction:column;align-items:flex-start;margin-bottom:34px}
+}
+@media(max-width:640px){
+ .hero .lead{max-width:100%;text-shadow:0 1px 5px #000}
+ .hero:before{background:linear-gradient(180deg,transparent 21%,#0009 38%,#000 60%)}
+ .hero-copy{padding-top:clamp(234px,64vw,336px)}
+ .hero h1{font-size:13.7vw;line-height:.91}
+ .hero .kicker{font-size:10px}
+ .standard h2 br{display:none}
+ .standard h2{max-width:12ch}
+ .standard dl div{display:grid;gap:6px;padding:16px 0}
+ .standard dd{text-align:left;max-width:none}
+ .cycle-grid{gap:10px 18px}
+ .cycle-grid a{padding:12px 0 20px}
+ .cycle-grid h3{font-size:10.2vw;margin:16px 0 10px}
+ .cycle-grid p{font-size:15px}
+ .billboard{padding:32px 0;gap:16px}
+ .stamp{width:58px;font-size:30px}
+ .billboard .kicker{font-size:10px}
+ .account-heading .kicker{font-size:10px;letter-spacing:.04em}
+ .account .next{padding:20px;margin:18px 0 30px;background:linear-gradient(90deg,#0c1510 5%,#0c1510cb 53%,#0c151011 100%),linear-gradient(0deg,#0c1510 15%,transparent 85%),url(./assets/warplet-exponential.webp) 82% top/auto 86% no-repeat}
+ .account .next h2{max-width:10ch}
+ .account .next p:not(.kicker){font-size:15px;max-width:24ch}
+ .holding{margin-top:20px}
+ .balance-layout dl div{gap:8px}
+ .claims summary strong{display:block;margin:6px 0 0}
+}
+@media(max-width:359px){
+ .mast{gap:4px}.mast .wallet{padding:0 10px;font-size:13px}
+ .cycle-grid{grid-template-columns:1fr}
+ .hero .actions{gap:15px}
+ .hero .actions .action{padding:0 14px}
+ .hero .actions .link{font-size:13px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .cycle-grid a,.action,.wallet,.link,.utility a,nav a{transition:color .16s,border-color .16s,background-color .16s}
+}

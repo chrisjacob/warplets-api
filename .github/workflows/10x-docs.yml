@@ -1,0 +1,75 @@
+name: 10X public guide checks
+on:
+  pull_request:
+    paths:
+      - 'docs-site/**'
+      - 'platform/site/studio/**'
+      - 'platform/site/tests/eco*.mjs'
+      - 'platform/site/tests/participate*.mjs'
+      - 'platform/site/tests/releases*.mjs'
+      - 'platform/site/tests/studio*.mjs'
+      - 'platform/site/package.json'
+      - 'platform/site/pnpm-lock.yaml'
+      - 'platform/site/pnpm-workspace.yaml'
+      - 'platform/site/.pnpmfile.cjs'
+      - '.gitattributes'
+      - '.pnpmfile.cjs'
+      - 'scripts/security/blocked-npm-packages.cjs'
+      - 'scripts/test-security-blocklist.mjs'
+      - 'platform/site/vite.studio.config.ts'
+      - 'platform/site/tsconfig.studio.json'
+      - 'platform/site/src/assets/brand/**'
+      - 'platform/studio/**'
+      - 'platform/domain/collections/policy.mjs'
+      - 'AGENTS.md'
+      - 'PRODUCT.md'
+      - 'TOKENOMICS.md'
+      - 'DECISIONS.md'
+      - 'FUTURE_IDEAS.md'
+      - 'docs/10X_*.md'
+      - '.github/workflows/10x-docs.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tenx-docs-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  studio:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.22.3'
+      - name: Check the isolated app and public browser boundary
+        run: |
+          npm install --global --ignore-scripts pnpm@10.26.0
+          node scripts/test-security-blocklist.mjs
+          pnpm --dir platform/site install --ignore-scripts --frozen-lockfile
+          pnpm --dir platform/site build:studio
+          node platform/studio/check.mjs
+          pnpm --dir platform/site test:studio
+          pnpm --dir platform/site measure:studio
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Check the public guide without publishing
+        working-directory: docs-site
+        run: |
+          npm install --global --ignore-scripts pnpm@10.26.0
+          pnpm install --ignore-scripts --frozen-lockfile
+          pnpm test
+          pnpm build

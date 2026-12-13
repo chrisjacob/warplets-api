@@ -1,5 +1,7 @@
 # 10X browser client
 
+**For the current five-section experience, use the [monthly Studio preview](../studio/README.md)** in this package. The default build and the November notes below describe the preserved comparison client. The Studio build uses a separate entry, allowlist and output. Never copy either build into a production release without explicit authorization.
+
 ## Brand and launch presentation
 
 [The 24 November decision](../spec/BRAND_ALIGNMENT_DECISION_2026-11-24.md) governs current names and launch hierarchy. Shared typed presentation lives in `public-content.mjs` / `public-content.d.mts`. It does not control financial actions. `src/brand.tsx` composes the first $10X meme, Season 0 plan, FAQ and roadmap; `brand-art.tsx` provides provisional typographic studies.

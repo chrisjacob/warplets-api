@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {generateKeyPairSync, sign} from 'node:crypto';
 import {once} from 'node:events';
+import {registerHooks} from 'node:module';
 import {DatabaseSync} from 'node:sqlite';
 import {mkdtempSync,readFileSync,unlinkSync,rmdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -313,8 +314,20 @@ test('private rank requires the matching expected wallet even during cross-tab i
   } finally {db.close();}
   const first=await signIn(post,a);
   assert.equal((await (await post(holders,{expectedWallet:a.wallet},{cookie:first.cookie})).json()).own.rank,2);
+  const response=await post('/api/studio/portfolio',{revision:first.revision},{cookie:first.cookie});
+  assert.equal(response.status,200);
+  assert.match(response.headers.get('cache-control'),/no-store/);
+  const result=await response.json();
+  assert.deepEqual(result,{wallet:a.wallet,revision:first.revision,asOf:result.asOf,simulation:false,
+    eligible:null,rank:2,balances:null});
   await post(logout,{revision:first.revision},{cookie:first.cookie});
   const {cookie}=await signIn(post,b);
+  const portfolio='/api/studio/portfolio';
+  const query={revision:first.revision};
+  assert.equal((await post(portfolio,query)).status,409);
+  assert.equal((await post(portfolio,{...query,wallet:b.wallet},{cookie})).status,400);
+  assert.equal((await post(portfolio,query,{origin:'https://example.org',cookie})).status,403);
+  assert.equal((await post(portfolio,query,{cookie})).status,409);
   const mismatch=await post(holders,{expectedWallet:a.wallet},{cookie});
   assert.equal(mismatch.status,409);
   assert.doesNotMatch(await mismatch.text(),/rank|score|addressLabel/);
@@ -333,6 +346,86 @@ test('legacy and financial routes stay closed. Lookup has independent throttling
   assert.equal((await post(challenge,{wallet})).status,201);
   advance(60000);
   assert.equal((await post(check,{wallet})).status,200);
+});
+
+test('browser reads from other sites or ports cannot use a session even without Origin',async t=>{
+  const {origin,post}=await fixture(t);
+  const user=account(), {cookie}=await signIn(post,user);
+  for (const path of ['/api/v1/me','/api/v1/me/wallets']) {
+    for (const site of ['cross-site','same-site']) {
+      const response=await fetch(origin+path,{headers:{cookie,'sec-fetch-site':site}});
+      assert.equal(response.status,403);
+      assert.equal(response.headers.get('cross-origin-resource-policy'),'same-origin');
+      assert.equal(response.headers.get('x-frame-options'),'DENY');
+      assert.equal(response.headers.get('set-cookie'),null);
+      assert.equal(response.headers.get('cache-control'),'no-store');
+      assert.ok(!(await response.text()).includes(user.wallet));
+    }
+    const allowed=await fetch(origin+path,{headers:{cookie,'sec-fetch-site':'same-origin'}});
+    assert.equal(allowed.status,200);
+    assert.equal(allowed.headers.get('cross-origin-resource-policy'),'same-origin');
+    assert.equal(allowed.headers.get('x-frame-options'),'DENY');
+    assert.ok((await allowed.text()).includes(user.wallet));
+  }
+});
+
+test('only explicit example GETs load their ledgers once, even on concurrent reads',async t=>{
+  const imports=[];
+  const serverUrl=new URL('./server.mjs',import.meta.url).href;
+  const hooks=registerHooks({resolve(specifier,context,next) {
+    if(context.parentURL===serverUrl) imports.push(specifier);
+    return next(specifier,context);
+  }});
+  t.after(()=>hooks.deregister());
+  const {origin,get,post}=await fixture(t);
+  const example='/api/studio/example', history='/api/studio/history', launches='/api/studio/launches';
+  const {cookie}=await signIn(post,account());
+  assert.deepEqual(await (await get('/api/studio/ecosystem')).json(),
+    {simulation:false,releases:[],pools:[],posts:[]});
+  for (const path of [example,history,launches]) {
+    assert.equal((await get(path+'?wallet=sample')).status,404);
+    assert.equal((await post(path,{})).status,404);
+    assert.equal((await fetch(origin+path,{method:'HEAD'})).status,404);
+    for (const headers of [{origin:'https://example.org'},{'sec-fetch-site':'same-site'}])
+      assert.equal((await fetch(origin+path,{headers})).status,403);
+  }
+  assert.deepEqual(imports,[]);
+  const [full,brief]=await Promise.all([get(history),get(launches)]);
+  assert.deepEqual((await brief.json()).launches,(await full.json()).launches);
+  assert.deepEqual(imports,['./history.mjs']);
+  const responses=await Promise.all([get(example),get(example,cookie),get(example)]);
+  const bodies=await Promise.all(responses.map(response=>response.text()));
+  assert.equal(new Set(bodies).size,1);
+  assert.equal(new Set(responses.map(response=>response.headers.get('x-request-id'))).size,3);
+  for (const response of responses) {
+    assert.equal(response.status,200);
+    assert.equal(response.headers.get('cache-control'),'no-store');
+    assert.equal(response.headers.get('x-content-type-options'),'nosniff');
+    assert.equal(response.headers.get('set-cookie'),null);
+  }
+  assert.deepEqual(imports.sort(),['./earn/demo.mjs','./earn/qa.mjs','./example.mjs','./history.mjs']);
+});
+
+test('an unavailable archive fails once with no diagnostics and leaves the app usable',async t=>{
+  let attempts=0;
+  const hooks=registerHooks({resolve(specifier,context,next) {
+    if (specifier==='./history.mjs') {
+      attempts++;
+      throw Error('private import diagnostics');
+    }
+    return next(specifier,context);
+  }});
+  t.after(()=>hooks.deregister());
+  const {get,post}=await fixture(t);
+  for (const path of ['/api/studio/history','/api/studio/launches']) {
+    const response=await get(path);
+    assert.equal(response.status,503);
+    assert.equal(response.headers.get('cache-control'),'no-store');
+    assert.deepEqual(await response.json(),{error:{code:'example_unavailable',message:'This local example is unavailable.'}});
+  }
+  assert.equal(attempts,1);
+  assert.equal((await get('/api/studio/ecosystem')).status,200);
+  await signIn(post,account());
 });
 
 test('example reads remain synthetic. Consent cannot collect a real address or expose inbox tokens',async t=>{

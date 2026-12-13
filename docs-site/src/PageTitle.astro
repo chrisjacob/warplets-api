@@ -1,0 +1,36 @@
+---
+import PageTitle from '@astrojs/starlight/components/PageTitle.astro';
+import { pages } from '../scripts/catalog.mjs';
+const page = pages.find(item => item.path === Astro.url.pathname);
+const home = page?.slug === 'index';
+---
+{page && (
+  <div class="context-line" data-pagefind-ignore>
+    <span>{page.group}</span>
+    <a href={page.markdown}>Markdown<span aria-hidden="true"> ↓</span></a>
+  </div>
+)}
+<div class:list={['title-block', { 'intro': home }]}>
+  <PageTitle />
+  {home && <p>Make memecoins <em>long-term</em> again.</p>}
+</div>
+{page && (
+  <div class="edition" data-pagefind-ignore>
+    <strong>Pre-launch</strong>
+    <span>Planned rules · No live sale</span>
+    <a hidden data-app-link>Open preview ↗</a>
+  </div>
+)}
+<script>
+  // Only the isolated loopback preview has a confirmed app route map.
+  if (['127.0.0.1','localhost'].includes(location.hostname)) {
+    const link = document.querySelector<HTMLAnchorElement>('[data-app-link]');
+    const group = location.pathname.split('/')[1] ?? '';
+    if (link) {
+      const address = location.pathname === '/start/wallet/' || location.pathname === '/memes/eligibility/';
+      const route = ['memes','cards','stake','earn'].includes(group) ? group : '';
+      link.href = 'http://127.0.0.1:4198/' + (address ? 'eligibility' : route);
+      link.hidden = false;
+    }
+  }
+</script>
