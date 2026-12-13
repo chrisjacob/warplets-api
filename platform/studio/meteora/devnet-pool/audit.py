@@ -76,21 +76,29 @@ def token_rows(meta, keys, expected, phase):
     assert observed == expected, phase
 
 
-def replay(proof, rows, receipts):
+def replay(proof, rows, receipts, *, launched=False):
     owner = pk(proof["payer"])
-    report = proof["pool"]
+    report = proof["live" if launched else "pool"]
     mint, nft, trader = (pk(report[k]) for k in ("mint", "nft", "trader"))
     assert len({owner, mint, nft, trader}) == 4 and all(k.is_on_curve() for k in (owner, mint, nft, trader))
     # Reconstruct full legacy messages from role keys and the mint rent,
     # checked against the actual signed instruction and account changes.
+    if launched:
+        # devnet-success/history checks exact_mint and the entire withdrawal,
+        # DAMM initialization and permanent lock. Here we validate the use of
+        # that same pool after allocating the remaining 200M reserve tokens.
+        exact = proof["exact"]
+        assert report["mint"] == exact["mint"] and report["nft"] == exact["nft"]
+        assert report["before"]["activation"] == exact["activation"]
+        assert report["locked"] == exact["locked"] and report["trader"] not in exact["owners"]
     rent = rows["mint"]["deltas"][str(mint)]
     assert 0 < rent <= 2_000_000
     names, groups = profile["expected"](owner, mint, nft, trader, rent)
-    groups["fund"] = [transfer(TransferParams(from_pubkey=owner, to_pubkey=trader, lamports=6_000_000))]
+    groups["fund"] = [transfer(TransferParams(from_pubkey=owner, to_pubkey=trader, lamports=2_000_000 if launched else 6_000_000))]
     keys = {name: pk(value) for name, value in names.items()}
     pool, position = bytes(keys["pool"]), bytes(keys["position"])
     issued, funded, records, logs = {}, {str(owner): 0}, {}, {}
-    for action in actions:
+    for action in (actions[2:] if launched else actions):
         row, receipt = rows[action], receipts[action]
         expected_signer = trader if action in ("buy", "sell") else owner
         assert {"slot", "fee", "units", "blockTime", "signer", "sha256", "bytes", "deltas"} <= row.keys()
@@ -128,24 +136,32 @@ def replay(proof, rows, receipts):
         return (balance("tokenAVault", mint, keys["poolAuthority"], a)
                 | balance("tokenBVault", NATIVE, keys["poolAuthority"], b))
 
-    assert not logs["mint"] and not logs["fund"]
+    assert not logs["fund"]
     tokens("fund", {}, {})
-    tokens("mint", {}, balance("creatorBase", mint, owner, 10**18))
-    retained = balance("creatorBase", mint, owner, 10**18 - A)
-    retained |= balance("positionNftAccount", nft, owner, 1)
-    wrapped = balance("creatorQuote", NATIVE, owner, 0)
-    tokens("open", balance("creatorBase", mint, owner, 10**18), retained | wrapped | vaults(A, B))
     activation = report["before"]["activation"]
-    # IDL 0.2.5. Check the exact encoded bodies, including parent order, the
-    # activation clock (distinct from blockTime), and the amount locked.
-    init = groups["open"][4].data
-    create = tag("event:EvtCreatePosition") + pool + bytes(owner) + position + bytes(nft)
-    opened = (tag("event:EvtInitializePool") + pool + bytes(mint) + bytes(NATIVE) + bytes(owner) * 2
-              + bytes(32) + init[8:71] + bytes([1, 2]) + u128(DELTA) + u128(profile["SQRT"])
-              + pack("<QBBQQQQB", activation, 0, 0, A, B, A, B, 1))
-    lock = tag("event:EvtPermanentLockPosition") + pool + position + u128(LOCKED) * 2
-    assert logs["open"] == [(4, create), (4, opened), (5, lock)], "Opening events"
-    assert rows["open"]["deltas"][names["tokenBVault"]] == B + rows["open"]["deltas"][names["creatorQuote"]]
+    wrapped = balance("creatorQuote", NATIVE, owner, 0)
+    if launched:
+        assert rows["fund"]["deltas"][str(trader)] == 2_000_000
+        assert rows["fund"]["deltas"][str(owner)] == -2_005_000
+        for k in ("pool", "position", "creatorBase", "creatorQuote", "tokenAVault", "tokenBVault"):
+            assert names[k] == exact["addresses"][k]
+        retained = balance("creatorBase", mint, owner, 0) | balance("positionNftAccount", nft, owner, 1)
+    else:
+        assert not logs["mint"] and not logs["fund"]
+        tokens("mint", {}, balance("creatorBase", mint, owner, 10**18))
+        retained = balance("creatorBase", mint, owner, 10**18 - A)
+        retained |= balance("positionNftAccount", nft, owner, 1)
+        tokens("open", balance("creatorBase", mint, owner, 10**18), retained | wrapped | vaults(A, B))
+        # IDL 0.2.5. Check the exact encoded bodies, including parent order, the
+        # activation clock (distinct from blockTime), and the amount locked.
+        init = groups["open"][4].data
+        create = tag("event:EvtCreatePosition") + pool + bytes(owner) + position + bytes(nft)
+        opened = (tag("event:EvtInitializePool") + pool + bytes(mint) + bytes(NATIVE) + bytes(owner) * 2
+                  + bytes(32) + init[8:71] + bytes([1, 2]) + u128(DELTA) + u128(profile["SQRT"])
+                  + pack("<QBBQQQQB", activation, 0, 0, A, B, A, B, 1))
+        lock = tag("event:EvtPermanentLockPosition") + pool + position + u128(LOCKED) * 2
+        assert logs["open"] == [(4, create), (4, opened), (5, lock)], "Opening events"
+        assert rows["open"]["deltas"][names["tokenBVault"]] == B + rows["open"]["deltas"][names["creatorQuote"]]
 
     a, b, trader_base = A, B, 0
     protocol = compound = accrued = checkpoint = 0

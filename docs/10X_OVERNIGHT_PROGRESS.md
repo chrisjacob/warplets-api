@@ -325,3 +325,9 @@ Verified `1e2c845df78520f47079fe94813d506ea5baaf7a`. The [success fixture](../pl
 ### Independent arithmetic model · 16:51 AEDT
 
 Verified `47cea4a796b4658686a1dc21a2d3a9a41aea81dd`. The [source-pinned Z3 model](../platform/studio/escrow/recovery/ARITHMETIC.md) passed 29 conditional claims with satisfiable premises and seven witness controls. A one-lamport underpayment breaks conservation. The proof assumes uniquely bound valid state, checked atomic transfers, an advancing clock, independent fee funding and sufficient recipient headroom. The model and the two-build signed VM tests provide different evidence. Neither establishes Rust or compiled equivalence, successful launch settlement or safe custody. The expired recovery-only program remains local.
+
+### Same-mint continuation · 16:55 AEDT
+
+Verified `a653188c30f5dbc173168641e0884cd484f36b73`. [The controller](../platform/studio/devnet/dryrun.py) passed 31 synthetic transactions in LiteSVM, including restarts before and after the five added steps. Three fresh accounts received 100 million Cards units in whole tokens, 50 million Stake and 50 million Earn in one 564-byte transaction. The issuer retained zero. A one-base-unit shortfall on the final leg rolled back all three transfers, as did a repeated allocation. The generated reserve accounts demonstrate funding only. No distribution schedule, recipient control or enforceable beneficiary rights follow from this example.
+
+All 40 sponsored commitments have now finalized on Devnet in 14 transactions, through slot 532523616. [The fixed additional profile](../platform/studio/devnet/finish.py) will operate only after a verified opening and a vested claim. No payments use real assets. Core, SDK and the separate custom recovery checks passed again.
