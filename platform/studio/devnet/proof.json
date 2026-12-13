@@ -1293,6 +1293,138 @@
       "slot": 532525916,
       "snapshotSlot": 532525923,
       "units": 45669
+    },
+    {
+      "blockTime": 1797141822,
+      "bytes": 564,
+      "deltas": {
+        "2dqopHVrM7baJBopbGtFjPN2nLhZPqqnZyfsK6eke7kG": 754475,
+        "9FKLzoXUapPAbsHNZjcNs2oXkfPCAUEiGRuDsGfTRRwe": 754475,
+        "9yry3hLG6EimpQT6CHy8c4tqUEeKLb4HEaxzywwzc8kk": 0,
+        "AP2P5ypuCyxTVAY6JA5L6V9N8fX7UPhhpvgSAjj5Bre3": -2268425,
+        "Bfvf4LXEEgxsRHNdqjLRebrZk86YyZWmJ6Qvy1gw9QQr": 754475
+      },
+      "fee": 5000,
+      "label": "live_reserves",
+      "programs": [],
+      "sha256": "aa00267089533b96d6daf3b91af60c94eaaa14b72bb8ac82c6cb0244b8c120ba",
+      "signature": "Yg7gvNcoFnbhW51NFPFVaAAgqaZL9scXCTySvhvZgh2erHLq6iytuAeD8Fc9oaCUVPQr9xtRf7yiSeHiaCS5GvN",
+      "signer": "AP2P5ypuCyxTVAY6JA5L6V9N8fX7UPhhpvgSAjj5Bre3",
+      "simulationSlot": 532526401,
+      "slot": 532526412,
+      "snapshotSlot": 532526427,
+      "units": 45255
+    },
+    {
+      "blockTime": 1797141832,
+      "bytes": 215,
+      "deltas": {
+        "AP2P5ypuCyxTVAY6JA5L6V9N8fX7UPhhpvgSAjj5Bre3": -2005000,
+        "CMzn4ZCaMBuw216L77Xjy99xC2ssmGoinAz5boFNF2p": 2000000
+      },
+      "fee": 5000,
+      "label": "live_fund",
+      "programs": [],
+      "sha256": "75df9a26b68827382cf638342f8f024b85a595c3516d969724c8106fa443d3b3",
+      "signature": "3sWkjT2tTMmrGvWMsDT4WNiyamacmBXr8PU1w4mHJFVW9Xg8NXQ4dUDoEtxdoBXYTRwYkhjmjucuRos5heJ5zfjV",
+      "signer": "AP2P5ypuCyxTVAY6JA5L6V9N8fX7UPhhpvgSAjj5Bre3",
+      "simulationSlot": 532526443,
+      "slot": 532526453,
+      "snapshotSlot": 532526459,
+      "units": 150
+    },
+    {
+      "blockTime": 1797141843,
+      "bytes": 641,
+      "deltas": {
+        "CMzn4ZCaMBuw216L77Xjy99xC2ssmGoinAz5boFNF2p": -859475,
+        "D6weZmu76FjpSipSoir26EKzxWEKRakdtjYsNzTyHRvG": 0,
+        "DiS5RZDem7niV9SifyG367rcx7LiFvFtX7rFHSJUStCB": 0,
+        "FTD1QeWT2EzKYUNjvPbamnhf1QgvEGFZaaApP7N79L4P": 754475,
+        "GuLW2Wy34pBmtSzRzoTWFfVbxHyg7xaNXCfYi97HsvTo": 100000,
+        "KtEhC7wkyCr2FK4pu5DQQPfrVkUyCLHZEzKTuJMZBVH": 0
+      },
+      "fee": 5000,
+      "label": "live_buy",
+      "programs": [
+        {
+          "deployedSlot": 503166267,
+          "program": "cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG",
+          "programData": "AUh8bm2XsMfex3KjYGcM3G4uBqUNSDw6HEhWaWMYnyPH",
+          "sha256": "82bb9375921bb8007551cb65f9ca43b191597496cc9922926468b36671081ec2",
+          "slot": 532526469,
+          "upgradeAuthority": "DHLXnJdACTY83yKwnUkeoDjqi4QBbsYGa1v8tJL76ViX"
+        }
+      ],
+      "sha256": "aecefef574d5d2e265cfa5e7bdd3414ca4294d3e9a35491687ce75ad1ff5413a",
+      "signature": "Zjpe5hSXN16H2i7HAxzvCtkToWdGUsa9QrqP92LZo19gkNFJ6Y2EqjHbrjWwDuk6wT8H6quXWvgRansebP24oFY",
+      "signer": "CMzn4ZCaMBuw216L77Xjy99xC2ssmGoinAz5boFNF2p",
+      "simulationSlot": 532526488,
+      "slot": 532526498,
+      "snapshotSlot": 532526516,
+      "units": 50372
+    },
+    {
+      "blockTime": 1797141857,
+      "bytes": 619,
+      "deltas": {
+        "CMzn4ZCaMBuw216L77Xjy99xC2ssmGoinAz5boFNF2p": -2477,
+        "D6weZmu76FjpSipSoir26EKzxWEKRakdtjYsNzTyHRvG": 0,
+        "DiS5RZDem7niV9SifyG367rcx7LiFvFtX7rFHSJUStCB": 0,
+        "FTD1QeWT2EzKYUNjvPbamnhf1QgvEGFZaaApP7N79L4P": 0,
+        "GuLW2Wy34pBmtSzRzoTWFfVbxHyg7xaNXCfYi97HsvTo": -2523,
+        "KtEhC7wkyCr2FK4pu5DQQPfrVkUyCLHZEzKTuJMZBVH": 0
+      },
+      "fee": 5000,
+      "label": "live_sell",
+      "programs": [
+        {
+          "deployedSlot": 503166267,
+          "program": "cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG",
+          "programData": "AUh8bm2XsMfex3KjYGcM3G4uBqUNSDw6HEhWaWMYnyPH",
+          "sha256": "82bb9375921bb8007551cb65f9ca43b191597496cc9922926468b36671081ec2",
+          "slot": 532526525,
+          "upgradeAuthority": "DHLXnJdACTY83yKwnUkeoDjqi4QBbsYGa1v8tJL76ViX"
+        }
+      ],
+      "sha256": "1d57ed6e580b6bded984944ff96b7572cb6316662ebd6878b08862897235379c",
+      "signature": "3124RdeX2TQcojvVnTpBG3JD9PAqLy75Jc3YXQbLnouyXDfEymVGUTX3BT3y5oTEpuTNsPvG2ReK4tD8i9SYM3xZ",
+      "signer": "CMzn4ZCaMBuw216L77Xjy99xC2ssmGoinAz5boFNF2p",
+      "simulationSlot": 532526544,
+      "slot": 532526555,
+      "snapshotSlot": 532526560,
+      "units": 41070
+    },
+    {
+      "blockTime": 1797141867,
+      "bytes": 667,
+      "deltas": {
+        "9yry3hLG6EimpQT6CHy8c4tqUEeKLb4HEaxzywwzc8kk": 0,
+        "AP2P5ypuCyxTVAY6JA5L6V9N8fX7UPhhpvgSAjj5Bre3": 749885,
+        "Bz3UvUeQctPP4q7gE4ZidV2swabyTWRzRw6XzVk5uWP5": -754475,
+        "DiS5RZDem7niV9SifyG367rcx7LiFvFtX7rFHSJUStCB": 0,
+        "G62Ze5JCCPqMZXFJMLEf5zkPNXaksJaK2DpZG87PBWn2": 0,
+        "GuLW2Wy34pBmtSzRzoTWFfVbxHyg7xaNXCfYi97HsvTo": -410
+      },
+      "fee": 5000,
+      "label": "live_claim",
+      "programs": [
+        {
+          "deployedSlot": 503166267,
+          "program": "cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG",
+          "programData": "AUh8bm2XsMfex3KjYGcM3G4uBqUNSDw6HEhWaWMYnyPH",
+          "sha256": "82bb9375921bb8007551cb65f9ca43b191597496cc9922926468b36671081ec2",
+          "slot": 532526569,
+          "upgradeAuthority": "DHLXnJdACTY83yKwnUkeoDjqi4QBbsYGa1v8tJL76ViX"
+        }
+      ],
+      "sha256": "d5e002baae12a41013b6860c39b2c4056d465cdaa2243bd5ec6a6cdff24386f6",
+      "signature": "5fNXQRV62g9czbin7GDd3y5SAYFp9aSBz9B8gamtWbGnLeYAhfBxUeoNyDBSZZTk2HMAmPJk23JLERPLtxgHwGJA",
+      "signer": "AP2P5ypuCyxTVAY6JA5L6V9N8fX7UPhhpvgSAjj5Bre3",
+      "simulationSlot": 532526587,
+      "slot": 532526597,
+      "snapshotSlot": 532526615,
+      "units": 28530
     }
   ],
   "simulations": [
@@ -1674,5 +1806,52 @@
     ],
     "slot": 532526285,
     "start": 1797140895
+  },
+  "reserves": {
+    "atas": {
+      "cards": "2dqopHVrM7baJBopbGtFjPN2nLhZPqqnZyfsK6eke7kG",
+      "earn": "Bfvf4LXEEgxsRHNdqjLRebrZk86YyZWmJ6Qvy1gw9QQr",
+      "stake": "9FKLzoXUapPAbsHNZjcNs2oXkfPCAUEiGRuDsGfTRRwe"
+    },
+    "mint": "29EGB6GZ7aZaa7LhvGMqKKVRuH9MF5PBHsdSCscpqhUf",
+    "owners": {
+      "cards": "iSTxmYvTNaPVfRjWFWAekwrCY2esXvmaDLGh39YmTGd",
+      "earn": "4pBwgTgRRK8vYwQBeATsQ1BEFwaj7rV49E3DoEMycnY1",
+      "stake": "51ZCknRFAmhhch2PGKLJmYc4PjKpqZMbDLrJ59zHH9Z8"
+    },
+    "slot": 532526431,
+    "source": "9yry3hLG6EimpQT6CHy8c4tqUEeKLb4HEaxzywwzc8kk"
+  },
+  "live": {
+    "action": "inspect",
+    "addresses": {
+      "creatorBase": "9yry3hLG6EimpQT6CHy8c4tqUEeKLb4HEaxzywwzc8kk",
+      "creatorQuote": "Bz3UvUeQctPP4q7gE4ZidV2swabyTWRzRw6XzVk5uWP5",
+      "pool": "KtEhC7wkyCr2FK4pu5DQQPfrVkUyCLHZEzKTuJMZBVH",
+      "poolAuthority": "HLnpSz9h2S4hiLQ43rnSD9XkcUThA7B8hQMKmDaiTLcC",
+      "position": "G62Ze5JCCPqMZXFJMLEf5zkPNXaksJaK2DpZG87PBWn2",
+      "positionNftAccount": "GzCvCwbDQpVUPsFRo6Jii8d5TLrRx9zqandBaMmcWq1y",
+      "tokenAVault": "DiS5RZDem7niV9SifyG367rcx7LiFvFtX7rFHSJUStCB",
+      "tokenBVault": "GuLW2Wy34pBmtSzRzoTWFfVbxHyg7xaNXCfYi97HsvTo",
+      "traderBase": "FTD1QeWT2EzKYUNjvPbamnhf1QgvEGFZaaApP7N79L4P",
+      "traderQuote": "D6weZmu76FjpSipSoir26EKzxWEKRakdtjYsNzTyHRvG"
+    },
+    "before": {
+      "accrued": "411",
+      "activation": 1797141689,
+      "base": "396178819685117339",
+      "claimed": "410",
+      "compounded": "410",
+      "protocol": "205",
+      "quote": "10096861",
+      "vaultA": "396178819685117339",
+      "vaultB": "10097067"
+    },
+    "locked": "36893488145574125592629044838400",
+    "mint": "29EGB6GZ7aZaa7LhvGMqKKVRuH9MF5PBHsdSCscpqhUf",
+    "nft": "2Emyy1uR7A5vmGxHKnMeNXFEezGyyaZGNdcVCh29uXxR",
+    "program": "cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG",
+    "seed": "10000000",
+    "trader": "CMzn4ZCaMBuw216L77Xjy99xC2ssmGoinAz5boFNF2p"
   }
 }
