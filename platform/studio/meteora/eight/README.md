@@ -37,3 +37,34 @@ A passing replay reproduces the mismatch. Append `--output <new-file.tsv>` for a
 - [The replay](compare.py) reads deposit deltas and buyer escrows, subtracts withdrawals at close minus one second, then measures incremental wSOL refunds. `accepted_lamports` means net principal minus that refund, including quote left in the vault. Only the creator column measures proceeds. Transaction costs and account rent are excluded. For 41 equal bids only the last wallet loses a refund lamport relative to Studio, while all 41 token amounts differ.
 - `conditional_token_units` records buyer balances after claims 30 days after close. The failed below-floor case returned all 400M unsold tokens to the creator. No pool was created. The [Node checks](observed.test.mjs) independently reproduce each observed refund and token payment by flooring its deposit share. They do not infer deployed source equivalence.
 - In `lostAccess`, the final eligibility flag changes for `w040` only in the Studio input. Native escrow receives no Card update. The [separate Core control](../eligibility/README.md) executes an actual local transfer and verifies ownership. Neither exercise establishes real custody, activation, finality or authorization.
+
+## Can multiple registries solve the mismatch?
+
+The [instruction reference](https://docs.meteora.ag/developer-guides/presale-vault/program/instructions) allows one to five registries. The [Pro Rata formula](https://docs.meteora.ag/helper-products/presale-vault/formulas) divides overflow twice, rounding down each time. Let total deposits be D, overflow Q, registry deposits g and a buyer's share of that registry x. Its refund is floor(floor(Qg/D)x/g), at most Qx/D. Summing across registries, a buyer with total d receives at most floor(Qd/D). A single registry already achieves this upper bound.
+
+The [offline check](registry-bounds.mjs) pins all 379 inputs, expected outputs and recorded single-registry results. At the tested 40 and 400 SOL thresholds, 169 refunds fell short. The 260 differences in quote also include excess refunds. Even letting each successful book select its ideal creator amount after close leaves 50 shortfalls across three successful books. The fourth, exact floor, matches.
+
+| Example | Required creator SOL | Buyers below required refund even at that target | Shortfall per affected buyer in lamports |
+| --- | ---: | ---: | ---: |
+| Mixed deposits | 120 | 10 | 8,009,174,312 |
+| Equal amounts with rounding | 400 | 1 | 1 |
+| Exact withdrawal | 40 | 39 | 25,378,109 |
+
+This result assumes one zero-fee Pro Rata sale, fixed net deposits and no external payment. Token weights, separate sales, different sale types and future programs are outside it. The [tests](registry-bounds.test.mjs) also enumerate 27,850 small partitions and raises. Only the single-registry observations here came from program execution.
+
+```powershell
+node --no-addons platform/studio/meteora/eight/registry-bounds.mjs
+node --no-addons --test platform/studio/meteora/eight/registry-bounds.test.mjs platform/studio/meteora/eight/observed.test.mjs platform/studio/settlement/cases.test.mjs
+```
+
+## Exit with no operator
+
+Run the [buyer-only rehearsal](../exit/replay.py) from the repository root with the [offline lab](../../VM_CHECKS.md) prepared.
+
+```powershell
+& .\platform\studio\cards\probes\.local\lab\Scripts\python.exe -I -B platform/studio/meteora/exit/replay.py
+```
+
+After deposits, the harness clears the signer map and retains only disposable buyers for subsequent actions. It rebuilds the buyer instructions from public account addresses and compares them against the SDK. No creator withdrawal and no pool creation occur. There were 753 single-signer attempts, including 32 expected rejections for timing or duplication. Both pre-close withdrawals worked. All 39 wallets in the below-floor book received a full wSOL refund. A buyer in each book waited 365 simulated days. All 340 buyers in books that passed the native threshold could claim tokens despite the missing pool. All wallet amounts matched the original native output, including its discrepancies.
+
+Of 379 post-close refund attempts, 260 credited wSOL. The other 119 returned zero while buyers paid 595,000 lamports in transaction fees and funded token accounts with another 242,674,320 lamports in this VM. Account funding is distinct from fees. These calls are diagnostic only. Verify positive entitlement and destination, quote the fee and any account funding, and suppress a zero-value signing request. A successful transaction alone cannot establish that a buyer received money.
