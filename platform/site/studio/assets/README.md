@@ -1,6 +1,26 @@
 # November campaign art
 
-Two existing WebP files copied unchanged from the restored app-local checkout, platform/site/src/assets/brand (26 November). These are campaign illustrations. They do not assign Card metadata or imply utility for historical Warplets. Both use the existing owner-supplied purple character reference. Original PNGs and prompt records remain in the source checkout. The palette follows the November 26 black, white and green guideline. Fonts are shared with ../../src/assets/brand in the original site, under its OFL.
+Two existing WebP files copied unchanged from the restored app-local checkout, platform/site/src/assets/brand (26 November). These are campaign illustrations. They do not assign Card metadata or imply utility for historical Warplets. Both use the existing owner-supplied purple character reference. Original PNGs and prompt records remain in the source checkout. The palette follows the November 26 black, white and green guideline.
 
 - warplet-exponential.webp SHA-256 1cecba882c31309ba70422e39561397669b1b49b5fd8daa70772c791f2138969
 - cards-campaign.webp SHA-256 7a0d71e08c53d4af5776a20633bde930fb8c2075a825548a4eee405b6aea280a
+
+## Studio display font
+
+Barlow Condensed Black Italic, copyright 2017 The Barlow Project Authors, is distributed under the [SIL Open Font License 1.1](../../src/assets/brand/OFL.txt). The Studio subset retains all 525 mapped characters, outlines, advance widths and embedded license information from [the original](../../src/assets/brand/BarlowCondensed-BlackItalic.ttf). It omits hinting instructions and unused alternate glyphs for the display sizes used here. The original site keeps its full font.
+
+To regenerate from the repository root using PowerShell and Python 3.14, install FontTools only in the ignored local directory. This is optional and separate from the Studio build.
+
+```powershell
+python -m pip install --no-deps --only-binary=:all: --target platform/.local/fonttools fonttools==4.61.1
+$previous = $env:PYTHONPATH
+try {
+  $env:PYTHONPATH = (Resolve-Path platform/.local/fonttools).Path
+  python -m fontTools.subset platform/site/src/assets/brand/BarlowCondensed-BlackItalic.ttf '--unicodes=*' '--name-IDs=*' --notdef-outline --no-hinting --output-file=platform/site/studio/assets/BarlowCondensed-BlackItalic-Studio.ttf
+} finally {
+  $env:PYTHONPATH = $previous
+}
+Get-FileHash platform/site/studio/assets/BarlowCondensed-BlackItalic-Studio.ttf
+```
+
+SHA-256 `57d45e5cce21ba80e6ee4edfacee8ecc95f82de9c51fd6343c6d48a7c3f7013b`

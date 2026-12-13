@@ -1,0 +1,19 @@
+# Active utility
+
+A Card must be **minted and active** to accrue rewards. Minting alone does not activate a collection.
+
+## Count successful launches
+
+The preview counts a Card’s useful life in successful meme launches. A 1X Card can earn during its original cycle and qualify for the next regular presale while still active. When that next launch succeeds, its earning period ends. A 2X Card can stay active for one more cycle. A failed launch or skipped month does not use up a cycle.
+
+The clock starts at the collection’s associated meme launch. A later mint starts earning only if it still has utility. Each meme’s own reward supply follows a separate {{rewardMonths}}-month schedule.
+
+## What to check
+
+- **Awaiting launch.** An associated meme has yet to launch successfully. There are no active rewards.
+- **Active.** The Card participates with its current Level while its utility lasts.
+- **Reward Period Complete.** New rewards have stopped. Previously accrued, unclaimed amounts remain attached to the Card.
+
+The collection’s confirmed rules determine when utility ends. Check those rules and the last verified status before relying on a remaining period. The preview does not establish a live eligibility date or guarantee access to a presale.
+
+A later mint or an [upgrade](/cards/upgrades/) does not restart the collection clock. Check [legacy collections](/cards/legacy/) for what remains after utility ends.

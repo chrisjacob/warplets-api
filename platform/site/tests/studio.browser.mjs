@@ -37,6 +37,12 @@ test('studio responsive routes, quote controls and public eligibility without wa
       const response=await page.goto(origin+route);
       assert.equal(response.status(),200);
       await page.locator('h1').waitFor();
+      // Simulations are opt-in. Review the actual landing view first.
+      await page.evaluate(()=>document.fonts.ready);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,route+' overflow at '+width);
+      if(out&&[390,1440].includes(width)) await page.screenshot({path:join(out,(route.slice(1)||'home')+'-'+width+'.png')});
+      const lab={'/memes':'release-examples','/cards':'card-examples','/stake':'stake-example','/earn':'earn-example'}[route];
+      if(lab) await page.locator('#'+lab+' > summary').click();
       if(route==='/memes') await page.locator('#presale h3').waitFor();
       if(route==='/cards') await page.locator('#edition').waitFor();
       if(route==='/stake') await page.locator('#stake-practice').waitFor();
@@ -47,10 +53,12 @@ test('studio responsive routes, quote controls and public eligibility without wa
       assert.doesNotMatch(copy,/ATTN|attention tokens?|genesis collection|10k pfp|trend(ing)? tokens/i);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,route+' overflow at '+width);
       assert.equal(await page.evaluate(()=>Array.from(document.images).every(im=>im.loading==='lazy'||im.naturalWidth>0)),true);
-      if(out&&[390,1440].includes(width)) await page.screenshot({path:join(out,(route.slice(1)||'home')+'-'+width+'.png'),fullPage:route!=='/'});
+
       if(route==='/memes') {
         await page.getByText('How the planned presale works').click();
         await page.getByText(/reclaim their commitments and the associated Card drop is cancelled/).waitFor();
+        await page.getByText(/72 hours.*24 hours’ notice/).waitFor();
+        await page.getByText(/within 60 minutes of closing/).waitFor();
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,'presale disclosure');
         const archive=page.locator('#history');
         await page.locator('#history-launch').selectOption('8');
@@ -152,14 +160,17 @@ test('studio responsive routes, quote controls and public eligibility without wa
         await ack.check();
         await slider.focus();
         await slider.press('Home');
-        await page.getByText('90% fee',{exact:true}).waitFor();
+        await page.getByText('89.999992% fee',{exact:true}).waitFor();
         assert.equal(await panel.getAttribute('data-state'),'early');
-        assert.match(await slider.getAttribute('aria-valuetext'),/90% fee. Launch protection active/);
-        assert.match(await compact.textContent(),/Fee · 0.9 SOL/);
+        assert.match(await slider.getAttribute('aria-valuetext'),/89\.999992% fee. Launch protection active/);
+        assert.match(await compact.textContent(),/Fee · 0\.89999992 SOL/);
         const change=page.locator('#schedule'), latency=page.locator('#latency');
         await input.fill('0.000000009');
         await panel.getByText('100% fee',{exact:true}).waitFor();
         await panel.getByText('90s',{exact:true}).waitFor();
+        assert.equal(await change.inputValue(),'exact-finish');
+        // Compare the earlier ideal curve explicitly.
+        await change.selectOption('target');
         await input.fill('1000');
         await page.locator('#slippage').selectOption('200');
         await latency.selectOption('competition');
@@ -327,8 +338,14 @@ test('studio responsive routes, quote controls and public eligibility without wa
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,'review width');
       }
       if(route==='/cards') {
+        const payout=page.getByText('How do rewards reach my wallet?');
+        await payout.click();
+        await page.getByText(/They don’t arrive in your wallet automatically/).waitFor();
+        await page.getByText(/owner pays a network fee.*claim records can require separate SOL deposits/).waitFor();
+        await payout.click();
         await page.getByText('Mint price, ownership and refunds').click();
-        await page.getByText(/transferable Card.*no discretionary refund.*Statutory rights are unaffected/).waitFor();
+        await page.getByText(/Paid founding mints and reservations are closed.*transferable Card.*no discretionary refund.*Statutory rights are unaffected/).waitFor();
+        await page.getByText(/around 12 hours after a successful launch/).waitFor();
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,'mint terms');
         await page.getByText('Buyer claims',{exact:true}).waitFor();
         const deck=page.locator('#collection');
@@ -392,6 +409,13 @@ test('studio responsive routes, quote controls and public eligibility without wa
         assert.equal(await page.getByRole('checkbox').count(),0);
       }
       if(route==='/eligibility') {
+        const safety=page.locator('details').filter({has:page.getByText('What can 10X ask me to sign?')});
+        await safety.locator('summary').focus();
+        await page.keyboard.press('Enter');
+        await safety.getByText(/No contract is involved/).waitFor();
+        await safety.getByText(/no verified live presale contract/).waitFor();
+        assert.match(await safety.getByRole('link',{name:/Wallet guide/}).getAttribute('href'),/\/start\/wallet\/$/);
+        await safety.locator('summary').click();
         await page.getByLabel('Public wallet address').fill(wallet);
         await page.getByRole('button',{name:'Check address'}).click();
         await page.getByText(/Eligibility is unknown/).waitFor();
@@ -485,7 +509,7 @@ test('90-second clock survives timer suspension, stops at the boundary and cance
   await observe(0,true);
   await panel.getByRole('button',{name:'Reset fee controls'}).click();
   assert.equal(await ack.isChecked(),false);
-  assert.equal(await panel.locator('#schedule').inputValue(),'target');
+  assert.equal(await panel.locator('#schedule').inputValue(),'exact-finish');
   await page.clock.fastForward(2000);
   await observe(90,false);
   assert.equal(await elapsed.isDisabled(),true);

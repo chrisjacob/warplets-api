@@ -1,5 +1,7 @@
 # 10X.meme · Start a new chat
 
+**Ecosystem update for this local transition branch.** On `codex/10x-ecosystem-v2`, begin with the [current preview, verification results and hold points](10X_ECOSYSTEM_TRANSITION.md). The monthly branch and documentation pin below describe the verified base before the December 13 UX changes. Keep the original worktree intact. All spending, deployment, custody and wallet restrictions continue to apply.
+
 **13 December 2026, Sydney. The funded Devnet rehearsal is complete. Production remains on hold.** Use the owner's new goal to set scope. This page is a navigation and verification guide. The [production decision](10X_PRODUCTION_READINESS.md) lists the outstanding approvals.
 
 ## Start in the right checkout

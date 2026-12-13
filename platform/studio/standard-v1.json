@@ -1,0 +1,50 @@
+{
+  "version": "standard-v1",
+  "supply": 1000000000,
+  "allocation": {
+    "presale": 40,
+    "liquidity": 40,
+    "cards": 10,
+    "stake": 5,
+    "earn": 5,
+    "founder": 0
+  },
+  "vestingDays": 30,
+  "rewardMonths": 10,
+  "protectionSeconds": 90,
+  "openingFeePercent": 90,
+  "normalFeePercent": 1,
+  "capPercent": 1,
+  "minWallets": 40,
+  "commitmentUsd": [
+    10,
+    10000
+  ],
+  "raiseUsd": [
+    4000,
+    40000
+  ],
+  "presaleHours": 48,
+  "cardCount": 1000,
+  "mintLimit": 10,
+  "levels": [
+    489,
+    256,
+    128,
+    64,
+    32,
+    16,
+    8,
+    4,
+    2,
+    1
+  ],
+  "earn": {
+    "stakeUsd": 10,
+    "quality": 20,
+    "rankingInfluence": 1,
+    "dailyLimit": 1,
+    "winners": 100,
+    "pointsFloor": 10000
+  }
+}

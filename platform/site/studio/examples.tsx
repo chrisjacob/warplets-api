@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Facts, quantity } from './facts';
+import { readJson, requestSignal } from './response';
 
 type Step={at:number;label:string;staked:string;liquid:string;paid:string;claimable:string;pool:string;founderStake:string};
 type Report={start:number;close:number;reviewAt:number;qaAt:number;settledAt:number;
@@ -147,8 +148,8 @@ export function ExamplePanel({section}:{section:keyof typeof notes}) {
   const [error,setError]=useState(false);
   useEffect(()=>{
     const controller=new AbortController();
-    fetch('/api/studio/example',{signal:controller.signal,credentials:'omit',redirect:'error',cache:'no-store'})
-      .then(r=>{if(!r.ok)throw Error();return r.json();})
+    fetch('/api/studio/example',{signal:requestSignal(controller.signal),credentials:'omit',redirect:'error',cache:'no-store'})
+      .then(readJson)
       .then(value=>{if(value.simulation!==true||value.executable!==false)throw Error();setData(value);})
       .catch(()=>{if(!controller.signal.aborted)setError(true);});
     return ()=>controller.abort();

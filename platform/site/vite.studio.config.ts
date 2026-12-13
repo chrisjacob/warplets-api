@@ -7,8 +7,9 @@ import react from '@vitejs/plugin-react';
 // optional vendor SDKs and the original application. Review shared imports
 // deliberately, including lazy chunks and modules removed by tree shaking.
 const shared = new Set([
-  'site/src/wallet-adapters.ts', 'domain/collections/policy.mjs',
+  'site/src/wallet-adapters.ts', 'site/studio/preview-v1.json', 'domain/collections/policy.mjs',
   'security/canonical.mjs', 'server/base58.mjs',
+  'earn/supported-post.mjs', 'earn/validation.mjs', 'studio/standard-v1.json',
   'studio/economics.mjs', 'studio/fields.mjs', 'studio/presale.mjs', 'studio/sale.mjs',
   'studio/launch/disclosure.mjs', 'studio/launch/quote.mjs',
   'studio/launch/protection.mjs', 'studio/launch/rehearse.mjs',
@@ -17,7 +18,7 @@ const shared = new Set([
 ]);
 const artwork = new Set([
   'assets/warplet-exponential.webp', 'assets/cards-campaign.webp', 'mark.svg',
-  '../src/assets/brand/BarlowCondensed-BlackItalic.ttf',
+  'assets/BarlowCondensed-BlackItalic-Studio.ttf',
 ]);
 function browserBoundary(): Plugin {
   let root:string;
@@ -79,7 +80,8 @@ function precompress(): Plugin {
         for (const item of Object.values(bundle)) {
           if (!/^assets\/[A-Za-z0-9_-]+\.(js|css|ttf)$/.test(item.fileName)) continue;
           const bytes=Buffer.from(item.type==='chunk'?item.code:item.source);
-          const source=brotliCompressSync(bytes,{params:{[constants.BROTLI_PARAM_QUALITY]:8}});
+          // Spend the extra second at build time. No per-request compression.
+          const source=brotliCompressSync(bytes,{params:{[constants.BROTLI_PARAM_QUALITY]:11}});
           if (source.length<bytes.length) this.emitFile({type:'asset',fileName:item.fileName+'.br',source});
         }
       },

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { discard, requestSignal } from './response';
 
 function source() {
   const label=new URLSearchParams(location.search).get('source');
@@ -14,9 +15,10 @@ export function AnnouncementDemo() {
     setBusy(true);
     try {
       const response=await fetch('/api/studio/announcements/signup',{
-        method:'POST',headers:{'Content-Type':'application/json'},redirect:'error',credentials:'omit',
+        method:'POST',headers:{'Content-Type':'application/json'},redirect:'error',credentials:'omit',signal:requestSignal(),
         body:JSON.stringify({email:'demo@example.com',source:source(),terms:'studio-launch-v1',consent}),
       });
+      discard(response);
       if(response.status!==202)throw Error();
       setMessage('Demo request recorded. No email was sent or subscription created.');
       agree(false);

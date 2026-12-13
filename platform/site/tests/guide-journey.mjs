@@ -1,0 +1,64 @@
+// Optional end-to-end smoke against both built previews. No outside traffic,
+// wallet provider, signed session or real social URL is needed.
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {chromium} from 'playwright-core';
+
+const app='http://127.0.0.1:4198';
+const guide='http://127.0.0.1:4321';
+test('keyboard navigation, archived terms, and the two-way public guide journey',async t=>{
+  const browser=await chromium.launch(process.env.BROWSER_EXE
+    ? {executablePath:process.env.BROWSER_EXE,headless:true}
+    : {channel:'chrome',headless:true});
+  t.after(()=>browser.close());
+  for(const width of [390,1440]){
+    const page=await browser.newPage({viewport:{width,height:900},serviceWorkers:'block'});
+    page.setDefaultTimeout(8000);
+    const issues=[];
+    page.on('pageerror',e=>issues.push(e.message));
+    await page.route('**/*',route=>{
+      const {origin,pathname}=new URL(route.request().url());
+      if (![app,guide].includes(origin)||/wallet-adapters|\/api\/v1\/auth\//.test(pathname)){
+        issues.push('Unexpected navigation or wallet request');
+        return route.abort();
+      }
+      return route.continue();
+    });
+    await page.goto(app);
+    await page.locator('h1').waitFor();
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(()=>document.activeElement.matches('.skip:focus-visible')),true);
+    await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'main');
+    await page.getByRole('link',{name:'Documentation'}).click();
+    await page.waitForURL(guide+'/');
+    await page.getByText(/Open preview/).first().click();
+    await page.waitForURL(app+'/');
+    for(const tab of ['Memes','Cards','Stake','Earn','Home']){
+      await page.getByRole('navigation',{name:'Main'}).getByRole('link',{name:tab}).click();
+      await page.locator('h1').waitFor();
+      assert.equal(await page.locator('nav a[aria-current]').textContent(),tab);
+    }
+    await page.getByRole('link',{name:'Explore $10X'}).first().click();
+    await page.getByRole('link',{name:/Launch rules/}).click();
+    await page.waitForURL(guide+'/archive/standard-v1/');
+    assert.match(await page.locator('h1').innerText(),/10X Standard v1/i);
+    await page.goto(guide+'/start/wallet/');
+    await page.getByText(/Open preview/).first().click();
+    await page.waitForURL(app+'/eligibility');
+    await page.getByLabel('Public wallet address').waitFor();
+    await page.getByText('What can 10X ask me to sign?').click();
+    await page.getByRole('link',{name:/Verify contracts/}).click();
+    await page.waitForURL(guide+'/resources/contracts/');
+    await page.getByText(/No verified production addresses/).first().waitFor();
+    await page.goto(app+'/cards');
+    await page.getByText('How do rewards reach my wallet?').click();
+    await page.getByRole('link',{name:/How Card claims work/}).click();
+    await page.waitForURL(guide+'/cards/rewards/');
+    await page.getByText(/person claiming pays the network fee/).first().waitFor();
+    await page.goto(guide+'/standard/fees/');
+    await page.getByText(/0\.89999992 SOL/).first().waitFor();
+    assert.deepEqual(issues,[]);
+    await page.close();
+  }
+});

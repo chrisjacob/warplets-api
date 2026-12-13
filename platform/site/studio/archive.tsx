@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Facts, quantity } from './facts';
 import { PairHistory, type Pair } from './pair-history';
+import { discard, readJson, requestSignal } from './response';
 
 type Reward={meme:string;claimable:string;paid:string;beforeTransfer:string};
 type Card={assetId:string;ownerLabel:string;level:number;version:number;mintedAt:number;
@@ -16,14 +17,17 @@ type ArchiveData={cards:true;history:History}|{cards:false;history:LaunchHistory
 const stamp=(value:number)=>new Date(value*1000).toISOString().slice(0,16).replace('T',' ')+' UTC';
 const day=(value:number)=>stamp(value).slice(0,10);
 
-async function readArchive(cards:boolean,signal:AbortSignal):Promise<ArchiveData> {
+async function readArchive(cards:boolean,cancel:AbortSignal):Promise<ArchiveData> {
+  const signal=requestSignal(cancel);
   const get=(path:'history'|'launches')=>fetch('/api/studio/'+path,
     {signal,credentials:'omit',cache:'no-store',redirect:'error'});
   let response=await get(cards?'history':'launches');
   // Earlier preview servers only expose the full archive.
-  if(!cards&&response.status===404&&!signal.aborted)response=await get('history');
-  if(!response.ok)throw Error();
-  const history=await response.json();
+  if(!cards&&response.status===404&&!signal.aborted){
+    discard(response);
+    response=await get('history');
+  }
+  const history=await readJson(response);
   if(history?.simulation!==true||history.executable!==false||!Number.isSafeInteger(history.asOf)||
     !Array.isArray(history.launches)||!history.launches.length)throw Error();
   if(!cards)return {cards:false,history};

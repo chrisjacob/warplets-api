@@ -1,0 +1,9 @@
+packages:
+  - '.'
+minimumReleaseAge: 1440
+blockExoticSubdeps: true
+overrides:
+  # Starlight 0.43 uses the 0.4 Sätteri API. MDX 8.2 expects 0.5.
+  '@astrojs/starlight>@astrojs/mdx': 8.1.6
+  # SVGO 4.1 still requests v7. Its selector parser fixes start at 8.1.
+  'css-what@7': 8.1.0

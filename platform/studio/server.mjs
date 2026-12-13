@@ -1,12 +1,8 @@
-import {studioExample} from './example.mjs';
-import {studioHistory} from './history.mjs';
-import {earnDemo} from './earn/demo.mjs';
-import {reviewExercise} from './earn/qa.mjs';
 import {createAnnouncements} from './announcements/announcements.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {createHash, randomUUID} from 'node:crypto';
 import {existsSync, readFileSync, statSync} from 'node:fs';
-import {readFile} from 'node:fs/promises';
+import {readFile, stat} from 'node:fs/promises';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {createLocalServer} from '../server/start.mjs';
 import {handleAuth, currentSession, consumeQuota} from '../server/auth.mjs';
@@ -39,27 +35,55 @@ function acceptsBrotli(header) {
 
 async function serveStatic(request, path) {
   const match = /^\/assets\/[A-Za-z0-9_-]+\.(js|css|webp|ttf|svg)$/.exec(path);
-  if (!match && !routes.has(path)) return missing();
+  if (!match && !routes.has(path) && !/^\/memes\/[a-z0-9-]{1,32}$/.test(path)) return missing();
   if (!['GET','HEAD'].includes(request.method)) return failure(405,'method','Use GET.');
   const url = new URL(match ? path.slice(1) : 'index.html',build);
   const compressible=match&&['js','css','ttf'].includes(match[1]);
-  let bytes, encoded=false;
+  // HEAD negotiates the same representation without reading the entire asset.
+  const load=request.method==='HEAD' ? stat : readFile;
+  let asset, encoded=false;
   if (compressible&&acceptsBrotli(request.headers.get('accept-encoding'))) {
-    try { bytes=await readFile(new URL(url.href+'.br')); encoded=true; }
+    try { asset=await load(new URL(url.href+'.br')); encoded=true; }
     catch { /* An older or partial build can still serve the original. */ }
   }
-  try { bytes??=await readFile(url); }
+  try { asset??=await load(url); }
   catch { return match ? missing() : failure(503,'build_required','Build the studio first.'); }
-  return new Response(request.method==='HEAD' ? null : bytes,{headers:{
+  return new Response(request.method==='HEAD' ? null : asset,{headers:{
     ...(compressible?{'Vary':'Accept-Encoding'}:{}),
     ...(encoded?{'Content-Encoding':'br'}:{}),
-    'Content-Length':String(bytes.length),
+    'Content-Length':String(asset.length??asset.size),
     'Content-Type': match ? types[match[1]] : 'text/html; charset=utf-8',
     'Cache-Control': match ? 'public,max-age=31536000,immutable' : 'no-store',
     'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     'Referrer-Policy':'no-referrer', 'X-Content-Type-Options':'nosniff',
     'Cross-Origin-Resource-Policy':'same-origin', 'X-Frame-Options':'DENY',
   }});
+}
+
+// Only the three fixed anonymous walkthroughs are memoized. Reuse the API's
+// no-store headers and serialized bytes, never a response stream or request ID.
+async function prepareExample(data) {
+  const response=json(data);
+  const headers=Object.fromEntries(response.headers);
+  const bytes=await response.arrayBuffer();
+  return ()=>new Response(bytes,{headers:{...headers,'x-request-id':randomUUID()}});
+}
+
+async function walkthrough() {
+  const [{studioExample},{earnDemo},{reviewExercise}]=await Promise.all([
+    import('./example.mjs'), import('./earn/demo.mjs'), import('./earn/qa.mjs'),
+  ]);
+  return prepareExample({...studioExample(),multiToken:earnDemo(),qa:reviewExercise()});
+}
+
+async function archive() {
+  const {studioHistory}=await import('./history.mjs');
+  const history=studioHistory();
+  const {simulation,executable,asOf,launches}=history;
+  return {
+    history:await prepareExample(history),
+    launches:await prepareExample({simulation,executable,asOf,launches}),
+  };
 }
 
 // Browsers share cookies across ports. Distinct names avoid collisions. Only
@@ -104,11 +128,9 @@ export function createStudio({accessFile=accessPath, launchId='founding', rankin
   identity.exec(readFileSync(new URL('../storage/001-identity.sql',import.meta.url),'utf8'));
   const cleanup=identityCleanup(identity);
   const announcements=createAnnouncements();
-  // No private lists, user input or per-request recalculation. Publish one
-  // immutable synthetic walkthrough per process using fresh in-memory stores.
-  const demo={...studioExample(),multiToken:earnDemo(),qa:reviewExercise()};
-  const history=studioHistory();
-  const launches={simulation:history.simulation,executable:history.executable,asOf:history.asOf,launches:history.launches};
+  // One promise per independent simulation, even on concurrent first reads.
+  // A failed example stays unavailable until restart without affecting sign-in.
+  let demo, history;
   // Even a reused timestamp may describe a different private list when the
   // preview or its read connection restarts. Never expose the launch ID.
   let rankingScope;
@@ -131,17 +153,42 @@ export function createStudio({accessFile=accessPath, launchId='founding', rankin
   async function handler(raw, peer) {
     const url = new URL(raw.url), path = url.pathname;
     if (!path.startsWith('/api/')) return serveStatic(raw,path);
-    if (raw.headers.has('origin') && raw.headers.get('origin') !== url.origin) return denied();
-    if (url.search) return missing();
-    if (path==='/api/studio/launches') return raw.method==='GET' ? json(launches) : missing();
+    const response=await handleApi(raw,peer,url);
+    response.headers.set('Cross-Origin-Resource-Policy','same-origin');
+    response.headers.set('X-Frame-Options','DENY');
+    return response;
+  }
+  async function handleApi(raw, peer, url) {
+    const path=url.pathname;
+    // Browser GETs may omit Origin, including from another loopback port.
+    const site=raw.headers.get('sec-fetch-site');
+    if ((site!==null && site!=='same-origin' && site!=='none') ||
+        (raw.headers.has('origin') && raw.headers.get('origin') !== url.origin)) return denied();
+    if (url.search || url.hash) return missing();
+    // The reviewed announcement is part of the client build. No live sources.
+    if (path==='/api/studio/ecosystem' && raw.method==='GET')
+      return json({simulation:false,releases:[],pools:[],posts:[]});
+    if (path==='/api/studio/example' || path==='/api/studio/history' || path==='/api/studio/launches') {
+      if (raw.method!=='GET') return missing();
+      try {
+        if (path==='/api/studio/example') {
+          demo??=walkthrough();
+          const respond=await demo;
+          return respond();
+        }
+        history??=archive();
+        const responses=await history;
+        return path==='/api/studio/history' ? responses.history() : responses.launches();
+      } catch {
+        return failure(503,'example_unavailable','This local example is unavailable.');
+      }
+    }
     const cookie='tenx_studio_session_'+(url.port||'80')+'=';
     const request = scopedRequest(raw,cookie);
     const time = now();
     if (path.startsWith('/api/v1/auth/') || path==='/api/v1/me' || path==='/api/v1/me/wallets') cleanup(time);
     const consent=await announcements.handle(identity,request,peer,time);
     if (consent) return consent;
-    if (path==='/api/studio/history' && request.method==='GET') return json(history);
-    if (path==='/api/studio/example' && request.method==='GET') return json(demo);
     if (request.method==='POST' && path.startsWith('/api/v1/auth/')) {
       if (request.headers.get('origin')!==url.origin) return denied();
       if (path==='/api/v1/auth/logout') {
@@ -171,7 +218,7 @@ export function createStudio({accessFile=accessPath, launchId='founding', rankin
     }
     if (path==='/api/studio/status' && request.method==='GET')
       return json({launchId,source:'local-preview',executable:false,signing:false,launchDate:null});
-    if (!['/api/studio/eligibility','/api/studio/holders'].includes(path)) return missing();
+    if (!['/api/studio/portfolio','/api/studio/eligibility','/api/studio/holders'].includes(path)) return missing();
     if (request.method !== 'POST') return failure(405,'method','Use POST.');
     if (request.headers.get('origin')!==url.origin) return denied();
     if (request.headers.get('content-type')?.split(';')[0] !== 'application/json')
@@ -183,6 +230,28 @@ export function createStudio({accessFile=accessPath, launchId='founding', rankin
     try {body=await request.json();} catch {return invalid();}
     if (!body || typeof body !== 'object' || Array.isArray(body)) return invalid();
     const session=currentSession(identity,request,time);
+    if (path==='/api/studio/portfolio') {
+      // Bind this read to the exact session, even after a second sign-in with
+      // the same address. A caller cannot nominate an address for this read.
+      if (Object.keys(body).length!==1 || typeof body.revision!=='string') return invalid();
+      const owner=profile(identity,request,now());
+      if (!owner || body.revision!==owner.revision) return changed();
+      try {
+        const db=reader();
+        if(db!==identity) db.exec('BEGIN');
+        try {
+          return json({wallet:owner.wallet, revision:owner.revision, asOf:now(), simulation:false,
+            eligible:lookupEligibility(db,launchId,owner.wallet).eligible,
+            rank:ownHolderRank(db,rankingLaunchId,owner.wallet)?.rank??null,
+            // Missing chain evidence is distinct from a verified zero balance.
+            balances:null});
+        } finally {if(db!==identity) db.exec('ROLLBACK');}
+      } catch {
+        access?.close();
+        access=undefined;
+        return failure(503,'unavailable','Local evidence unavailable. Try again.',{'retry-after':'1'});
+      }
+    }
     let wallet,afterRank,own;
     try {
       if (path.endsWith('/eligibility')) {
