@@ -14,6 +14,8 @@ node platform/studio/vm-check.mjs --full
 
 Exit **0** means the requested checks completed. **2** means a prerequisite was unavailable, such as a missing lab, cached image or dependency. **1** means failure, including a pin mismatch, invalid arguments or a replay error. Failure takes precedence. Every mode checks its prerequisites first. The first failing replay stops the run.
 
+The [custom recovery experiment](escrow/recovery/README.md) is separate. Its optional Windows compiler and offline cache are outside the 31 exercises.
+
 ## Local inputs
 
 Use Node 22.16+ and the isolated Python 3.10+ environment in `cards/probes/.local/lab` with [solders 0.29.0](cards/probes/requirements-win64.txt). The check compares the bundled SPL Token program to the Stake lab SHA-256. Six additional cached programs must match the [Core](cards/probes/pins.json), [Rewards](claims/pins.json) and [Meteora](meteora/replay/pins.json) manifests. Each image belongs in the manifest directory's `.local/<program-id>.so`.

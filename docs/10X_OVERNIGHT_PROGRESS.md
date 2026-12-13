@@ -278,3 +278,9 @@ Verified plan at `b39f04c6`. The [registry comparison](../platform/studio/meteor
 ### Verify the native liquidity layer · 15:37 AEDT
 
 Started from verified `42335b9061096352ac1fbc3480cdfc6e67cdf569`. All 31 cases in `node platform/studio/vm-check.mjs --full` passed offline, including buyer-only Presale exits and [DAMM v2 event reconciliation](../platform/studio/meteora/liquidity-proof/README.md). In a separate cooperative 120 SOL simulation, six decoded events matched signed transactions and measured state, eight altered examples failed and the LP collected 360,120,531 lamports with one remaining in the vault. This supports reusing the native pool, lock and fee machinery. It cannot compel the creator to use the intended path or establish a deployed identity. Keep the fee endpoint and integration unapproved.
+
+### Recovery without an operator · 15:42 AEDT
+
+Verified `04b86ce032f7ffa76e5fdde7b4cdb611c4ef3a4d` before this checkpoint. The [custom Rust experiment](../platform/studio/escrow/recovery/README.md) now exists as local-only smart contract code. Two fresh, path-remapped offline builds produced identical bytes. No installation outside ignored local storage. Signature-verified LiteSVM returned 9,498,999,999,999 lamports of simulated principal to 379 buyers in each of two no-opening runs, once with buyer signatures and once with sponsor signatures. Each buyer can recover without an operator, including a year late. No custom program has been deployed or linked to Studio.
+
+The fixed founding test makes seven of eight minimum decisions correctly. It lacks Card history for the regular lostAccess case. It implements no successful settlement or release. Preserve the independent full-settlement controls, including exact cap and deadline behavior. Next test a read-only native refund preview against the observed balance changes before proposing any signing flow. No launch terms changed.

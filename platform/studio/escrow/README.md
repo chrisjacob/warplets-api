@@ -1,6 +1,8 @@
 # Escrow experiment · synthetic inputs only
 
-This directory has no network client, deposit endpoint or deployable program. Its purpose is to establish which rules an escrow would have to enforce and which checks can run in small independent steps. The caller of the model controls the test clock, admission evidence and simulated pool postconditions. None of these inputs authenticate a real wallet, transfer, pool or market.
+The JavaScript model and payment replays below are separate from the [custom Rust recovery experiment](recovery/README.md). That program runs only in a local VM with expired dates. It tests buyer exits with no treasury signer and has no successful release path. This directory provides no network client or deposit endpoint.
+
+The model establishes which rules an escrow would have to enforce and which checks can run in small independent steps. The caller of the model controls the test clock, admission evidence and simulated pool postconditions. None of these inputs authenticate a real wallet, transfer, pool or market.
 
 ## Reproduce from the transition checkout
 

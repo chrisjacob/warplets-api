@@ -1,0 +1,19 @@
+[package]
+name = "recovery-lab"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+path = "lab.rs"
+
+[dependencies]
+pinocchio = "=0.9.3"
+pinocchio-system = "=0.3.0"
+
+[profile.release]
+panic = "abort"
+overflow-checks = true
+codegen-units = 1
+lto = true
