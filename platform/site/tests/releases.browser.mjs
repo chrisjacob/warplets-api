@@ -157,9 +157,13 @@ for(const width of [320,390,1440])test('funded demand, feasible raise, closing a
   await event.getByLabel('Maximum slippage').selectOption('50');
   assert.equal(await ack.isChecked(),false);
   await advance(89999);
-  assert.equal(await banner.getByRole('timer').textContent(),'00:00:01');
+  // The event queues a React update. Wait for its commit while wall time
+  // stays frozen at the last millisecond of protection.
+  await banner.getByRole('timer').filter({hasText:/^00:00:01$/}).waitFor();
   await advance(1);
   await event.getByText(/Protection ended · Normal fee period/).waitFor();
+  await banner.getByText('Protection ended',{exact:true}).waitFor();
+  assert.equal(await banner.getByRole('timer').count(),0);
   assert.equal(await ack.count(),0);
   assert.equal(await event.locator('h2 span').innerText(),'1%');
   assert.equal(await event.getByLabel('Maximum spend in SOL').inputValue(),'2');
