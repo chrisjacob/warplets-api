@@ -19,6 +19,8 @@ See the [production decision](10X_PRODUCTION_READINESS.md) for the current prior
 
 The [native run](../platform/studio/meteora/eight/README.md) measured 300 mismatches across 379 rows. The [candidate payment run](../platform/studio/escrow/README.md#signed-wallet-payments) reconciled all rows under disposable signers. An [immediate activation](../platform/studio/meteora/atomic-open/README.md) can start early. A [fixed-time packet](../platform/studio/meteora/atomic-vesting/README.md) funded native vesting and opened trading atomically only in the scheduled second. None of these results removes the alternate authority path.
 
+The [local Rust program](../platform/studio/escrow/recovery/README.md) returned all 379 balances to original recipients after no opening, both with buyers alone and with independent fee payers. It has no launch path and gives the wrong minimum decision when a regular buyer loses Card access. The separate [DAMM test](../platform/studio/meteora/liquidity-proof/README.md) reconciled the locked position and fees only under a cooperative creator. Require both amounts per wallet, the full refund route and the only permitted successful release under the same authority restrictions.
+
 | Test | Required by the approved terms | Observed on the pinned native path |
 | --- | --- | --- |
 | [Concentration](10X_METEORA_REPLAY.md) | At least 40 qualifying funded wallets. Dynamic 10M token maximum | One buyer received the whole sale. The mixed book released 400 SOL when 120 was feasible. |
