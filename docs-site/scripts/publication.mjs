@@ -7,6 +7,7 @@ import { origin, pages } from './catalog.mjs';
 import archive from './archive.json' with { type: 'json' };
 import rules from '../../platform/studio/standard-v1.json' with { type: 'json' };
 import community from '../../platform/studio/community-v2.json' with { type: 'json' };
+import participation from '../../platform/studio/participation-v3.json' with { type: 'json' };
 import preview from '../../platform/site/studio/preview-v1.json' with { type: 'json' };
 import {launchRate, previewBuy} from '../../platform/studio/launch/quote.mjs';
 
@@ -51,9 +52,13 @@ function fieldsFor(page) {
   assert(fields && fields.version === page.version, 'Unknown guide version ' + page.version);
   if (page.path.startsWith('/archive/')) {
     assert.equal(page.path, '/archive/' + page.version + '/', 'Wrong archive version');
+    assert.equal(page.participation,undefined,'Current participation rules cannot change an archive');
     return Object.fromEntries(Object.entries(fields).filter(([name]) => !name.startsWith('preview')));
   }
-  return fields;
+  assert.equal(page.participation,'participation-v3','Missing participation version');
+  assert.equal(page.participation,participation.version,'Wrong participation version');
+  const {access,presale,stake} = participation;
+  return {...fields,access,presale,stake};
 }
 
 export const brand = {

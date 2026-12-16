@@ -10,7 +10,15 @@ The plan allows more than 10,000 curated founding wallets. Invitations are priva
 
 ## Later releases
 
-Active Cards from previous collections and [Long-Term Holder rankings](/memes/holders/) are the planned routes. The eligible collections, snapshot and handling of transfers must be confirmed for each release. Regular lists target 10,000 distinct eligible wallets across both routes. An active 1X Card can count during the next presale. Check eligibility at the required cutoff using the preceding successful launch. Multiple routes and higher Levels give no extra allocation. [Weekly Card use](/earn/multipliers/) is separate.
+Active Cards from previous collections and [Long-Term Holder rankings](/memes/holders/) are the planned routes. Regular lists target 10,000 distinct eligible wallets. An active 1X Card can count in the next regular presale because its [utility](/cards/utility/) uses the preceding successful launch. Multiple routes and higher Levels give no extra allocation.
+
+## If a Card changes hands
+
+The wallet using a Card must own that **same active Card** when it first funds the presale, at every funding increase and at the {{presaleHours}}-hour cutoff. Once used to fund a sale, that Card cannot qualify a second buyer for it. You cannot substitute a different Card.
+
+For example, you fund a presale, sell the Card and later buy it back. While it is away you cannot add funds through that Card. If you regain the same Card before close, you can qualify again once its active status and your ownership are verified. You must still pass the cutoff check.
+
+An independently verified holder place remains valid on its own. Losing Card access never prevents a withdrawal before close. If the cutoff cannot be verified, follow the [cancellation and refund rules](/memes/commitments/). [Weekly Card use for Earn](/earn/multipliers/) is separate.
 
 ## Reading your result
 

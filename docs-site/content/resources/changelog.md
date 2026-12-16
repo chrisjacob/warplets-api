@@ -6,6 +6,8 @@
 
 The current plan ranks creators by [raw score](/earn/scoring/). Cards multiply winning points for individual posts. Each [award](/earn/claims/) has its own deadline. Earlier competition settings remain in the historical archive.
 
+The [participation guide](/safety/terms/) explains the intended audience and [simulated sign-in options](/start/first-steps/). See how a [returned Card](/memes/eligibility/) affects regular presale access, when [refunds](/memes/commitments/) apply and how [empty staking intervals](/stake/staking/) are handled.
+
 This update announces no public registration, live competition, sale, claim or payout.
 
 ## 13 December 2026

@@ -12,6 +12,8 @@ Posts from **Memes** open in the same feed. A crossover can appear under three t
 
 ## How stake can affect For You
 
+The plan uses current eligible stake for **future For You recommendations only**. You can [withdraw part or all of it](/stake/unstaking/) at any time. There is no required holding period for discovery.
+
 For each eligible active token, multiply the current verified quantity in stake by its shared {{discovery.priceDays}}-day time-weighted dollar price. Add those values and use the highest threshold reached. Wallet holdings, unpaid rewards and unvested tokens do not count.
 
 | Combined value from | Example feed weight |
@@ -25,6 +27,6 @@ For each eligible active token, multiply the current verified quantity in stake 
 
 These are preview weights. For example, positions worth $100, $200 and $400 total $700, giving a weight of 1.10×. A verified full exit brings future recommendations back to 1×. The post keeps any genuine activity it already received.
 
-A stale or unreliable value adds no boost. Check the observation time and any missing positions before interpreting a subtotal. Recommendations still limit repetition and reserve room for new voices. A weight promises no particular number of views and adds no points to [Earn](/earn/scoring/).
+A stale or unreliable value adds no boost. Check the observation time and any missing positions before interpreting a subtotal. Recommendations still limit repetition and reserve room for new voices. A weight promises no particular number of views and adds no points to [Earn](/earn/scoring/). More visibility can change who sees your work and how many people respond.
 
 The separate [Card multiplier](/earn/multipliers/) is fixed for a post at submission. [Trust](/social/streaks/) considers sustained participation. [Presale ranking](/memes/holders/) has its own balance history rules.

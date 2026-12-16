@@ -5,6 +5,8 @@ import {createHash} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
 import {checkScripts, generatedAsset, guides, render, publicText, searchPath} from './publication.mjs';
 import {pages} from './catalog.mjs';
+import participation from '../../platform/studio/participation-v3.json' with {type:'json'};
+import preview from '../../platform/site/studio/preview-v1.json' with {type:'json'};
 import community from '../../platform/studio/community-v2.json' with {type:'json'};
 import rules from '../../platform/studio/standard-v1.json' with {type:'json'};
 import {SUPPLY, TOKEN, RESERVES, SOL, DAY, emissionEnd, vested} from '../../platform/studio/economics.mjs';
@@ -86,7 +88,79 @@ test('Card accrual, current-owner claims, costs and wallet permissions stay sepa
   assert.match(wallet,/Approve transaction.*preview does not offer this action/);
 });
 
-test('Founding notice and Card timing remain preview examples separate from the standard',()=>{
+test('Participation rules apply only to current guides and agree with the separate schedule',()=>{
+  assert.equal(participation.version,'participation-v3');
+  assert.deepEqual(participation.presale,{sameCardReturn:true,uncertainCut:'cancel',
+    targetHours:72,noticeHours:24,backstopYears:1,recoveryMinutes:60});
+  const {targetHours,noticeHours,recoveryMinutes}=participation.presale;
+  assert.deepEqual([targetHours,noticeHours,recoveryMinutes],[
+    preview.foundingTargetHours,preview.minimumNoticeHours,preview.openingWindowMinutes]);
+  const entries=guides();
+  for(const page of entries){
+    if(page.path.startsWith('/archive/')){
+      assert.equal(page.participation,undefined);
+      assert.throws(()=>render({...page,participation:participation.version},'# Test\n\nPreview'),/archive/);
+      for(const key of ['access.minimumAge','presale.targetHours','stake.months'])
+        assert.throws(()=>render(page,'# Test\n\n{{'+key+'}}'),/Unknown public number/);
+    }else{
+      assert.equal(page.participation,participation.version);
+      for(const change of [undefined,'unknown'])
+        assert.throws(()=>render({...page,participation:change},'# Test\n\nPreview'),/participation version/);
+    }
+  }
+});
+
+test('Funding, return of the same Card, unresolved ownership and uncertain opening have distinct outcomes',()=>{
+  const entries=guides();
+  for(const output of ['document','markdownBody']){
+    const text=slug=>entries.find(p=>p.slug===slug)[output];
+    const card=text('memes/eligibility');
+    assert.match(card,/same active Card.*every funding increase.*48-hour cutoff/);
+    assert.match(card,/cannot qualify a second buyer.*cannot substitute a different Card/);
+    assert.match(card,/regain the same Card.*qualify again.*cutoff check/);
+    assert.match(card,/independently verified holder place remains valid/);
+    assert.match(text('cards/markets'),/cannot qualify a second buyer/);
+    const close=text('memes/commitments');
+    assert.match(close,/fresh notice of at least 24 hours/);
+    assert.match(close,/hard deadline 1 year after it opens/);
+    assert.match(close,/original cutoff.*cannot be verified.*cancelled.*no extension or rollover/);
+    assert.match(close,/opening is uncertain.*frozen.*confirmation that no opening occurred/);
+    assert.match(close,/remaining principal.*prior withdrawals and refunds/);
+    assert.match(close,/committing 5 SOL.*withdrawing 2 SOL.*3 SOL.*2\.5 SOL.*0\.5 SOL/);
+  }
+});
+
+test('Empty staking intervals, Earn burns, accrued rewards and current discovery stay separate',()=>{
+  assert.deepEqual(participation.stake,{months:10,emptyPool:'treasury',withdrawalLock:false,discovery:true});
+  assert.equal(participation.stake.months,rules.rewardMonths);
+  assert.equal(emissionEnd(Date.UTC(2026,3,30,15)/1000),Date.UTC(2027,1,28,15)/1000);
+  const entries=guides();
+  const text=slug=>entries.find(p=>p.slug===slug).markdownBody;
+  for(const id of ['standard/tokenomics','stake/staking','cards/rewards','earn/participation'])
+    assert.match(text(id),/10 UTC calendar months/);
+  assert.match(text('standard/tokenomics'),/first and last periods are prorated/);
+  assert.match(text('stake/staking'),/seed stake.*disclosed separately/);
+  assert.match(text('stake/staking'),/10X Treasury.*hold, burn or sell.*No burn or sale is automatic.*already earned/);
+  assert.match(text('stake/staking'),/keep your 20.*Treasury receives 5/);
+  assert.match(text('resources/distributions'),/independent approvals.*multisignature/);
+  assert.match(text('earn/burn'),/Unallocated units are designated for burning/);
+  assert.match(text('earn/burn'),/Card emissions go to burn/);
+  assert.match(text('social/discovery'),/future For You recommendations only.*withdraw part or all.*any time/);
+  assert.match(text('stake/unstaking'),/keep rewards earned before the withdrawal/);
+});
+
+test('Intended adult audience and both planned sign-in options remain preview only',()=>{
+  assert.deepEqual(participation.access,{minimumAge:18,scope:'global',methods:['google','email']});
+  const entries=guides();
+  const text=slug=>entries.find(p=>p.slug===slug).document;
+  assert.match(text('index'),/adults aged 18 and over.*No public registration/);
+  assert.match(text('safety/terms'),/18 and over.*worldwide.*United States.*United Kingdom.*Australia.*subject to review/);
+  assert.match(text('safety/terms'),/Public registration remains closed/);
+  assert.match(text('safety/privacy'),/10X account with verified email or Google sign-in.*simulated/);
+  assert.match(text('start/first-steps'),/10X account.*email option.*simulates both methods.*fictional alias/);
+});
+
+test('Founding notice and Card timing stay separate from the historical standard',()=>{
   const entries=guides();
   const text=slug=>entries.find(p=>p.slug===slug).markdownBody;
   assert.match(text('memes/commitments'),/72-hour target.*24 hours’ notice.*fresh notice/);

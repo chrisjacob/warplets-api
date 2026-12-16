@@ -4,6 +4,10 @@
 
 No verified sale or contract is published here. [Check the launch record](/resources/history/).
 
+## Can I sign up now?
+
+Public registration is closed. The plan is for [adults aged {{access.minimumAge}} and over](/safety/terms/), subject to local review. Use only a sample alias in the [sign-in preview](/start/first-steps/).
+
 ## Do I need a wallet?
 
 You can browse without one. A free profile lets you publish and compete. A wallet is optional for profile verification and required for financial actions. The public [eligibility check](/memes/eligibility/) requires only an address.
@@ -11,6 +15,10 @@ You can browse without one. A free profile lets you publish and compete. A walle
 ## Does a Card promise rewards?
 
 No. A minted Card must be active while a meme is emitting rewards. Your share can change. [Learn how Card rewards work](/cards/rewards/).
+
+## Does buying a Card give me a presale place?
+
+An active Card may qualify for a [regular presale](/memes/eligibility/). If a previous owner already used it to fund that sale, you cannot use it for the same sale. Founding access is separate.
 
 ## Can I earn without a Card?
 
@@ -31,6 +39,10 @@ Only publish material you can release under the [CC0 rules](/social/cc0/). Valid
 ## What if I miss a claim?
 
 Each settled Earn award has its own [deadline](/earn/claims/). Unclaimed Earn amounts go to 10X Treasury at expiry. Other balances have their own rules.
+
+## Who receives staking rewards if the pool is empty?
+
+The plan credits only the empty interval’s emissions to [10X Treasury](/stake/staking/). An automatic sale or burn does not follow. Existing stakers keep what they earned.
 
 ## Do refunds go back into a trade?
 

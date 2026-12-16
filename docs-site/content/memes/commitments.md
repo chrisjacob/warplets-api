@@ -1,30 +1,36 @@
 # Commitments and refunds
 
-A commitment is the SOL a wallet puts into a presale. The **accepted amount** is the part that actually buys tokens. The difference belongs to the buyer as a refund.
+A commitment is SOL set aside for a presale. Subtract withdrawals to find your **remaining commitment**. On a successful launch, the **accepted amount** buys tokens. You can recover any excess.
 
 ## Regular limits
 
-- Target commitment per wallet is ${{commitmentUsd.0}} to ${{commitmentUsd.1}}.
+- The planned commitment per wallet is ${{commitmentUsd.0}} to ${{commitmentUsd.1}}.
 - The accepted total must be between ${{raiseUsd.0}} and ${{raiseUsd.1}} with at least {{minWallets}} funded eligible wallets.
 - Limits convert to fixed SOL amounts at opening. Their dollar equivalents can drift.
-- Withdrawals are planned until closing. Check the published closing and early-close rules before funding.
+- A regular presale lasts {{presaleHours}} hours. You can withdraw until close, even if you lose [Card eligibility](/memes/eligibility/).
 
-## Founding example
+## Founding schedule
 
-The preview uses a **{{preview.foundingTargetHours}}-hour target**. If requirements are unmet, funding can continue up to the one-year deadline. In this example, an early close needs at least {{preview.minimumNoticeHours}} hours’ notice, with a fresh notice period after any rescheduling.
+The plan sets a **{{presale.targetHours}}-hour target**. An early close requires all funding conditions and at least {{presale.noticeHours}} hours’ notice. Rescheduling requires fresh notice of at least {{presale.noticeHours}} hours.
 
-The example requires a verified public opening within {{preview.openingWindowMinutes}} minutes of close. If it fails to open in time, the full commitment becomes refundable. No confirmed schedule or active refund service is available here.
+If the target passes without a valid close, funding can continue until the hard deadline {{presale.backstopYears}} year after it opens. The deadline cannot move later. No opening date is confirmed.
 
 ## Why acceptance can be lower
 
-The largest feasible total must respect the **{{capPercent}}% of supply** cap per wallet. Commitments scale proportionally, subject to this cap. If exactly {{minWallets}} wallets fund the sale, each must receive the same token amount to fill it. Small commitments can therefore limit the whole sale.
+The sale uses the largest feasible total that respects the **{{capPercent}}% of supply** cap per wallet. Commitments scale proportionally, subject to this cap. If exactly {{minWallets}} wallets qualify with funds at close, each must receive the same token amount for the sale to succeed.
 
 For example, suppose 39 eligible wallets each offer the opening equivalent of $1,000 and the fortieth offers $50. Each could contribute at most $50 toward an equal allocation. The feasible total is $2,000, below the minimum, so the sale fails despite the high total offered.
 
-Current funded demand can fall after withdrawals. Peak demand records the past high. An oversubscribed sale can still fail if too few wallets qualify.
+Current demand can fall after withdrawals. An oversubscribed sale can still fail if too few wallets qualify.
 
-## Refunds
+## What happens at close?
 
-Excess commitments are refundable. Failure calls for full refunds with no automatic rollover. Exact claim timing and withdrawal support must be verified before a sale. A refund estimate becomes spendable only after recovery to your wallet.
+For a regular sale, funding stops at the original cutoff. If eligibility at that time cannot be verified, the sale is cancelled. A later ownership check cannot replace the missing evidence. There is no extension or rollover.
 
-[See the launch checklist](/standard/risks/)
+A successful sale requires a verified public opening within {{presale.recoveryMinutes}} minutes of close. If no opening occurred and you have received nothing back, your full commitment becomes refundable.
+
+**If opening is uncertain, funds stay frozen while the records are checked.** Refunds for a cancelled or failed sale require confirmation that no opening occurred. The refund covers every buyer’s remaining principal, deducting prior withdrawals and refunds.
+
+For example, after committing 5 SOL and withdrawing 2 SOL, you have 3 SOL left. Once it is confirmed that the sale failed to open, those 3 SOL are refundable. A successful sale accepting 2.5 SOL leaves 0.5 SOL in excess.
+
+No live funding or refund service is available here. [Review the launch checklist](/standard/risks/).

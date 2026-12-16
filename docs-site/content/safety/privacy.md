@@ -10,6 +10,8 @@ A public address is visible on-chain and can link transactions to one another. A
 
 ## Before creating a profile
 
+The plan offers a 10X account with verified email or Google sign-in. Both methods are simulated here. Do not enter an actual email address or Google credentials.
+
 A pseudonym can still identify you. The plan makes your posts, credit, [Trust tier and percentage](/social/streaks/), streak and achievements public. A creator profile should keep sign-in details and the personal Trust breakdown private. An optional external copy link can identify an account elsewhere.
 
 A [verified wallet](/start/wallet/) publicly links your profile to an explorer address, staked value and highest active Card. There is no option to hide those details while linked. Consider the risk of targeting before accepting. Shared post links may be used to measure visits and registrations.

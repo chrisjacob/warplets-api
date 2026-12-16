@@ -25,6 +25,12 @@ for (const p of guidesToVerify) {
   assert.equal(get(md),p.markdownBody,'Stale Markdown for '+p.path);
   assert(html.get(p.path).includes('href="'+p.markdown+'"'),'Missing Markdown link on '+p.path);
   assert(html.get(p.path).includes('data-rule-version="'+p.version+'"'),'Missing rule version on '+p.path);
+  if (p.participation) {
+    assert(html.get(p.path).includes('data-participation-version="'+p.participation+'"'),
+      'Missing participation version on '+p.path);
+  } else {
+    assert(!html.get(p.path).includes('data-participation-version='),'Unexpected participation version on '+p.path);
+  }
   if (p.path.startsWith('/archive/')) {
     const hash = createHash('sha256').update(p.markdownBody).digest('hex');
     assert.equal(hash,archive[p.path],'Archived text changed. Add a separately reviewed version.');

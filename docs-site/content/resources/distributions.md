@@ -12,6 +12,6 @@ Match the meme and reporting window first. Compare the available budget, allocat
 | [Staking rewards](/stake/staking/) | Share of the staked amount during each interval |
 | [Earn awards](/earn/rewards/) | One winning profile per place and its best eligible points result |
 
-Look for separate evidence of [outage adjustments](/earn/claims/), adjusted deadlines, Treasury receipts and later dispositions. Keep these separate from settlement burns.
+Check [outage adjustments](/earn/claims/) and deadlines for each individual award. Track Treasury receipts for expired Earn awards separately from staking emissions during empty intervals. Look for the independent approvals required by the planned multisignature process and a record of any later transfer, sale or burn. A Treasury credit alone leaves supply unchanged.
 
 Read each token in its own units. Use confirmed transaction records to distinguish an accrued entitlement from a completed [claim](/stake/claims/).

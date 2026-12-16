@@ -16,6 +16,7 @@ export const groups = [
 ];
 export const pages = groups.flatMap(([group, slugs, version]) => slugs.map(slug => ({
   group, slug, version,
+  ...(version === community ? {participation:'participation-v3'} : {}),
   file: slug === 'index' ? 'index.mdx' : slug + '.md',
   path: slug === 'index' ? '/' : '/' + slug + '/',
   markdown: '/markdown/' + slug + '.md',

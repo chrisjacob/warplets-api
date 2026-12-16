@@ -5,7 +5,7 @@ The planned rules allow a partial or full unstake at any time, up to the current
 ## Before you withdraw
 
 - Check the token, wallet, amount and remaining stake.
-- Review accrued rewards separately. The balance change must account for rewards earned before the withdrawal.
+- Review accrued rewards separately. You keep rewards earned before the withdrawal, even if you are the [last staker to leave](/stake/staking/).
 - A verified withdrawal can change future [discovery](/social/discovery/). It cannot disqualify an Earn post. Missing price data is no reason to lock a stake.
 - Check network costs and wait for confirmation before treating returned tokens as liquid.
 

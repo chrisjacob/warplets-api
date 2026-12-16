@@ -10,5 +10,6 @@ Each entry should identify the release, timeline in UTC, exact rule version, any
 
 - [The 10X Standard v1](/archive/standard-v1/) preserves the 13 December pre-launch framework. It does not certify a completed event or set the founding deadline. Its competition settings are historical.
 - [Current Social](/social/discovery/) and [Earn guides](/earn/participation/) describe the revised community rules. No settled competition week is recorded here.
+- The current participation plan covers [access](/safety/terms/), [presale deadlines](/memes/commitments/) and [staking intervals](/stake/staking/). Check the individual release record for any future activation.
 
 A later update to general guidance does not change the rules of an earlier release. [See the changelog](/resources/changelog/).

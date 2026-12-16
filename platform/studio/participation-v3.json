@@ -1,0 +1,25 @@
+{
+  "version": "participation-v3",
+  "access": {
+    "minimumAge": 18,
+    "scope": "global",
+    "methods": [
+      "google",
+      "email"
+    ]
+  },
+  "presale": {
+    "sameCardReturn": true,
+    "uncertainCut": "cancel",
+    "targetHours": 72,
+    "noticeHours": 24,
+    "backstopYears": 1,
+    "recoveryMinutes": 60
+  },
+  "stake": {
+    "months": 10,
+    "emptyPool": "treasury",
+    "withdrawalLock": false,
+    "discovery": true
+  }
+}

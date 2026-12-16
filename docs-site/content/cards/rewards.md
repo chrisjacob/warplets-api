@@ -1,6 +1,6 @@
 # Card rewards
 
-Each standard meme reserves **{{allocation.cards}}%** for Cards over its {{rewardMonths}}-month emission period. Only minted, active Cards participate. They can share emissions from more than one active meme.
+Each standard meme reserves **{{allocation.cards}}%** for Cards over {{rewardMonths}} UTC calendar months from launch. Only minted, active Cards participate. They can share emissions from more than one active meme.
 
 ## How a share works
 

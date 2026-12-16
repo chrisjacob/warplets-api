@@ -8,8 +8,10 @@ The plan gives founders **{{allocation.founder}}%** in privileged tokens. Tradin
 
 ## When do tokens become available?
 
-[Presale vesting](/memes/vesting/) begins at launch. The three community pools release their budgets gradually over {{rewardMonths}} months. Cards and Stake accrue based on participation during that time. Earn settles weekly using the budget available for each token.
+[Presale vesting](/memes/vesting/) begins at launch. From the successful public opening, the three community pools release their budgets gradually over **{{rewardMonths}} UTC calendar months**. Partial first and last periods are prorated by actual time. Cards and Stake accrue based on participation during that time. Earn settles weekly using the budget available for each token.
 
-Unallocated weekly Earn units and Card emissions without eligible Cards are designated for [burning](/earn/burn/). Expired [Earn awards](/earn/claims/) go to 10X Treasury separately. A scheduled allocation is different from a completed payout or burn.
+Unallocated weekly Earn units and Card emissions without eligible Cards are designated for [burning](/earn/burn/). Expired [Earn awards](/earn/claims/) go to 10X Treasury separately.
+
+During an interval with no stakers, only that interval’s [Stake emissions](/stake/staking/) go to 10X Treasury. A Treasury credit does not burn tokens or reduce rewards already earned.
 
 [Check distribution records](/resources/distributions/)

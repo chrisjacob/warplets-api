@@ -8,6 +8,8 @@ Unallocated units are designated for burning. With 8,000 winning points and a {{
 
 Separately, Card emissions go to burn for intervals without a minted, active Card. Unminted positions receive nothing.
 
+[Stake emissions](/stake/staking/) for an interval with no stakers go to 10X Treasury. That credit does not trigger an automatic burn.
+
 ## At an individual deadline
 
 An awarded but unclaimed Earn balance goes to 10X Treasury at [expiry](/earn/claims/). The Treasury may hold, burn or sell it. Other winners receive no redistribution. A Treasury receipt by itself leaves the token supply unchanged.

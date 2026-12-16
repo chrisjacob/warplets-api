@@ -4,8 +4,10 @@ Open a shared post. Read the creator’s take, follow a topic tag to other posts
 
 ## Join the conversation
 
+The planned service is for adults aged {{access.minimumAge}} and over. [Availability by country](/safety/terms/) is still under review. Public sign-up is closed.
+
 1. Open **Social**. Try **Latest** for new work or **For You** for suggested posts.
-2. Choose a free profile to follow a creator, Like a post or respond. The plan supports verified email and Google sign-in with a public pseudonym. Use only sample identities in the preview.
+2. Choose a free profile to follow a creator, Like a post or respond. The plan supports verified email and Google sign-in with a public pseudonym. Choose a 10X account for the email option. The preview simulates both methods. Use only a fictional alias.
 3. [Respond](/social/responses/) with your own take. Include the relevant topics and read the [CC0 notice](/social/cc0/) before publishing. A response is a post in its own right.
 4. Go to **Earn** to see how [automatic participation](/earn/participation/) works. Return to **Social** to check your [inbox](/social/notifications/).
 
