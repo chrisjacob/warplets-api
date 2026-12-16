@@ -478,3 +478,39 @@ test('Memes reads just the fixed launch history with no credentials or caller-se
   assert.equal((await post(path,{})).status,404);
   assert.equal((await fetch(origin+path,{method:'HEAD'})).status,404);
 });
+
+test('T01/T17 community profile stays local to its cookie scope and never authenticates a holder',async t=>{
+  const {get,post,origin,advance}=await fixture(t);
+  const path='/api/studio/community';
+  const guest=await post(path,{kind:'read',context:{post:'lunar-relay'}});
+  assert.equal(guest.status,200);
+  assert.equal(guest.headers.get('set-cookie'),null);
+  assert.equal(guest.headers.get('cross-origin-resource-policy'),'same-origin');
+  assert.equal(guest.headers.get('x-frame-options'),'DENY');
+  assert.match(guest.headers.get('cache-control'),/no-store/);
+  const {challenge}=await (await post(path,{kind:'challenge',name:'MoonWriter',provider:'email'})).json();
+  const answer=await post(path,{kind:'verify',challenge:challenge.id,pin:challenge.pin});
+  assert.equal(answer.status,200);
+  const header=answer.headers.get('set-cookie');
+  assert.match(header,new RegExp('^tenx_community_'+new URL(origin).port+'='));
+  assert.match(header,/Path=\/api\/studio\/community; HttpOnly; SameSite=Strict; Max-Age=86400/);
+  const cookie=header.split(';')[0];
+  const {me,revisionKey}=await answer.json();
+  assert.equal(me.name,'MoonWriter');
+  const read=async()=>await (await get(path+'/home',cookie)).json();
+  assert.equal((await read()).me.id,me.id);
+  assert.equal((await get('/api/v1/me',cookie)).status,401);
+  assert.equal((await get(path+'/home?profile='+me.id,cookie)).status,404);
+  for(const site of ['cross-site','same-site']){
+    assert.equal((await fetch(origin+path+'/earn',{headers:{cookie,'sec-fetch-site':site}})).status,403);
+  }
+  const write={kind:'publish',text:'Moonlit music from a floating stage.',cc0:true,tags:['10x']};
+  assert.equal((await post(path,write,{cookie})).status,400);
+  assert.equal((await post(path,{...write,revisionKey},{cookie,origin:'http://127.0.0.1:1'})).status,403);
+  assert.equal((await post(path,{...write,revisionKey},{cookie})).status,200);
+  advance(86400000);
+  const expired=await read();
+  assert.equal(expired.me,null);
+  assert.equal(expired.revisionKey,null);
+  assert.equal((await post(path,{...write,revisionKey},{cookie})).status,400);
+});

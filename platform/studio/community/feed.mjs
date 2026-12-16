@@ -22,7 +22,7 @@ export function readCommunity(db,who,q,now,controls,session){
   const data={now,me,topics,boost:controls.boost!==false,paused:!!controls.paused,posts:[],notices:[],
     unread:self?!!db.prepare('SELECT 1 FROM inbox WHERE person=? AND seen=0 LIMIT 1').get(self):false};
   if(q.page==='earn')return {...data,...prizes(db,who,now,
-    session?.quote&&{...session.quote,id:session.quoteId},q.score)};
+    who&&session?.quote&&{...session.quote,id:session.quoteId},q.score)};
   if(q.page==='wallet'){
     if(typeof q.wallet==='string'){
       const id=db.prepare('SELECT id FROM people WHERE wallet=? AND deleted=0').get(q.wallet)?.id;

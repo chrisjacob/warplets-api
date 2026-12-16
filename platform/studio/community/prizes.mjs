@@ -53,8 +53,9 @@ export function prizes(db,person,now,quote,score){
   const reported=new Set(keys.length?db.prepare(
     'SELECT id,person,action FROM moderation WHERE id IN ('+keys.map(()=>'?').join(',')+')')
     .all(...keys).filter(r=>r.person===person.id&&['report','reviewed','escalated'].includes(r.action)).map(r=>r.id):[]);
+  const current=person&&quote?.creatorId===person.id&&quote.wallet===person.wallet&&quote.validUntil>now;
   return {board:board(db,'week',weekStart(now)),daily:board(db,'day',start(now)),mine,
-    awards:lines.map((a,i)=>reported.has(keys[i])?{...a,reported:true}:a),outages:awards.outages,quote:quote??null};
+    awards:lines.map((a,i)=>reported.has(keys[i])?{...a,reported:true}:a),outages:awards.outages,quote:current?quote:null};
 }
 export function handlePrize(db,person,b,now,session){
   const creatorId=person.id,wallet=person.wallet;

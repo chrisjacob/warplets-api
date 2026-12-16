@@ -328,3 +328,32 @@ test('T01 old private scores resolve directly without exposing another author or
   assert.equal(a.send('read',{},q).mine.at(-1).id,id);
   assert.deepEqual(client('Viewer').send('read',{},q).mine,[]);
 });
+
+test('T17 session expiry and cross-process recovery remove even an unsent private quote',t=>{
+  const root=mkdtempSync(join(tmpdir(),'tenx-quoted-test-'));
+  const file=join(root,'community.sqlite');
+  const one=setup(t,file),two=setup(t,file),q={page:'earn'};
+  const a=one.client('Review');
+  const ledger=a.send('rehearse',{},q);
+  const ids=[ledger.awards.find(line=>line.status==='unclaimed').id];
+  a.link('Aurora');
+  assert.ok(a.send('quote',{ids},q).quote);
+  two.advance(1);
+  const other=two.client('Review','email',true);
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  const check=client=>{
+    const read=client.send('read',{},q);
+    assert.equal(read.me,null);
+    assert.equal(read.quote,null);
+    assert.equal(read.revisionKey,null);
+    assert.equal(read.expires,null);
+    assert.deepEqual(read.awards,[]);
+    assert.equal(client.send('share',{id:'lunar-relay'}).revisionKey,null);
+  };
+  check(a);
+  two.advance(1);
+  other.link('Aurora');
+  assert.ok(other.send('quote',{ids},q).quote);
+  two.advance(DAY);
+  check(other);
+});

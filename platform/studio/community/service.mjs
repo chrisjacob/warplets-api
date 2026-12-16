@@ -143,12 +143,16 @@ export function community(file=':memory:',now=Date.now,controls={}){
   transaction(db,()=>populate(db,now()));
   const sessions=new Map(),proofs=challenges();
   function handle(token,b,t=now()){
-    const session=sessions.get(token);
-    const account=session&&session.until>t?identity(db,session.id):null;
-    const who=account&&account.recovered===session.recovered?account:null;
-    const q=b.context??{};
-    let next=token,output={},actor=who;
     const run=()=>{
+      const session=sessions.get(token);
+      const account=session&&session.until>t?identity(db,session.id):null;
+      const who=account&&account.recovered===session.recovered?account:null;
+      // Invalidate cached drafts and quotes even on a read. A different
+      // local process may have recovered or closed this profile.
+      if(session&&!who)sessions.delete(token);
+      const q=b.context??{};
+      let next=token,output={},actor=who;
+
       if(b.kind!=='read'){
         insist((b.revisionKey??null)===(who?session.key:null),'The profile changed. Reload before continuing.');
         if(['challenge','challengeWallet'].includes(b.kind)){
