@@ -92,6 +92,11 @@ for(const width of [320,390,1440])test('release discovery, active and historical
   assert.equal(new URL(page.url()).pathname,'/memes/10x');
   await page.getByText('How the planned presale works').click();
   await page.getByText(/Withdraw before close/).waitFor();
+  const plan=page.locator('.release-plan');
+  await plan.getByText(/72 hours.*24 hours.*one-year deadline/).waitFor();
+  await plan.getByText(/60 minutes.*wait for reconciliation/).waitFor();
+  await plan.getByText(/48 hours.*same active Card.*regain eligibility.*second buyer/).waitFor();
+  await plan.getByText(/refundable in full.*no rollover/).waitFor();
   assert.equal(await page.locator('a[href$="/archive/standard-v1/"]').count(),1);
   await fits('upcoming');
   await navigate('/memes',[active,archive]);

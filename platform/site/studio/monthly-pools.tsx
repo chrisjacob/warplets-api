@@ -100,7 +100,9 @@ export default function MonthlyPools() {
     <details>
       <summary>How does Stake affect Social?</summary>
       <p>Pool rewards depend on your share of that pool. Cards and referrals give no boost.
-        Exiting doesn’t change rewards already earned.</p>
+        Withdraw part or all at any time. Exiting doesn’t change rewards already earned.</p>
+      <p>If no one is staked, the 10X Treasury receives only the rewards for that empty interval.
+        Holding, burning or selling those units requires a separate decision.</p>
       <p>For You can use verified stake across active releases, valued with each token’s shared seven-day
         time-weighted USD price. This sample wallet has no verified prices. Dollar value is unavailable
         and discovery stays at the ordinary 1.00× weight.</p>

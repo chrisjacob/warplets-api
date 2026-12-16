@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {budget,DAY,emitted,RESERVES,TOKEN,vested} from '../../economics.mjs';
-import {RewardBook} from '../book.mjs';
+import {ParticipationBook} from '../book.mjs';
 import {StakeSession,founderSeed,tokenAmount} from './session.mjs';
 
 test('typed stake and withdrawal amounts preserve atoms and reject ambiguous numbers',()=>{
@@ -19,7 +19,7 @@ test('typed stake and withdrawal amounts preserve atoms and reject ambiguous num
 // together. The processor uses its own liquid balance ledger and credit limits.
 function reference(seeded) {
   const session=new StakeSession(seeded);
-  const book=new RewardBook({founder:'founder'});
+  const book=new ParticipationBook({founder:'founder'});
   const {launch,allocation}=session.view();
   let slot=1,claimedVested=0n;
   function observe(kind,at,data) {
@@ -53,9 +53,13 @@ function reference(seeded) {
     assert.equal(p.founderStake,founder.weight);
     assert.equal(p.founderRewards,founder.claimable);
     assert.equal(p.totalStake,stake.weight);
-    assert.equal(p.toBurn,stake.toBurn);
+    assert.equal(p.rules,'participation-v3');
+    assert.equal(p.founderSeedDisclosed,seeded);
+    assert.equal(p.toBurn,0n);
+    assert.equal(p.treasuryDecision,p.toTreasury?'pending':'none');
+    assert.equal(p.toTreasury,stake.toTreasury);
     assert.equal(p.roundingReserve,stake.roundingReserve);
-    assert.equal(p.rewardsDue+p.rewardsClaimed+p.founderRewards+p.roundingReserve+p.toBurn,
+    assert.equal(p.rewardsDue+p.rewardsClaimed+p.founderRewards+p.roundingReserve+p.toTreasury,
       emitted('stake',launch,at));
     assert.equal(p.executable,false);
     assert.deepEqual(session.view(),p);
@@ -100,7 +104,7 @@ test('zero upfront and unclaimed amounts cannot be used as principal',()=>{
   assert.deepEqual(new StakeSession().view(),initial);
 });
 
-test('half then full exit preserves accrued rewards, one payment and restaking match RewardBook',()=>{
+test('half then full exit preserves accrued rewards, one payment and restaking match ParticipationBook',()=>{
   const run=reference(true);
   run('advance',10);
   const claimed=run('claimVested');
@@ -132,10 +136,10 @@ test('half then full exit preserves accrued rewards, one payment and restaking m
   assert.equal(finalClaim.staked,paid.liquid);
 });
 
-test('empty intervals stay marked for burn before entry and after exit, even for one atom',()=>{
+test('empty intervals stay reserved for Treasury before entry and after exit, even for one atom',()=>{
   const run=reference(false);
   const first=run('advance',1);
-  assert.equal(first.toBurn,emitted('stake',first.launch,first.at));
+  assert.equal(first.toTreasury,emitted('stake',first.launch,first.at));
   run('claimVested');
   run('stake',1n);
   const active=run('advance',1);
@@ -143,7 +147,7 @@ test('empty intervals stay marked for burn before entry and after exit, even for
   run('withdraw',1n);
   const idle=run('advance',10);
   assert.equal(idle.rewardsDue,active.rewardsDue);
-  assert.equal(idle.toBurn,first.toBurn+budget('stake',idle.launch,active.at,idle.at));
+  assert.equal(idle.toTreasury,first.toTreasury+budget('stake',idle.launch,active.at,idle.at));
   run('stake',3n);
   run('withdraw',1n);
   const paid=run('claimRewards');
@@ -183,7 +187,7 @@ test('invalid steps and nonpositive or noninteger amounts leave the session unch
     assert.throws(()=>run.withdraw(bad));
   }
   assert.deepEqual(run.view(),before);
-  assert.equal(run.advance(before.remainingDays).toBurn,RESERVES.stake);
+  assert.equal(run.advance(before.remainingDays).toTreasury,RESERVES.stake);
 });
 
 test('seeded mixed histories reconcile principal and reserve after every action',()=>{

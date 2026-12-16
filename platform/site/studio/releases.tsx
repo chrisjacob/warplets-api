@@ -1,7 +1,7 @@
 import {links} from './community-links';
 import {lazy, useEffect, useState} from 'react';
 import {Deferred} from './deferred';
-import preview from './preview-v1.json';
+import participation from '../../studio/participation-v3.json';
 import {Claims, doc, format, PersonalStatus, standard, useFeed, usePortfolio} from './ecosystem';
 import {Facts, quantity} from './facts';
 import {isCurrent, pathFor, useReleaseTime, type Release} from './release-data';
@@ -24,9 +24,10 @@ function LaunchPlan() {
     <summary>How the planned presale works</summary>
     <p>Commit {dollars(standard.commitmentUsd)} in SOL at the opening conversion rate. Withdraw before close. At least {standard.minWallets} eligible wallets must fund {dollars(standard.raiseUsd)} in accepted commitments.</p>
     <p>Everyone pays the same final price. Commitments are allocated proportionally up to {standard.capPercent}% of supply per wallet. Excess SOL is refundable. Tokens vest continuously over {standard.vestingDays} days from public launch, with no upfront unlock.</p>
-    <p>The founding example targets {preview.foundingTargetHours} hours. Early closing requires at least {preview.minimumNoticeHours} hours’ notice, repeated after rescheduling. If the minimums are unmet, the sale can continue until the one-year deadline.</p>
-    <p>In this example, a verified public opening must follow within {preview.openingWindowMinutes} minutes of closing or the full commitment becomes refundable. No sale dates are confirmed.</p>
-    <p>Regular sales are planned for {standard.presaleHours} hours. If one fails, participants can reclaim their commitments and the associated Card drop is cancelled.</p>
+    <p>The founding sale targets {participation.presale.targetHours} hours. Early closing requires at least {participation.presale.noticeHours} hours’ notice, repeated after rescheduling. If the minimums are unmet, the sale can continue until the one-year deadline.</p>
+    <p>The opening window lasts {participation.presale.recoveryMinutes} minutes after closing. A confirmed missed opening means a full refund of remaining commitments. If the outcome is unknown, refunds wait for reconciliation.</p>
+    <p>Regular sales last {standard.presaleHours} hours. If you qualify through a Card, hold the same active Card each time you add funds and at closing. You can regain eligibility by getting it back before closing. It cannot qualify a second buyer.</p>
+    <p>If eligibility at closing cannot be verified, the sale is cancelled. Once non-opening is confirmed, remaining commitments are refundable in full. There is no rollover. A failed regular sale cancels its Card drop.</p>
     <a href={doc('/memes/commitments/')} className="link">Commitments and refunds ↗</a>
   </details>;
 }

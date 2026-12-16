@@ -3,7 +3,7 @@
 import { CardLedger, cardWeight } from '../cards/cards.mjs';
 import { requireTime, requireAmount, RESERVES, SUPPLY, emissionEnd, vested, emitted } from '../economics.mjs';
 import { digest, fields, id, integer, requireInput as check } from '../access/validation.mjs';
-import { Pool } from './pool.mjs';
+import { Pool, HISTORICAL_STAKE, STAKE_POLICY } from './pool.mjs';
 
 const base=['eventId','at','slot','order','kind'];
 const minted=['id','assetId','owner','draw','paidLamports'];
@@ -46,8 +46,8 @@ export function decodeEvent(raw) {
   return copy;
 }
 
-function makeReserves(launch) {
-  return {launch, cards:new Pool('cards',launch),stake:new Pool('stake',launch),
+function makeReserves(launch,rules) {
+  return {launch, cards:new Pool('cards',launch),stake:new Pool('stake',launch,rules),
     liquid:new Map(),circulating:0n,external:0n,presalePaid:0n,presale:new Map(),earn:0n};
 }
 
@@ -58,6 +58,8 @@ export function follows({at,slot,order}, prior) {
     (slot===prior.slot && at===prior.at && order>prior.order));
 }
 
+// Original receipt codec retained for the v1 archives, including the VM
+// replays. New Stake simulations use ParticipationBook below.
 export class RewardBook {
   #ledger=new CardLedger();
   #events=new Map();
@@ -69,7 +71,13 @@ export class RewardBook {
   #order=0;
   #founder;
 
-  constructor({founder=null}={}) {this.#founder=founder===null?null:id(founder);}
+  #rules;
+  constructor({founder=null}={}, rules=HISTORICAL_STAKE) {
+    check([HISTORICAL_STAKE,STAKE_POLICY.version].includes(rules),'Unknown reward rules');
+    this.#founder=founder===null?null:id(founder);
+    this.#rules=rules;
+  }
+  get rules() {return this.#rules;}
   get latestIndex() { return this.#ledger.latestIndex; }
   get lastTime() { return this.#at; }
   get cursor() { return {at:this.#at,slot:this.#slot,order:this.#order}; }
@@ -123,7 +131,7 @@ export class RewardBook {
     emissionEnd(e.at);
     const result=this.#ledger.launch(e);
     if (!e.successful) return result;
-    this.#reserves.set(e.id,makeReserves(e.at));
+    this.#reserves.set(e.id,makeReserves(e.at,this.#rules));
     this.#live.add(e.id);
     const weights=new Map(this.#ledger.activeCards(e.at).map(card=>[card.assetId,BigInt(card.level)]));
     this.#reweight(e.at,[]);
@@ -196,7 +204,8 @@ export class RewardBook {
 
   apply(input) {
     const e=structuredClone(input);
-    const hash=digest(['10x.studio.reward-event.v1',encodeEvent(e)]);
+    const version=this.#rules===HISTORICAL_STAKE?'v1':this.#rules;
+    const hash=digest(['10x.studio.reward-event.'+version,encodeEvent(e)]);
     const prior=this.#events.get(e.eventId);
     if (prior) {
       check(prior.hash===hash,'Conflicting observation');
@@ -227,4 +236,8 @@ export class RewardBook {
     this.#events.set(e.eventId,{hash,receipt});
     return receipt;
   }
+}
+
+export class ParticipationBook extends RewardBook {
+  constructor(options) {super(options,STAKE_POLICY.version);}
 }

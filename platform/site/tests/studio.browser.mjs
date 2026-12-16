@@ -56,9 +56,9 @@ test('studio responsive routes, quote controls and public eligibility without wa
 
       if(route==='/memes') {
         await page.getByText('How the planned presale works').click();
-        await page.getByText(/reclaim their commitments and the associated Card drop is cancelled/).waitFor();
+        await page.getByText(/remaining commitments are refundable in full.*failed regular sale cancels its Card drop/).waitFor();
         await page.getByText(/72 hours.*24 hours’ notice/).waitFor();
-        await page.getByText(/within 60 minutes of closing/).waitFor();
+        await page.getByText(/60 minutes after closing.*unknown, refunds wait for reconciliation/).waitFor();
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,'presale disclosure');
         const archive=page.locator('#history');
         await page.locator('#history-launch').selectOption('8');
@@ -256,11 +256,15 @@ test('studio responsive routes, quote controls and public eligibility without wa
         assert.equal(await founder.isDisabled(),true);
         assert.equal(await row('Vested and unclaimed').innerText(),'100,000');
         await practice.getByText('Pool and claim history').click();
-        assert.match(await practice.getByText('Empty pool · to burn').locator('..').innerText(),/1,644,736/);
+        const treasury=practice.getByText('Empty pool · 10X Treasury').locator('..');
+        const idle=await treasury.innerText();
+        assert.match(idle,/1,644,736/);
+        await practice.getByText(/Treasury decision pending/).waitFor();
         await action('Claim vested').click();
         await action('Stake all').click();
         assert.equal(await row('In wallet').innerText(),'0');
         await action('Advance 1 day').click();
+        assert.equal(await treasury.innerText(),idle);
         const due=await row('Stake rewards due').innerText();
         assert.notEqual(due,'0');
         await action('Withdraw half').click();

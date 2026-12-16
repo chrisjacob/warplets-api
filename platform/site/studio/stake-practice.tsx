@@ -82,9 +82,9 @@ export function StakePractice() {
         <button className="practice-button" disabled={remainingDays<10} onClick={()=>advance(10)}>Advance 10 days</button>
         <button className="text" disabled={complete} onClick={()=>advance(remainingDays)}>Jump to end</button>
       </div>
-      <p className="small">{complete?'Reward period complete.':remainingDays+' days left in the ten-month pool.'} Reset to change the founder example. With at most two stakers, rewards can look unusually large. These figures say nothing about future returns.</p>
+      <p className="small">{complete?'Reward period complete.':remainingDays+' days left in the 10-calendar-month pool.'} Reset to change the founder example. With at most two stakers, rewards can look unusually large. These figures say nothing about future returns.</p>
       <p className="small">The optional founder stake uses separately acquired tokens. There’s no founder allocation.
-        The example assumes rewards released to an empty pool will burn. Both choices need review.</p>
+        When nobody is staked, that interval’s rewards go to the 10X Treasury. The Treasury can hold, burn or sell them after a separate decision.</p>
       <a className="link" href={doc('/stake/compounding/')}>How manual restaking works ↗</a>
     </div>
     <div className="box practice-wallet">
@@ -139,10 +139,11 @@ export function StakePractice() {
         <Facts items={[
           ['Presale claimed',tokens(position.claimedVested)],['Rewards claimed',tokens(position.rewardsClaimed)],
           ['Total staked',tokens(position.totalStake)],['Founder stake',tokens(position.founderStake)],
-          ['Founder rewards due',tokens(position.founderRewards)],['Empty pool · to burn',tokens(position.toBurn)],
+          ['Founder rewards due',tokens(position.founderRewards)],['Empty pool · 10X Treasury',tokens(position.toTreasury)],
         ]}/>
-        <p>{seeded?'The founder uses separately acquired tokens and earns on the same terms.':
-          'Rewards released while the pool is empty are reserved for burning. A later staker cannot claim them.'}</p>
+        {position.founderSeedDisclosed&&<p>The founder uses separately acquired tokens and earns on the same terms.</p>}
+        {position.treasuryDecision==='pending'&&<p>Treasury decision pending. A later staker cannot claim these units.
+          Nothing is sold or burned automatically.</p>}
       </details>
       <p className="small">This example never uses your wallet. No tokens move or burn. No fees or automatic compounding.</p>
     </div>

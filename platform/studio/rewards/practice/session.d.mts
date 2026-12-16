@@ -4,6 +4,8 @@ export type PracticePosition=Readonly<{
   allocation:bigint;unlocked:bigint;claimedVested:bigint;availableVested:bigint;
   liquid:bigint;staked:bigint;rewardsDue:bigint;rewardsClaimed:bigint;
   founderStake:bigint;founderRewards:bigint;totalStake:bigint;toBurn:bigint;roundingReserve:bigint;
+  rules:'participation-v3';founderSeedDisclosed:boolean;
+  toTreasury:bigint;treasuryDecision:'pending'|'none';
   simulation:true;executable:false;
 }>;
 export function tokenAmount(text:string):bigint|null;

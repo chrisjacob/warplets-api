@@ -39,6 +39,8 @@ export class StakeSession {
       allocation,unlocked,claimedVested:this.#claimed,availableVested:unlocked-this.#claimed,
       liquid,staked:participant.weight,rewardsDue:participant.claimable,rewardsClaimed:participant.paid,
       founderStake:founder.weight,founderRewards:founder.claimable,totalStake:pool.weight,
+      rules:pool.rules,founderSeedDisclosed:founder.weight>0n,
+      toTreasury:pool.toTreasury,treasuryDecision:pool.treasuryDecision,
       toBurn:pool.toBurn,roundingReserve:pool.roundingReserve,simulation:true,executable:false});
   }
 

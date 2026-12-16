@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { RewardBook, encodeEvent, decodeEvent } from './book.mjs';
-import { Pool } from './pool.mjs';
+import { ParticipationBook, encodeEvent, decodeEvent } from './book.mjs';
+import { Pool, STAKE_POLICY } from './pool.mjs';
 import { DAY, RESERVES, TOKEN, SUPPLY, budget, emissionEnd, emitted } from '../economics.mjs';
 
 const start=Date.parse('2026-12-13T15:00:00Z')/1000;
@@ -15,7 +15,7 @@ const traits={model:'A',backdrop:'B',symbol:'C'};
 const fields=(wallet,amount,meme='one')=>({wallet,amount,meme});
 function fixture() {
   let slot=1;
-  const book=new RewardBook({founder});
+  const book=new ParticipationBook({founder});
   const events=[];
   const make=(kind,at,value={})=>({kind,at,eventId:'event'+slot,slot:slot++,order:0,...value});
   function run(kind,at,value) {
@@ -34,8 +34,9 @@ function fixture() {
   return {book,run,open,launch,mint,credit,claim,events,make};
 }
 function conserved(pool) {
-  assert.equal(pool.reserve,pool.future+pool.paid+pool.claimable+pool.roundingReserve+pool.toBurn);
-  assert.equal(pool.accrued,pool.earned+pool.roundingReserve+pool.toBurn);
+  if (pool.category==='stake') assert.equal(pool.toBurn,0n);
+  assert.equal(pool.reserve,pool.future+pool.paid+pool.claimable+pool.roundingReserve+pool.toBurn+(pool.toTreasury??0n));
+  assert.equal(pool.accrued,pool.earned+pool.roundingReserve+pool.toBurn+(pool.toTreasury??0n));
   assert.equal(pool.paid+pool.claimable,pool.earned);
 }
 test('pending founding mint, failed attempt, then prospective accrual after actual launch',()=>{
@@ -48,7 +49,7 @@ test('pending founding mint, failed attempt, then prospective accrual after actu
   assert.equal(book.cardBalance('one','A',second).claimable,0n);
   assert.equal(book.cardBalance('one','A',second+1).claimable,emitted('cards',second,second+1));
   assert.equal(book.audit('one',emissionEnd(second)).cards.earned,RESERVES.cards);
-  assert.equal(book.audit('one',emissionEnd(second)).stake.toBurn,RESERVES.stake);
+  assert.equal(book.audit('one',emissionEnd(second)).stake.toTreasury,RESERVES.stake);
 });
 
 test('zero-weight burn before mint, all active memes during 12h gap, independent token denominators',()=>{
@@ -155,7 +156,7 @@ test('claimed principal only, founder disclosure, partial and full unstake, empt
   run('unstake',later,fields(founder,2n*TOKEN));
   const final=book.audit('one',end);
   assert.equal(final.stake.weight,0n);
-  assert.equal(final.stake.toBurn,emitted('stake',start,at)+budget('stake',start,later,end));
+  assert.equal(final.stake.toTreasury,emitted('stake',start,at)+budget('stake',start,later,end));
   assert.equal(final.liquid,8n*TOKEN+amount);
   assert.throws(()=>run('stake',end,fields('A',1n)));
   run('claimStake',end,fields(founder,final.founder.claimable));
@@ -175,7 +176,7 @@ test('monotone replay, immutable receipts, no repeated funding evidence or retro
   const stake=make('stake',start+DAY,fields('A',TOKEN));
   book.apply(stake);
   assert.throws(()=>book.stakeBalance('one','A',start));
-  const other=new RewardBook({founder});
+  const other=new ParticipationBook({founder});
   for(const event of [...events,stake])other.apply(decodeEvent(JSON.parse(JSON.stringify(encodeEvent(event)))));
   assert.deepEqual(other.audit('one',end),book.audit('one',end));
 });
@@ -289,4 +290,63 @@ test('closed Card pools report zero current weight while liquid stake remains wi
   assert.deepEqual(book.cardBalance('one','A',end+1),closed);
   run('unstake',end+1,fields('A',1n));
   assert.equal(book.stakeBalance('one','A',end+1).liquid,1n);
+});
+
+test('T20 · ten UTC calendar months clamp across February and preserve partial periods exactly',()=>{
+  assert.equal(STAKE_POLICY.emptyPool,'treasury');
+  assert.equal(STAKE_POLICY.months,10);
+  assert.equal(STAKE_POLICY.withdrawalLock,false);
+  assert.equal(STAKE_POLICY.founderSeedDisclosureRequired,true);
+  assert.equal(STAKE_POLICY.independentMultisigRequired,true);
+  assert.equal(STAKE_POLICY.automaticDisposition,false);
+  assert.equal(STAKE_POLICY.executable,false);
+  assert.throws(()=>new Pool('stake',start,'unknown'),/Unsupported/);
+  for(const [year,day] of [[2026,28],[2027,29]]){
+    const from=Date.UTC(year,3,30,23,59,17)/1000;
+    const until=Date.UTC(year+1,1,day,23,59,17)/1000;
+    assert.equal(emissionEnd(from),until);
+    const pool=new Pool('stake',from);
+    assert.equal(pool.audit(from).toTreasury,0n);
+    assert.equal(pool.audit(from).treasuryDecision,'none');
+    const first=from+43,last=until-17;
+    pool.setWeight('one',TOKEN,first);
+    // The first and last incomplete periods belong to Treasury. The middle
+    // belongs only to the staker, even after the full principal exit.
+    pool.setWeight('one',0n,last);
+    const principal=pool.position('one',until);
+    assert.equal(principal.weight,0n);
+    assert.equal(principal.claimable,budget('stake',from,first,last));
+    const idle=budget('stake',from,from,first)+budget('stake',from,last,until);
+    const final=pool.audit(until);
+    assert.equal(final.toTreasury,idle);
+    assert.equal(final.treasuryDecision,'pending');
+    assert.equal(final.toBurn,0n);
+    assert.equal(final.roundingReserve,0n);
+    assert.equal(idle+principal.claimable,RESERVES.stake);
+    pool.pay('one',principal.claimable,until+DAY);
+    assert.equal(pool.audit(until+DAY).toTreasury,idle);
+    conserved(pool.audit(until+DAY));
+  }
+});
+
+test('T20 · multi-holder rounding, earned balances and Card reserves never enter Treasury',()=>{
+  const pool=new Pool('stake',start);
+  pool.setWeight('a',TOKEN,start);
+  pool.setWeight('b',2n*TOKEN,start);
+  const exit=start+DAY;
+  pool.setWeight('a',0n,exit);
+  pool.setWeight('b',0n,exit);
+  const paid=pool.position('b',exit).claimable;
+  pool.pay('b',paid,exit+1);
+  const final=pool.audit(end);
+  assert.ok(final.roundingReserve>0n);
+  assert.equal(final.toTreasury,budget('stake',start,exit,end));
+  assert.equal(final.paid,paid);
+  assert.equal(final.claimable,pool.position('a',end).claimable);
+  assert.equal(final.toBurn,0n);
+  assert.equal(final.future,0n);
+  conserved(final);
+  const cards=new Pool('cards',start).audit(end);
+  assert.equal(cards.toBurn,RESERVES.cards);
+  assert.equal(cards.toTreasury,undefined);
 });
