@@ -5,15 +5,15 @@ Start in **Social** or open the composer from a Meme or Earn. Write your full co
 ## Before publishing
 
 1. Select 1–{{publishing.tags}} relevant Meme tags. Correct any suggestion that misses your subject. Try **10X Everything** when no narrower topic fits. Older topics stay open.
-2. Write up to {{publishing.post}} characters for a post or {{publishing.article}} for an article. Include up to {{publishing.images}} images you have the right to use. Describe important details for readers who cannot see them.
+2. Write up to {{publishing.post}} characters for a post or {{publishing.article}} for an article. Include up to {{publishing.images}} images you have the right to use. Add a short description to each image for readers who cannot see it.
 3. Give credit and identify third-party material. Link directly to a permitted social, research, university, government, science or technology source. Never paste private or temporary access links.
 4. Read and accept the [CC0 dedication](/social/cc0/) for your own material. The [safety check](/social/moderation/) happens before publication.
 
-One prerecorded YouTube video can accompany a post. Streams and playlists are excluded. Unsafe or unavailable embeds can be hidden. Only the original contribution on 10X counts for content scoring. A link alone is insufficient.
+One prerecorded YouTube video can accompany a post. Streams and playlists are excluded. Unsafe or unavailable embeds can be hidden. Only the original contribution on 10X counts for content scoring. A link alone is insufficient. Playback is unavailable in the local preview. Use fictional examples only.
 
 ## After publishing
 
-Share the permanent post link or dismiss the prompt. You may publish your own work elsewhere first or later. **Also posted on** links can be added, replaced or removed separately. They may show a connection between your accounts. A link alone does not verify ownership. Sharing, visits and sign-ups earn no points.
+Share the permanent post link or dismiss the prompt. You may publish your own work elsewhere first or later. **Also posted on** links can be added, replaced or removed separately. They may show a connection between your accounts. A link alone does not verify ownership. Sharing, visits and sign-ups earn no points. You can see the local counts on your own post after reopening it. They count events, so a repeat visit can count again.
 
 You can edit content for **{{publishing.editMinutes}} minutes from first publication**. Every edit goes through review. A material edit restarts assessment, submission order, the Card check and the scoring window. Earlier interactions no longer count toward that score. The original editing deadline stays fixed.
 

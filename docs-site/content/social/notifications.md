@@ -6,6 +6,8 @@ Open the inbox in **Social** to return to a response, celebrate a [milestone](/s
 
 The plan supports in-app notices, email and push. Review channel preferences and quiet times. Routine updates may be grouped. Push needs your permission on a supported device. If it is unavailable or you decline, use your in-app history.
 
+**Mark as read** covers the notices on the current page. Choose **Older notices** to catch up on earlier pages.
+
 The preview simulates delivery. It sends no emails or push messages. A missing notification does not extend an individual [claim deadline](/earn/claims/).
 
 ## Check a notice safely
