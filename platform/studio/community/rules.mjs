@@ -136,12 +136,16 @@ export function submission(input){
   const media=input.media??[];
   insist(Array.isArray(media)&&media.length<=cfg.publishing.images&&new Set(media).size===media.length&&
     media.every(id=>typeof id==='string'&&/^[a-f0-9]{64}$/.test(id)),'Choose up to four approved images.');
+  const alt=input.alt??media.map(()=>'');
+  insist(Array.isArray(alt)&&alt.length===media.length&&alt.every(v=>typeof v==='string'&&v.length<=240),
+    'Give each image a description of up to 240 characters.');
   const source=input.source?safeLink(input.source):'';
   const credit=input.credit??'';
   insist(typeof credit==='string'&&credit.length<=240&&(!source||credit.trim()),'Identify the source and rights in 240 characters or fewer.');
-  return {text,tags,article:!!article,media,source,credit,video:video(input.video)};
+  return {text,tags,article:!!article,media,alt,source,credit,video:video(input.video)};
 }
-export function screen({text,credit},duplicate){
+export function screen({text,credit,alt=[]},duplicate){
+  credit=[credit,...alt].join(" ");
   const content=clean(text+' '+credit);
   if(duplicate)return ['correct','This contribution already exists. Add your own take or respond to it.'];
   if(/(.)\1{12}|(\b\w+\b )(?:\2){9}/iu.test(content)||/https?:|www\.|[\u202a-\u202e\u2066-\u2069]/i.test(text+credit))

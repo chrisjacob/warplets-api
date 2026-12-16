@@ -22,7 +22,7 @@ export function readCommunity(db,who,q,now,controls,session){
   const data={now,me,topics,boost:controls.boost!==false,paused:!!controls.paused,posts:[],notices:[],
     unread:self?!!db.prepare('SELECT 1 FROM inbox WHERE person=? AND seen=0 LIMIT 1').get(self):false};
   if(q.page==='earn')return {...data,...prizes(db,who,now,
-    session?.quote&&{...session.quote,id:session.quoteId})};
+    session?.quote&&{...session.quote,id:session.quoteId},q.score)};
   if(q.page==='wallet'){
     if(typeof q.wallet==='string'){
       const id=db.prepare('SELECT id FROM people WHERE wallet=? AND deleted=0').get(q.wallet)?.id;
@@ -32,9 +32,12 @@ export function readCommunity(db,who,q,now,controls,session){
   }
   if(q.page==='inbox'||q.page==='profile'){
     if(!self)return data;
-    data.notices=db.prepare('SELECT id,kind,label,target,at,seen,deliveries FROM inbox WHERE person=? ORDER BY at DESC,id DESC LIMIT 50')
-      .all(self).map(n=>({...n,deliveries:JSON.parse(n.deliveries)}));
-    data.queue=db.prepare(`SELECT id,action,at,reason FROM moderation INDEXED BY moderation_visible WHERE person=? AND action IN ('hold','queued','block','report','correct')
+    const cursor=Number.isSafeInteger(q.notice)&&q.notice>0?q.notice:Number.MAX_SAFE_INTEGER;
+    const inbox=db.prepare('SELECT id,kind,label,target,at,seen,deliveries FROM inbox WHERE person=? AND id<? ORDER BY id DESC LIMIT 51')
+      .all(self,cursor);
+    if(inbox.length>50)data.older=inbox[49].id;
+    data.notices=inbox.slice(0,50).map(n=>({...n,deliveries:JSON.parse(n.deliveries)}));
+    data.queue=db.prepare(`SELECT id,action,at,reason FROM moderation INDEXED BY moderation_visible_v2 WHERE person=? AND action IN ('hold','queued','block','report','correct','reviewed','escalated')
       ORDER BY at DESC LIMIT 20`).all(self);
     data.controls=db.prepare(`SELECT r.kind,p.id,p.name FROM relations r JOIN people p ON p.id=r.other
       WHERE p.deleted=0 AND r.person=? AND r.kind IN ('mute','block') LIMIT 50`).all(self);
@@ -50,14 +53,26 @@ export function readCommunity(db,who,q,now,controls,session){
       likes:p.likes,liked:liked.has(p.id),replies:p.replies,copies:JSON.parse(p.copies),
       score:self===p.person?scoreForAuthor(JSON.parse(p.candidate),now):null};
   }
+  // Indexed time and ID ranges keep even large identical-time batches bounded.
+  function windowed(select,args,limit,field='at',key='id'){
+    const before=Number.isSafeInteger(q.before)&&q.before>0?q.before:now+1;
+    const run=(range,extra,n)=>db.prepare(select+' AND '+range+' ORDER BY '+field+' DESC,'+key+' LIMIT ?').all(...args,...extra,n);
+    const tied=typeof q.after==='string'&&q.after.length<=80?
+      run(field+'=? AND '+key+'>?',[before,q.after],limit):[];
+    const rows=tied.length===limit?tied:tied.concat(run(field+'<?',[before],limit-tied.length));
+    if(rows.length===limit){data.before=rows.at(-1).at;data.after=rows.at(-1).id;}
+    return rows;
+  }
   if(q.post){
     const p=postById(db,q.post);
     if(!p)return data;
     const source=p.parent&&postById(db,p.parent);
-    const replies=db.prepare('SELECT * FROM posts WHERE parent=? AND removed=0 ORDER BY at DESC,id LIMIT 32').all(p.id);
+    const replies=windowed('SELECT * FROM posts WHERE parent=? AND removed=0',[p.id],32);
     prepare([p,source,...replies].filter(Boolean));
     if(!visible(p,true))return data;
     data.post=present(p);
+    if(self===p.person)data.referrals=db.prepare('SELECT shares,visits,joins FROM attribution WHERE post=?').get(p.id)
+      ??{shares:0,visits:0,joins:0};
     if(visible(source,true))data.parent=present(source);
     data.posts=replies.filter(row=>visible(row)).map(present);
     return data;
@@ -66,14 +81,12 @@ export function readCommunity(db,who,q,now,controls,session){
   const tag=q.tag;
   if(tag)insist(Object.hasOwn(topics,tag),'Choose an existing topic.');
   const creator=q.page==='profile'?self:q.creator;
-  const before=Number.isSafeInteger(q.before)&&q.before>0?q.before:now+1;
   let rows;
   if(creator){
-    rows=db.prepare('SELECT * FROM posts WHERE person=? AND removed=0 AND at<? ORDER BY at DESC,id LIMIT 40').all(creator,before);
+    rows=windowed('SELECT * FROM posts WHERE person=? AND removed=0',[creator],40);
   }else if(tag){
-    rows=db.prepare(`SELECT p.* FROM topics t JOIN posts p ON t.post=p.id
-      WHERE t.tag=? AND t.at<? ORDER BY t.at DESC,t.post LIMIT 40`).all(tag,before);
-  }else rows=db.prepare('SELECT * FROM posts WHERE removed=0 AND at<? ORDER BY at DESC,id LIMIT 40').all(before);
+    rows=windowed('SELECT p.* FROM topics t JOIN posts p ON t.post=p.id WHERE t.tag=?',[tag],40,'t.at','t.post');
+  }else rows=windowed('SELECT * FROM posts WHERE removed=0',[],40);
   prepare(rows,creator);
   if(creator){
     data.creator=creators.get(creator);
@@ -88,6 +101,5 @@ export function readCommunity(db,who,q,now,controls,session){
       weight:creators.get(p.person).discovery.weight})),40);
   }
   data.posts=posts.slice(0,q.page==='home'?3:40).map(present);
-  if(rows.length===40)data.before=rows.at(-1).at;
   return data;
 }

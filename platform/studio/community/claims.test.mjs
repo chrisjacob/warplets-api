@@ -42,7 +42,11 @@ test('T16 · 14 weeks, 140 lines, rotating mints and missing accounts survive in
   const q = quote(ledger, request);
   assert.equal(Object.keys(q.totals).length, 23);
   assert.equal(q.accountFunding, '44000000');
-  assert.equal(q.networkFee, String(q.batches.length * 5000));
+  // Every week has ten distinct mints, so each week needs an internal
+  // boundary at a six-mint limit. In expiry order that is at least 15 batches.
+  assert.equal(q.batches.length,15);
+  assert.equal(q.networkFee,'75000');
+  assert.deepEqual(quote(ledger,{...request,ids:ids(ledger)}),q);
   const lines = q.batches.flatMap(b => b.lines);
   assert.equal(lines.length, 140);
   assert.equal(new Set(lines.map(l => l.id)).size, 140);
@@ -220,4 +224,55 @@ test('T17 · deadline race waits for definitive confirmation before expiry and n
     assert.deepEqual(rows.map(t => t.treasury), result === 'confirmed' ? ['0', '0'] : ['700', '1050']);
     assert.throws(() => startBatch(ledger, q, 0, proof(deadline - 1)), /unavailable/);
   }
+});
+
+test('T16 · independent token groups still require approval in the reviewed order', () => {
+  const ledger = seed();
+  const split = quote(ledger, {maxLines:1,maxTokens:1});
+  assert.throws(()=>startBatch(ledger,split,1,proof()), /order|changed/);
+  const first = startBatch(ledger,split,0,proof());
+  const separate = quote(ledger,{wallet:'another',ids:[ledger.awards[1].id]});
+  assert.throws(()=>startBatch(ledger,separate,0,proof(at,{wallet:'another'})),/pending/);
+  finishBatch(ledger,first.id,'failed',at+1000);
+  assert.throws(()=>startBatch(ledger,split,1,proof(at+1001)),/order|changed/);
+  const revised = quote(ledger,{maxLines:1,maxTokens:1,now:at+1002});
+  const again = startBatch(ledger,revised,0,proof(at+1003));
+  finishBatch(ledger,again.id,'confirmed',at+1010);
+  assert.throws(()=>startBatch(ledger,revised,1,proof(at+1004)),/order|changed/);
+  const final = startBatch(ledger,revised,1,proof(at+1011));
+  assert.equal(finishBatch(ledger,final.id,'confirmed',at+1012),true);
+  assert.deepEqual(auditLedger(restore(ledger)).map(t=>t.claimed),['700','1050']);
+});
+
+test('T17 · an earlier expiry checkpoint cannot overtake a failed pending claim', () => {
+  const ledger = seed();
+  const q = quote(ledger,{now:deadline-1,ids:[ledger.awards[0].id]});
+  const attempt = startBatch(ledger,q,0,proof(deadline-1));
+  finishBatch(ledger,attempt.id,'failed',deadline+hour);
+  assert.equal(expireAwards(ledger,deadline),1);
+  assert.deepEqual(ledger.treasury.map(t=>t.token),['B']);
+  assert.equal(expireAwards(ledger,deadline+hour),1);
+  assert.deepEqual(ledger.treasury.map(t=>[t.token,t.at]),[['B',deadline],['A',deadline+hour]]);
+  assert.deepEqual(auditLedger(restore(ledger)).map(t=>t.treasury),['700','1050']);
+});
+
+test('T17 · an incident may extend a pending line but its principal and owner stay bound', () => {
+  const ledger = seed();
+  const attempt = startBatch(ledger,quote(ledger),0,proof());
+  reportOutage(ledger,outage('during',at+100,at+hour+100));
+  for (const patch of [{creatorId:'other'}, {settlement:'other'}, {week:monday+WEEK},
+    {originalDeadline:deadline+1}, {revision:99}, {id:ledger.awards[1].id}]) {
+    const altered = restore(ledger);
+    Object.assign(altered.awards[0],patch);
+    assert.throws(()=>finishBatch(altered,attempt.id,'confirmed',at+2*hour),/together|record/);
+    assert.ok(altered.awards.every(a=>a.status==='pending'));
+  }
+  const shrunk = restore(ledger);
+  shrunk.attempts[0].batch.ids.pop();
+  shrunk.attempts[0].batch.lines.pop();
+  assert.throws(()=>finishBatch(shrunk,attempt.id,'confirmed',at+2*hour),/together/);
+  assert.ok(shrunk.awards.every(a=>a.status==='pending'));
+  finishBatch(ledger,attempt.id,'confirmed',at+2*hour);
+  assert.equal(ledger.awards[0].deadline,deadline+hour);
+  assert.deepEqual(auditLedger(restore(ledger)).map(t=>t.claimed),['700','1050']);
 });

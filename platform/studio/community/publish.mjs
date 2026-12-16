@@ -105,7 +105,7 @@ export function publish(db,person,b,now,controls={}){
       db.prepare('SELECT count(*) AS n FROM (SELECT 1 FROM moderation WHERE at>=? LIMIT 201)').get(now-60000).n>=200)){
     action='queued';reason='Local assessment paused. Your submission is saved for later review.';
   }
-  const receipt=moderate(db,person.id,now,action,reason,action==='queued'||action==='hold'?record:{hash:digest(record)});
+  const receipt=moderate(db,person.id,now,action,reason,action==='approve'?{hash:digest(record)}:record);
   if(action!=='approve')return {action,reason,receipt};
   const ai=evaluate(native);
   const stamp=ai.relevance+ai.originality+ai.value>=cfg.earn.quality?snapshot(db,person,now,candidateId):
@@ -130,15 +130,45 @@ export function publish(db,person,b,now,controls={}){
     .run(person.id,candidateId,start(now));
   if(old&&start(old.at)!==start(now))refresh(db,person.id,old.at,now);
   refresh(db,person.id,now,now);
-  const before=JSON.parse(person.stats),stats=streak(before,now,true);
+  const before=JSON.parse(person.stats);
+  // A material edit can move the only qualifying post of the previous day.
+  // Restore its pre-grant snapshot when no other contribution supports it.
+  const changedDay=!!old&&start(old.at)!==start(now);
+  let state=before;
+  const anchor=before.last===start(old?.at)?before.dayOrigin:before.previousOrigin;
+  const moved=changedDay&&anchor&&anchor.for===start(old.at)&&
+    !db.prepare('SELECT 1 FROM slots WHERE person=? AND day=? LIMIT 1').get(person.id,start(old.at));
+  if(moved){
+    const {for:day,...fields}=anchor;
+    state={...before,...fields,previousOrigin:null,dayOrigin:null};
+    const undo=db.prepare("UPDATE community_counts SET total=max(0,total-1) WHERE day=? AND metric=? AND segment='all'");
+    undo.run(day,'publishedCreator');
+    undo.run(day,fields.days?'returnCreator':'firstCreator');
+    if(!fields.days&&before.last===start(now)){
+      undo.run(start(now),'returnCreator');counter(db,now,'firstCreator');
+    }
+  }
+  const stats=streak(state,now,true);
+  if(state.last!==stats.last){
+    // At most two UTC days can intersect a single 15-minute edit window.
+    const {last,days,bank,month,streak:count,longest,badges,penalty}=state;
+    stats.previousOrigin=state.dayOrigin??null;
+    stats.dayOrigin={for:stats.last,last,days,bank,month,streak:count,longest,badges,penalty};
+  }
   if(!old){
     stats.quality+=candidate.meaningful?1:0;
+    // Trial standing curve: one constructive response day at most. Separate
+    // from raw engagement, priced holdings and the protected-day balance.
+    if(parent&&candidate.meaningful&&parent.person!==person.id&&stats.contributed!==start(now)){
+      stats.standing=Math.min(15,stats.standing+1);
+      stats.contributed=start(now);
+    }
     counter(db,now,'published',native.tags.includes('nova')?(native.tags.length>1?'mixed':'new'):'historical');
     if(native.tags.length>1)counter(db,now,'crossover');
   }
-  if(before.days!==stats.days){
+  if(before.last!==stats.last){
     counter(db,now,'publishedCreator');
-    counter(db,now,before.days?'returnCreator':'firstCreator');
+    counter(db,now,state.days?'returnCreator':'firstCreator');
   }
   db.prepare('UPDATE people SET stats=? WHERE id=?').run(JSON.stringify(stats),person.id);
   for(const n of stats.badges)if(!before.badges.includes(n))

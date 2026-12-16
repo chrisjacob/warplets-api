@@ -32,7 +32,7 @@ function setup(t,file,controls={}){
     const me=name&&login();
     return {me,login,send,link,write};
   }
-  return {db:service.db,client,advance:n=>now+=n};
+  return {db:service.db,http:service.http,client,advance:n=>now+=n};
 }
 test('T01–04 public post, free provider fixtures, stable history and one cross-topic result',t=>{
   const root=mkdtempSync(join(tmpdir(),'10x-community-test-'));
@@ -158,4 +158,169 @@ test('T16–17 personal rehearsal, pending batch and post-recovery proof',t=>{
   assert.ok(!a.send('read').me);
   assert.equal(b.send('resolve',{batch:pending.attempt},q).awards.find(x=>x.id===pending.id).status,'claimed');
   assert.deepEqual(client('Other').send('read',{},q).awards,[]);
+});
+
+test('T02–05 media stays private until publication, strips source bytes, and withdraws with its post',async t=>{
+  const {http,client}=setup(t);
+  const a=client('Picture'),b=client('Other');
+  const origin='http://127.0.0.1:4198';
+  const request=(path,init)=>{
+    const url=new URL('/api/studio/community'+path,origin);
+    return http(new Request(url,init),url);
+  };
+  for(const from of ['https://untrusted.invalid',origin]){
+    const response=await request('',{method:'POST',headers:{'content-type':'application/json',origin:from},
+      body:JSON.stringify({kind:'read'})});
+    assert.equal(response.status,from===origin?200:403);
+  }
+  const width=320,height=160;
+  const data=Buffer.alloc(width*height*3,142).toString('base64');
+  let image;
+  for(let i=0;i*28000<data.length;i++){
+    const result=a.send('pixels',{width,height,index:i,chunk:data.slice(i*28000,(i+1)*28000)});
+    image=result.image;
+  }
+  const path='/image/'+image;
+  assert.equal((await request(path)).status,404);
+  assert.throws(()=>b.write('Reflected light on a test card.',{media:[image]}),/own media/);
+  const alt=['A grey test card'];
+  assert.equal(a.write('Light and shade',{media:[image],alt:['presale is live']}).action,'block');
+  const {id}=a.write('A test of how grey looks under different lights.',{media:[image],alt});
+  const response=await request(path);
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('x-content-type-options'),'nosniff');
+  assert.equal(Buffer.from(await response.arrayBuffer()).subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+  assert.deepEqual(b.send('read',{}, {post:id}).post.alt,alt);
+  a.send('remove',{id});
+  assert.equal((await request(path)).status,404);
+});
+
+test('T02–05 full Unicode articles reassemble only for the original session and within the time limit',t=>{
+  const {client,advance}=setup(t);
+  const a=client('Author'),b=client('Author');
+  const text='🌎星🌙海'.repeat(2500);
+  const upload='00000000-0000-0000-0000-000000000000';
+  const chunk=(index)=>a.send('textPart',{index,upload,part:text.slice(index*4000,(index+1)*4000)});
+  chunk(0);
+  assert.throws(()=>b.write('',{upload,parts:1,article:true}),/article/);
+  assert.throws(()=>chunk(2),/Restart/);
+  advance(120001);assert.throws(()=>chunk(1),/Restart/);
+  for(let i=0;i<4;i++)chunk(i);
+  const {id,me}=a.write('',{upload,parts:4,article:true});
+  assert.equal(me.used,1);
+  assert.equal(b.send('read',{}, {post:id}).post.text,text);
+  assert.throws(()=>a.write('',{upload,parts:4,article:true}),/article/);
+  assert.throws(()=>b.write(text+'!',{article:true}),/10000/);
+});
+
+test('T06–08 an edit after another January post rolls back December and restores the single January grant',t=>{
+  const {client,advance,db}=setup(t);
+  advance(Date.UTC(2026,11,31,23,58)-sunday);
+  const a=client('Calendar');
+  const {id}=a.write('A final glimpse of the old year.');
+  advance(180000);
+  const later=a.write('The first stroke of the clock welcomes another year.');
+  assert.equal(later.me.streak,2);
+  advance(60000);
+  const {me}=a.write('The old year drifts away over the horizon.',{edit:id,revision:1});
+  assert.equal(me.used,2);assert.equal(me.streak,1);assert.deepEqual(me.bank,['2027-01']);
+  const stats=JSON.parse(db.prepare('SELECT stats FROM people WHERE id=?').get(me.id).stats);
+  assert.equal(stats.longest,1);assert.equal(stats.days,1);
+});
+
+test('T02, T11, T17 durable recovery invalidates another process and reproof preserves the original cooldown',t=>{
+  const root=mkdtempSync(join(tmpdir(),'tenx-session-test-'));
+  const file=join(root,'community.sqlite');
+  const one=setup(t,file),two=setup(t,file);
+  const a=one.client('Daylight');
+  const first=a.link('Aurora');
+  two.advance(1);
+  const second=two.client('Daylight','email',true);
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  assert.ok(!a.send('read').me);
+  assert.throws(()=>a.write('Old permission'),/profile/);
+  two.advance(6*DAY);
+  second.send('read');const again=two.client('Daylight');
+  const renewed=again.link('Aurora');
+  assert.equal(first.walletChanged,renewed.walletChanged);
+  assert.throws(()=>again.link('Eclipse'),/seven days/);
+  two.advance(DAY);
+  assert.equal(two.client('Daylight').link('Eclipse').wallet,'Eclipse');
+});
+
+test('T01, T04, T12 sharing counts stay private and never enter the score',t=>{
+  const {client}=setup(t);
+  const a=client('Artist');
+  const {id}=a.write('An imaginative walk through a garden in orbit.');
+  const post=()=>a.send('read',{}, {post:id});
+  const initial=post().post.score;
+  a.send('share',{id});
+  for(let i=0;i<2;i++){
+    const guest=client();
+    guest.send('referredVisit',{id});
+    const {challenge}=guest.send('challenge',{name:'Stargazer',provider:'google'});
+    guest.send('verify',{challenge:challenge.id,pin:challenge.pin,referred:id});
+    assert.equal(guest.send('read',{}, {post:id}).referrals,undefined);
+  }
+  assert.deepEqual({...post().referrals},{shares:1,visits:2,joins:1});
+  assert.deepEqual(post().post.score,initial);
+});
+
+test('T05 and T21 both follow directions clear, factual review and paged notices are author-bound',t=>{
+  const {client,db}=setup(t);
+  const a=client('North'),b=client('South');
+  for(const [x,y] of [[a,b],[b,a]])x.send('follow',{id:y.me.id,active:true});
+  for(const active of [true,false])a.send('block',{id:b.me.id,active});
+  for(const [x,y] of [[a,b],[b,a]])assert.equal(x.send('read',{}, {creator:y.me.id}).creator.following,false);
+  const id=a.write('Presale is live').receipt;
+  assert.throws(()=>b.send('recheck',{id}),/decision/);
+  assert.equal(a.send('recheck',{id},{page:'profile'}).queue[0].action,'hold');
+  assert.throws(()=>a.send('recheck',{id}),/decision/);
+  const insert=db.prepare('INSERT INTO inbox(person,kind,target,label,at,deliveries,receipt) VALUES(?,?,?,?,?,?,?)');
+  for(let i=0;i<51;i++)insert.run(a.me.id,'security','/social/profile','Review',sunday,'{}','test-'+i);
+  const q={page:'inbox'};
+  const first=a.send('read',{},q);
+  const ids=first.notices.map(n=>n.id);
+  b.send('seen',{ids},q);
+  assert.equal(a.send('read',{},q).notices.filter(n=>n.seen).length,0);
+  const other=a.send('seen',{ids},{...q,notice:first.older});
+  assert.equal(other.notices.length,1);assert.ok(other.unread);
+  assert.equal(a.send('seen',{ids:[other.notices[0].id]},q).unread,false);
+});
+
+test('T01 distinct posts and responses at an identical time survive page breaks',t=>{
+  const {client}=setup(t);
+  const viewer=client(),created=[];
+  for(let i=0;i<14;i++){
+    const a=client('Reader'+i);
+    for(let j=0;j<3;j++){
+      created.push(a.write('Idea number '+(i*3+j)+' for the lunar relay tonight.',{parent:'lunar-relay'}).id);
+    }
+  }
+  for(const q of [{post:'lunar-relay'},{tag:'pico',feed:'latest'},{feed:'latest'}]){
+    const page=viewer.send('read',{},q);
+    assert.ok(page.before&&page.after);
+    const next=viewer.send('read',{}, {...q,before:page.before,after:page.after});
+    const unique=page.posts.concat(next.posts).map(p=>p.id);
+    assert.equal(unique.length,new Set(unique).size);
+    assert.ok(created.every(id=>unique.includes(id)));
+  }
+});
+
+test('T01 old private scores resolve directly without exposing another author or scrolling through history',t=>{
+  const {client,db}=setup(t);
+  const a=client('Writer');
+  const {id}=a.write('An early observation from an improvised telescope.');
+  const row=db.prepare('SELECT * FROM posts WHERE id=?').get(id);
+  const revision=db.prepare('SELECT * FROM revisions WHERE post=?').get(id);
+  for(let i=0;i<71;i++){
+    const key='example-'+i;
+    for(const [table,data] of [['posts',{...row,id:key,at:row.at+i+1}],['revisions',{...revision,post:key}]]){
+      db.prepare('INSERT INTO '+table+' VALUES('+Object.values(data).map(()=>'?').join(',')+')').run(...Object.values(data));
+    }
+  }
+  const q={page:'earn',score:id};
+  assert.equal(a.send('read',{}, {page:'earn'}).mine.length,70);
+  assert.equal(a.send('read',{},q).mine.at(-1).id,id);
+  assert.deepEqual(client('Viewer').send('read',{},q).mine,[]);
 });

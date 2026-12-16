@@ -45,14 +45,17 @@ export function challenges(){
       if(proof.wallet){
         insist(b.approved===true,'Review the public association.');
         const next=proof.name;
-        insist(!person.linked||person.wallet===next||now>=person.linked+cfg.walletCooldownDays*DAY,'Wait seven days before replacing this wallet.');
+        const stats=JSON.parse(person.stats);
+        const changedAt=stats.walletChanged??person.linked;
+        insist(!changedAt||person.wallet===next||now>=changedAt+cfg.walletCooldownDays*DAY,'Wait seven days before replacing this wallet.');
         insist(!db.prepare('SELECT 1 FROM people WHERE wallet=? AND id<>?').get(next,person.id),'This wallet is already linked.');
         const assigned=usage(db,'wallet:'+next,now);
         insist(!assigned||assigned===person.id,'This wallet has already benefited another creator this week.');
-        db.prepare('UPDATE people SET wallet=?,linked=? WHERE id=?').run(next,now,person.id);
+        stats.walletChanged=person.wallet===next?changedAt:now;
+        db.prepare('UPDATE people SET wallet=?,linked=?,stats=? WHERE id=?').run(next,now,JSON.stringify(stats),person.id);
         db.prepare('INSERT INTO proof_history VALUES(?,?,?,?)').run(person.id,next,now,digest([proof.id,proof.message]));
         notify(db,person.id,'security','/social/profile','Sample wallet verified. Check your public details.',now,proof.id);
-        return person.id;
+        return {id:person.id,created:false};
       }
       const existing=db.prepare('SELECT * FROM people WHERE name=?').get(proof.name);
       insist(!proof.recovery||existing,'Recovery requires an existing profile.');
@@ -63,7 +66,7 @@ export function challenges(){
         notify(db,id,'security','/social/profile','Account recovered. Verify wallet control again before claiming.',now,proof.id);
       }
       counter(db,now,existing?'login':'registration');
-      return id;
+      return {id,created:!existing};
     }
   };
 }
@@ -153,5 +156,5 @@ export function profile(db,person,now,self=false,boost=true){
   if(!self)return result;
   const used=db.prepare('SELECT count(*) AS n FROM slots WHERE person=? AND day=?').get(person.id,start(now)).n;
   return {...result,...h,limit,breakdown,penalty,used,bank:stats.bank,settings:JSON.parse(person.settings),
-    social:stats.social,linked:person.linked,recovered:person.recovered};
+    social:stats.social,walletChanged:stats.walletChanged??person.linked,linked:person.linked,recovered:person.recovered};
 }

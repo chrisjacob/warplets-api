@@ -70,4 +70,10 @@ CREATE INDEX IF NOT EXISTS meaningful_replies
   ON posts(parent,coalesce(json_extract(candidate,'$.parentRevision'),1),at,id)
   WHERE removed=0 AND parent IS NOT NULL AND json_extract(candidate,'$.meaningful')=1;
 CREATE INDEX IF NOT EXISTS inbox_unread ON inbox(person,seen);
-CREATE INDEX IF NOT EXISTS moderation_visible ON moderation(person,at DESC) WHERE action IN ('hold','queued','block','report','correct');
+CREATE INDEX IF NOT EXISTS moderation_visible_v2 ON moderation(person,at DESC) WHERE action IN ('hold','queued','block','report','correct','reviewed','escalated');
+
+CREATE TABLE IF NOT EXISTS attribution(
+  post TEXT PRIMARY KEY, shares INTEGER DEFAULT 0, visits INTEGER DEFAULT 0, joins INTEGER DEFAULT 0
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS inbox_page ON inbox(person,id DESC);

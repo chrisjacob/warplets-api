@@ -131,8 +131,45 @@ function claimable(line, creatorId, wallet, now, ledger) {
     'Claims temporarily unavailable');
 }
 
-// Trial cost and fit inputs, not chain measurements. Preserve deadline order
-// and take the longest prefix that fits both constraints for each transaction.
+const expiryOrder = (a, b) => a.deadline - b.deadline || order(a.token, b.token) || order(a.id, b.id);
+
+// Preserve strict deadline priority. At an equal deadline, first reuse mints
+// from the open batch and leave overlaps with the next group towards the end.
+// Compare against the original sorted prefixes and only change a split if it
+// reduces the number of approvals. The quote still uses canonical order within
+// each batch, so individual batches and historical approvals replay in isolation.
+function pack(rows, maxLines, maxTokens, groupMints) {
+  const groups = [];
+  for (const line of rows) {
+    if (!groups.length || groups.at(-1)[0].deadline !== line.deadline) groups.push([]);
+    groups.at(-1).push(line);
+  }
+  const parts = [];
+  let lines = [];
+  let tokens = new Set();
+  function complete() {
+    parts.push(lines);
+    lines = [];
+    tokens = new Set();
+  }
+  for (const [i, group] of groups.entries()) {
+    if (groupMints) {
+      const next = new Set(groups[i + 1]?.map(line => line.token));
+      const priority = line => tokens.has(line.token) ? 0 : next.has(line.token) ? 2 : 1;
+      group.sort((a, b) => priority(a) - priority(b));
+    }
+    for (const line of group) {
+      if (tokens.size === maxTokens && !tokens.has(line.token)) complete();
+      lines.push(line);
+      tokens.add(line.token);
+      if (lines.length === maxLines) complete();
+    }
+  }
+  if (lines.length) parts.push(lines);
+  return parts;
+}
+
+// Trial cost and fit inputs, not chain measurements.
 export function quoteClaims(ledger, {
   creatorId, wallet, ids, now, maxLines = 12, maxTokens = 6,
   networkFee = '5000', accountFunding = '2000000', existingAccounts = []
@@ -151,20 +188,16 @@ export function quoteClaims(ledger, {
     check(line, 'Unknown award');
     claimable(line, creatorId, wallet, now, ledger);
     return copy(line);
-  }).sort((a, b) => a.deadline - b.deadline || order(a.token, b.token) || order(a.id, b.id));
+  }).sort(expiryOrder);
 
   const available = new Set([...ledger.accounts, ...existingAccounts.map(t => account(wallet, t))]);
   const batches = [];
-  for (let start = 0; start < selected.length;) {
-    const tokens = new Set();
-    const lines = [];
-    while (start < selected.length && lines.length < maxLines) {
-      const line = selected[start];
-      if (tokens.size === maxTokens && !tokens.has(line.token)) break;
-      tokens.add(line.token);
-      lines.push(line);
-      start++;
-    }
+  const sorted = pack(selected, maxLines, maxTokens, false);
+  const grouped = sorted.length > 2 ? pack(selected, maxLines, maxTokens, true) : sorted;
+  const parts = grouped.length < sorted.length ? grouped : sorted;
+  for (const lines of parts) {
+    lines.sort(expiryOrder);
+    const tokens = new Set(lines.map(line => line.token));
     const newAccounts = [...tokens].filter(token => !available.has(account(wallet, token)));
     for (const token of newAccounts) available.add(account(wallet, token));
     batches.push({
@@ -196,8 +229,19 @@ export function startBatch(ledger, quote, index, {
   check(time(verifiedAt) && verifiedAt <= now && now - verifiedAt < 300000
     && (recoveredAt == null || (time(recoveredAt) && verifiedAt > recoveredAt && quote.quotedAt >= recoveredAt)),
     'Verify fresh payout authority after recovery');
-  check(!ledger.attempts.some(a => a.wallet === wallet && a.status === 'pending'),
+  check(!ledger.attempts.some(a => (a.creatorId === creatorId || a.wallet === wallet) && a.status === 'pending'),
     'Reconcile the pending batch first');
+  // Equally priced, disjoint mints could otherwise bypass the order shown
+  // during review. A different subset needs its own quote and approval.
+  if (index > 0) {
+    const confirmed = new Map(ledger.attempts.filter(a =>
+      a.creatorId === creatorId && a.wallet === wallet && a.quotedAt === quote.quotedAt &&
+      a.status === 'confirmed' && a.finishedAt <= now).map(a => [a.batch.ids[0], a.batch]));
+    for (let i = 0; i < index; i++) {
+      const earlier = quote.batches[i];
+      check(equal(confirmed.get(earlier.ids[0]), earlier), 'Batch order changed, review again');
+    }
+  }
   const batch = quote.batches[index];
   const current = quoteClaims(ledger, { creatorId, wallet, now, ids: batch.ids, ...quote.pricing });
   check(current.batches.length === 1 && equal(current.batches[0], batch), 'Batch changed, review again');
@@ -230,9 +274,19 @@ export function finishBatch(ledger, id, outcome, now) {
     return false;
   }
   const records = attempt.batch.ids.map(key => present(ledger.awards, key));
-  check(records.every((a, i) => a.status === 'pending' && a.attempt === id
-    && a.wallet === attempt.wallet && a.token === attempt.batch.lines[i].token
-    && a.units === attempt.batch.lines[i].units), 'Reconcile every pending award together');
+  check(records.length > 0 && records.length === attempt.batch.lines.length
+    && new Set(attempt.batch.ids).size === records.length
+    && ledger.awards.filter(line => line.attempt === id).length === records.length,
+    'Reconcile every pending award together');
+  check(records.every((line, i) => {
+    const approved = attempt.batch.lines[i];
+    // A verified outage may have arrived after the approval. Recompute
+    // those fields only, keeping the entire original award identity fixed.
+    return approved && approved.creatorId === attempt.creatorId && equal(line, {
+      ...approved, ...adjustment(approved, ledger.outages), status: 'pending',
+      wallet: attempt.wallet, attempt: id, revision: approved.revision + 1
+    });
+  }), 'Reconcile every pending award together');
   const success = outcome === 'confirmed';
   for (const line of records) line.status = success ? 'claimed' : 'unclaimed';
   if (success) {
@@ -248,7 +302,9 @@ export function finishBatch(ledger, id, outcome, now) {
 export function expireAwards(ledger, now) {
   local(ledger);
   check(time(now), 'Invalid expiry time');
-  const expired = ledger.awards.filter(a => a.status === 'unclaimed' && a.deadline <= now);
+  const failures = new Map(ledger.attempts.filter(a => a.status === 'failed').map(a => [a.id, a.finishedAt]));
+  const expired = ledger.awards.filter(a => a.status === 'unclaimed' && a.deadline <= now
+    && (!a.attempt || failures.get(a.attempt) <= now));
   for (const line of expired) {
     line.status = 'expired';
     ledger.treasury.push({ awardId: line.id, at: now, token: line.token, units: line.units });

@@ -20,13 +20,34 @@ export function transaction(db,fn){
 function action(db,who,b,now,controls,session){
   const id=who.id;
   switch(b.kind){
+    case 'textPart':{
+      insist(typeof b.part==='string'&&b.part.length>0&&b.part.length<=4000&&Number.isInteger(b.index)&&
+        typeof b.upload==='string'&&/^[0-9a-f-]{36}$/.test(b.upload),'Check article text.');
+      if(b.index===0)session.article={id:b.upload,text:'',next:0,until:now+120000};
+      const draft=session.article;
+      insist(draft?.id===b.upload&&draft.next===b.index&&draft.until>now&&b.index<6,'Restart this article upload.');
+      draft.next++;draft.text+=b.part;
+      return {part:b.index};
+    }
     case 'publish': {
+      if(b.upload){
+        const draft=session.article;
+        insist(draft?.id===b.upload&&draft.next===b.parts&&draft.until>now,'Recheck the saved article.');
+        b.text=draft.text;session.article=null;
+      }
       insist(!Object.hasOwn(b,'seedId'),'Use a generated ID.');
       const result=publish(db,who,b,now,controls);
       if(result.action==='approve'&&b.retry){
         db.prepare("UPDATE moderation SET action='retried' WHERE id=? AND person=? AND action='queued'").run(b.retry,id);
       }
       return result;
+    }
+    case 'recheck':{
+      const row=db.prepare("SELECT payload FROM moderation WHERE id=? AND person=? AND action IN ('block','correct')").get(b.id,id);
+      insist(row&&JSON.parse(row.payload).text,'Only an original moderation decision can be checked.');
+      db.prepare("UPDATE moderation SET action='hold',reason=? WHERE id=?")
+        .run('Factual review requested. Publication is still on hold.',b.id);
+      break;
     }
     case 'queued': {
       const record=db.prepare("SELECT payload FROM moderation WHERE id=? AND person=? AND action='queued'").get(b.id,id);
@@ -44,7 +65,10 @@ function action(db,who,b,now,controls,session){
       if(b.active){
         const result=db.prepare('INSERT OR IGNORE INTO relations VALUES(?,?,?)').run(id,b.id,b.kind);
         if(result.changes&&b.kind==='follow')counter(db,now,'follow');
-        if(b.kind==='block')db.prepare("DELETE FROM relations WHERE person=? AND kind='follow' AND other=?").run(id,b.id);
+        if(b.kind==='block'){
+          const unfollow=db.prepare("DELETE FROM relations WHERE person=? AND kind='follow' AND other=?");
+          unfollow.run(id,b.id);unfollow.run(b.id,id);
+        }
       }else db.prepare('DELETE FROM relations WHERE person=? AND kind=? AND other=?').run(id,b.kind,b.id);
       break;
     }
@@ -54,9 +78,13 @@ function action(db,who,b,now,controls,session){
       const receipt=moderate(db,id,now,'report',b.reason,{post:p.id,revision:p.revision});
       return {receipt};
     }
-    case 'seen':
-      db.prepare('UPDATE inbox SET seen=1 WHERE person=? AND seen=0 AND id IN (SELECT id FROM inbox WHERE person=? ORDER BY at DESC,id DESC LIMIT 50)').run(id,id);
+    case 'seen':{
+      // Acknowledge the displayed page only. Never mark a newer security notice by accident.
+      const ids=b.ids;
+      insist(Array.isArray(ids)&&ids.length>0&&ids.length<=50&&ids.every(Number.isSafeInteger),'Choose the visible notices.');
+      db.prepare('UPDATE inbox SET seen=1 WHERE person=? AND seen=0 AND id IN ('+ids.map(()=>'?').join(',')+')').run(id,...ids);
       break;
+    }
     case 'preferences':db.prepare('UPDATE people SET settings=? WHERE id=?').run(JSON.stringify(preferences(b.settings)),id);break;
     case 'socialProof':{
       insist(b.consent===true,'Review this separate social identity proof.');
@@ -116,7 +144,8 @@ export function community(file=':memory:',now=Date.now,controls={}){
   const sessions=new Map(),proofs=challenges();
   function handle(token,b,t=now()){
     const session=sessions.get(token);
-    const who=session&&session.until>t?identity(db,session.id):null;
+    const account=session&&session.until>t?identity(db,session.id):null;
+    const who=account&&account.recovered===session.recovered?account:null;
     const q=b.context??{};
     let next=token,output={},actor=who;
     const run=()=>{
@@ -125,19 +154,26 @@ export function community(file=':memory:',now=Date.now,controls={}){
         if(['challenge','challengeWallet'].includes(b.kind)){
           output={challenge:proofs.ask(who,b,t)};
         }else if(b.kind==='verify'){
-          const id=proofs.verify(db,who,b,t);
+          const {id,created}=proofs.verify(db,who,b,t);
           if(!who){
             for(const [key,old] of sessions)if(old.until<=t)sessions.delete(key);
             insist(sessions.size<512,'Local sessions full. Sign out of unused sessions.');
             actor=identity(db,id);
             if(actor.recovered===t)for(const [key,old] of sessions)if(old.id===id)sessions.delete(key);
-            next=randomUUID();sessions.set(next,{id,key:randomUUID(),until:t+DAY});
-            if(b.referred===true&&actor&&JSON.parse(actor.stats).joined===t)counter(db,t,'referredJoin');
+            next=randomUUID();sessions.set(next,{id,key:randomUUID(),until:t+DAY,recovered:actor.recovered});
+            if(typeof b.referred==='string'&&created&&postById(db,b.referred)){
+              const result=db.prepare('UPDATE attribution SET joins=joins+1 WHERE post=? AND visits>joins').run(b.referred);
+              if(result.changes)counter(db,t,'referredJoin');
+            }
           }else {session.quote=null;actor=identity(db,id);}
         }else if(b.kind==='logout'){
           sessions.delete(token);actor=null;next='';
         }else if(b.kind==='share'||b.kind==='referredVisit'){
-          insist(postById(db,b.id),'Post unavailable.');counter(db,t,b.kind);
+          insist(postById(db,b.id),'Post unavailable.');
+          counter(db,t,b.kind);
+          const sharing=b.kind==='share';
+          db.prepare('INSERT INTO attribution(post,shares,visits) VALUES(?,?,?) ON CONFLICT(post) DO UPDATE SET shares=shares+excluded.shares,visits=visits+excluded.visits')
+            .run(b.id,sharing?1:0,sharing?0:1);
         }else{
           insist(who,'Create a free profile to continue.');
           output=action(db,who,b,t,controls,session);
@@ -145,11 +181,11 @@ export function community(file=':memory:',now=Date.now,controls={}){
           if(!actor){sessions.delete(token);next='';}
         }
       }
-      if(['view','share','referredVisit','pixels'].includes(b.kind))
+      if(['view','share','referredVisit','pixels','textPart'].includes(b.kind))
         return {token:next,data:{compact:true,revisionKey:sessions.get(next)?.key??null,...output}};
       const latest=sessions.get(next);
       const data=readCommunity(db,actor,q,t,controls,latest);
-      return {token:next,data:{...data,...output,revisionKey:actor?latest.key:null,notice,fixtureWallets}};
+      return {token:next,data:{...data,...output,revisionKey:actor?latest.key:null,expires:actor?latest.until:null,notice,fixtureWallets}};
     };
     return b.kind==='read'?run():transaction(db,run);
   }
@@ -161,7 +197,8 @@ export function community(file=':memory:',now=Date.now,controls={}){
       if(view)return json(handle(token,{kind:'read',context:{page:view[1]}}).data);
       const image=/^\/api\/studio\/community\/image\/([a-f0-9]{64})$/.exec(url.pathname);
       const row=image&&db.prepare(`SELECT png FROM images WHERE id=? AND EXISTS
-        (SELECT 1 FROM attachments a JOIN posts p ON p.id=a.post WHERE a.image=? AND p.removed=0)`).get(image[1],image[1]);
+        (SELECT 1 FROM attachments a INDEXED BY image_visibility CROSS JOIN posts p ON p.id=a.post
+          WHERE a.image=? AND p.removed=0)`).get(image[1],image[1]);
       return row?new Response(row.png,{headers:{'content-type':'image/png','cache-control':'no-store',
         'x-content-type-options':'nosniff','content-security-policy':"default-src 'none'"}}):json({},404);
     }
