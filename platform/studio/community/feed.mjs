@@ -1,6 +1,6 @@
 import {topics,recommend,clean,topicFilter} from './rules.mjs';
 import participation from '../participation-v3.json' with {type:'json'};
-import {profile,publicProfiles} from './identity.mjs';
+import {profile,publicProfiles,avatarColumn} from './identity.mjs';
 import {scoreForAuthor} from './publish.mjs';
 import {prizes} from './prizes.mjs';
 
@@ -18,7 +18,7 @@ export function readCommunity(db,who,q,now,controls,session){
   const self=me?.id;
   const profiles=ids=>publicProfiles(db,ids,self,now,boost);
 
-  const data={now,me,topics,releaseTags:true,boost,paused:!!controls.paused,posts:[],notices:[],
+  const data={now,me,topics,releaseTags:true,avatarPresets:true,boost,paused:!!controls.paused,posts:[],notices:[],
     unread:self?!!db.prepare('SELECT 1 FROM inbox WHERE person=? AND seen=0 LIMIT 1').get(self):false};
   if(q.page==='earn')return {...data,...prizes(db,who,now,
     who&&session?.quote&&{...session.quote,id:session.quoteId},q.score)};
@@ -38,7 +38,7 @@ export function readCommunity(db,who,q,now,controls,session){
     data.notices=inbox.slice(0,50).map(n=>({...n,deliveries:JSON.parse(n.deliveries)}));
     data.queue=db.prepare(`SELECT id,action,at,reason FROM moderation INDEXED BY moderation_visible_v2 WHERE person=? AND action IN ('hold','queued','block','report','correct','reviewed','escalated')
       ORDER BY at DESC LIMIT 20`).all(self);
-    data.controls=db.prepare(`SELECT r.kind,p.id,p.name FROM relations r JOIN people p ON p.id=r.other
+    data.controls=db.prepare(`SELECT r.kind,p.id,p.name,${avatarColumn} FROM relations r JOIN people p ON p.id=r.other
       WHERE p.deleted=0 AND r.person=? AND r.kind IN ('mute','block') LIMIT 50`).all(self);
     if(q.page==='inbox')return data;
   }

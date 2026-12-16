@@ -2,7 +2,7 @@ import {randomUUID} from 'node:crypto';
 import cfg from '../community-v2.json' with {type:'json'};
 import {DAY,WEEK,weekStart,leaderboard,scorePost} from './earn.mjs';
 import {start,submission,screen,evaluate,clean,insist,digest,streak,notice,safeLink} from './rules.mjs';
-import {identity,snapshot,profile,counter} from './identity.mjs';
+import {identity,snapshot,profile,counter,avatarColumn} from './identity.mjs';
 import {notify} from './notices.mjs';
 
 export const postById=(db,id)=>db.prepare('SELECT * FROM posts WHERE id=? AND removed=0').get(id);
@@ -39,10 +39,10 @@ function refresh(db,person,at,now){
   }
 }
 export function board(db,period,from){
-  return db.prepare(`SELECT s.entry,p.name,substr(json_extract(t.body,'$.text'),1,120) AS text FROM standings s
+  return db.prepare(`SELECT s.entry,p.name,${avatarColumn},substr(json_extract(t.body,'$.text'),1,120) AS text FROM standings s
     JOIN people p ON p.id=s.person JOIN posts t ON t.id=s.post
     WHERE s.period=? AND s.start=? ORDER BY s.score DESC,s.ai DESC,s.originality DESC,s.at,s.post LIMIT 100`)
-    .all(period,from).map(({entry,name,text},i)=>({...JSON.parse(entry),rank:i+1,name,text}));
+    .all(period,from).map(({entry,name,avatar,text},i)=>({...JSON.parse(entry),rank:i+1,name,avatar,text}));
 }
 export function moderate(db,person,at,action,reason,payload){
   const id=randomUUID();

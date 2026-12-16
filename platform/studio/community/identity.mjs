@@ -6,10 +6,16 @@ import {weekStart,WEEK} from './earn.mjs';
 import {defaults,notify} from './notices.mjs';
 
 export const fixtureWallets=['Aurora','Comet','Eclipse'];
+export const avatarCount=16;
+// Project only the public preset. Older profiles have no selection, and
+// SQLite's json_extract alone would treat a JSON boolean as a number.
+export const avatarColumn=`CASE WHEN json_type(p.settings,'$.avatar')='integer'
+  AND json_extract(p.settings,'$.avatar') BETWEEN 0 AND ${avatarCount-1}
+  THEN json_extract(p.settings,'$.avatar') END AS avatar`;
 // Keep recovery generations private and separate from the timestamp used by
 // claim proofs. Old stores need no rewrite. The first recovery adds one indexed
 // evidence row, including when two processes recover at the same millisecond.
-const privateAccount=`SELECT p.*, CASE WHEN p.recovered IS NOT NULL THEN
+const privateAccount=`SELECT p.*,${avatarColumn}, CASE WHEN p.recovered IS NOT NULL THEN
   (SELECT value FROM evidence WHERE key='recovery:'||p.id) END AS recoveryStamp
   FROM people p WHERE p.deleted=0`;
 export const identity=(db,id)=>db.prepare(privateAccount+' AND p.id=?').get(id);
@@ -145,7 +151,7 @@ export function snapshot(db,person,now,post){
 function describe(person,now,h,highest) {
   const stats=streak(JSON.parse(person.stats),now);
   const {title,percent,limit,breakdown,penalty}=trust(stats,now,highest!=null,h.sustained);
-  const result={id:person.id,name:person.name,wallet:person.wallet,streak:stats.streak,badges:stats.badges,
+  const result={id:person.id,name:person.name,avatar:person.avatar,wallet:person.wallet,streak:stats.streak,badges:stats.badges,
     title,percent,highest,discovery:h.discovery,positions:h.positions};
   return {result,limit,breakdown,penalty,stats};
 }
@@ -167,7 +173,7 @@ export function publicProfiles(db,ids,viewer,now,boost=true) {
   const blocks=signedIn?`
       AND NOT EXISTS(SELECT 1 FROM relations WHERE person=? AND kind='block' AND other=p.id)
       AND NOT EXISTS(SELECT 1 FROM relations WHERE person=p.id AND kind='block' AND other=?)`:'';
-  const rows=db.prepare(`SELECT p.id,p.name,p.stats,p.wallet,w.positions,w.sinceTime,
+  const rows=db.prepare(`SELECT p.id,p.name,p.stats,p.wallet,w.positions,w.sinceTime,${avatarColumn},
       CASE WHEN w.id IS NOT NULL THEN
         (SELECT level FROM cards WHERE owner=w.id AND active=1 ORDER BY level DESC,id LIMIT 1)
       END AS highest${social}
@@ -188,6 +194,8 @@ export function profile(db,person,now,self=false,boost=true){
   const {result,limit,breakdown,penalty,stats}=describe(person,now,h,h.cards[0]?.level??null);
   if(!self)return result;
   const used=db.prepare('SELECT count(*) AS n FROM slots WHERE person=? AND day=?').get(person.id,start(now)).n;
-  return {...result,...h,limit,breakdown,penalty,used,bank:stats.bank,settings:JSON.parse(person.settings),
+  const settings=JSON.parse(person.settings);
+  delete settings.avatar;
+  return {...result,...h,limit,breakdown,penalty,used,bank:stats.bank,settings,
     social:stats.social,walletChanged:stats.walletChanged??person.linked,linked:person.linked,recovered:person.recovered};
 }

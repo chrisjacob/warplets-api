@@ -87,6 +87,59 @@ test('participation v3 requires an explicit adult confirmation on entry and reco
   assert.throws(()=>client('TealLake','unsupported'),/fictional alias/);
 });
 
+test('Avatar presets belong to the signed-in profile and stay independent of delivery preferences',t=>{
+  const {client,db}=setup(t);
+  const guest=client(),artist=client('NightOwl'),other=client('Sunrise');
+  assert.equal(guest.send('read').avatarPresets,true);
+  assert.equal(artist.me.avatar,null);
+  assert.throws(()=>guest.send('avatar',{avatar:1}),/free profile/);
+  assert.throws(()=>artist.send('avatar',{avatar:1,revisionKey:null}),/profile changed/);
+  for(const avatar of [undefined,null,false,{},[1],'1','https://example.invalid/icon',-1,1.5,16]){
+    assert.throws(()=>artist.send('avatar',{avatar}),/available avatar/);
+  }
+  assert.equal(artist.send('read').me.avatar,null);
+  const picked=artist.send('avatar',{avatar:0,id:other.me.id}).me;
+  assert.deepEqual(picked,{...artist.me,avatar:0});
+  assert.equal(other.send('read').me.avatar,null);
+  const changes=()=>db.prepare('SELECT total_changes() AS n').get().n;
+  const initial=changes();
+  artist.send('avatar',{avatar:0});
+  assert.equal(changes(),initial);
+  const settings={...defaults,quiet:true,email:true};
+  const second=client('NightOwl');
+  assert.equal(second.me.avatar,0);
+  const updated=second.send('preferences',{settings:{...settings,avatar:12}}).me;
+  assert.deepEqual(updated,{...picked,settings});
+  artist.send('avatar',{avatar:15});
+  artist.send('logout');
+  assert.deepEqual(artist.login(),{...updated,avatar:15});
+});
+test('Existing posts, public profiles, wallet and Earn rows show the current preset with no score change',t=>{
+  const {client}=setup(t);
+  const artist=client('SpaceOwl'),guest=client();
+  const creator=artist.me.id,wallet='Aurora',earn={page:'earn'};
+  artist.link(wallet);
+  const {id}=artist.write('A planet-sized orchestra of robotic musicians in space.');
+  const read=context=>guest.send('read',{},context);
+  const before=artist.send('read',{},earn);
+  assert.equal(read({post:id}).post.author.avatar,null);
+  const after=artist.send('avatar',{avatar:0},earn);
+  assert.deepEqual(after.me,{...before.me,avatar:0});
+  assert.deepEqual(after.mine,before.mine);
+  for(const key of ['board','daily']){
+    assert.ok(before[key].some(row=>row.creatorId===creator&&row.avatar===null));
+    const expected=before[key].map(row=>row.creatorId===creator?{...row,avatar:0}:row);
+    assert.deepEqual(after[key],expected);
+    assert.deepEqual(read(earn)[key],expected);
+  }
+  for(const who of [read({creator}).creator,read({post:id}).post.author,read({page:'wallet',wallet}).owner,
+    read({feed:'latest'}).posts.find(p=>p.id===id).author]){
+    assert.equal(who.id,creator);
+    assert.equal(who.avatar,0);
+    assert.ok(!('settings' in who));
+  }
+});
+
 test('T01–04 public post, free provider fixtures, stable history and one cross-topic result',t=>{
   const root=mkdtempSync(join(tmpdir(),'10x-community-test-'));
   const file=join(root,'community.sqlite');

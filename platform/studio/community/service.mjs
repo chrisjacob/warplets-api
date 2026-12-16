@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {json} from '../../server/api.mjs';
 import {DAY,insist,Refusal,notice,digest} from './rules.mjs';
-import {identity,counter,challenges,fixtureWallets} from './identity.mjs';
+import {identity,counter,challenges,fixtureWallets,avatarCount} from './identity.mjs';
 import {postReference,publish,remove,interact,blocked,moderate,mine,copyLinks} from './publish.mjs';
 import {handlePrize} from './prizes.mjs';
 import {auditLedger} from './claims.mjs';
@@ -100,7 +100,15 @@ function action(db,who,b,now,controls,session){
       db.prepare('UPDATE inbox SET seen=1 WHERE person=? AND seen=0 AND id IN ('+ids.map(()=>'?').join(',')+')').run(id,...ids);
       break;
     }
-    case 'preferences':db.prepare('UPDATE people SET settings=? WHERE id=?').run(JSON.stringify(preferences(b.settings)),id);break;
+    case 'avatar':{
+      insist(Number.isInteger(b.avatar)&&b.avatar>=0&&b.avatar<avatarCount,'Choose an available avatar.');
+      if(who.avatar!==b.avatar)db.prepare("UPDATE people SET settings=json_set(settings,'$.avatar',CAST(? AS INTEGER)) WHERE id=?")
+        .run(b.avatar,id);
+      break;
+    }
+    case 'preferences':
+      db.prepare('UPDATE people SET settings=json_patch(settings,?) WHERE id=?').run(JSON.stringify(preferences(b.settings)),id);
+      break;
     case 'socialProof':{
       insist(b.consent===true,'Review this separate social identity proof.');
       const stats=JSON.parse(who.stats);
