@@ -1,3 +1,4 @@
+import {Appearance} from './appearance';
 import {lazy, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {EligibilityPage, Wallet, type Session} from './wallet';
@@ -75,6 +76,7 @@ function App(){
     <footer className="wrap"><Logo/><div className="local-tools"><p>Local preview · No live sales, trades or claims.</p>
       <PreviewButton position="footer"/></div>
       <div className="utility">
+        <Appearance/>
         <a href="/eligibility">Eligibility</a><a href={doc('/')}>Docs</a>
         <a href={doc('/safety/support/')}>Support</a><a href={doc('/safety/risks/')}>Risks</a>
         <a href={doc('/safety/terms/')}>Terms</a><a href={doc('/safety/privacy/')}>Privacy</a>

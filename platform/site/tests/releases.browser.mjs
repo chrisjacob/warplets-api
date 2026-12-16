@@ -158,8 +158,10 @@ for(const width of [320,390,1440])test('funded demand, feasible raise, closing a
   await ack.check();
   await event.getByLabel('Maximum slippage').selectOption('50');
   assert.equal(await ack.isChecked(),false);
+  await ack.check();
   await advance(45000);
   await event.locator('h2 span').filter({hasText:/^45\.499996%$/}).waitFor();
+  assert.equal(await ack.isChecked(),false,'A changed fee requires a fresh review');
   await advance(44999);
   await event.locator('h2 span').filter({hasText:/^1\.9888888%$/}).waitFor();
   // The event queues a React update. Wait for its commit while wall time

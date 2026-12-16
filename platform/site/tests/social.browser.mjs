@@ -102,3 +102,42 @@ test('T01–04, 73 · follow a shared post into a topic, publish once, return fr
   await page.locator('.idea').filter({hasText:'an orchestra of satellites'}).waitFor();
   await page.reload();await page.locator('.idea').filter({hasText:'an orchestra of satellites'}).waitFor();
 });
+
+test('T02, T05, T22 · linked Earn composer, exact Unicode limit, safe native still and no external embed request',async t=>{
+  const {page,origin}=await setup(t);
+  await page.goto(origin+'/earn?meme=pico#submit');
+  await page.locator('.earn-opening .action').click();
+  assert.equal(new URL(page.url()).search,'?tag=pico');
+  await page.getByRole('link',{name:/Create profile or sign in/}).click();
+  await page.getByLabel('Fictional alias').fill('StarSurvey');
+  await get(page,'button','Continue with email').click();
+  await get(page,'button','Confirm demo code').click();
+  await get(page,'button','Article').click();
+  assert.equal(await get(page,'button','Robotics').getAttribute('aria-pressed'),'true');
+  const body=page.getByLabel('Your contribution');
+  await body.fill('🔴🌕'.repeat(5000));
+  await page.getByText('Images, video and sources',{exact:true}).click();
+  const file=page.locator('input[type=file]');
+  await file.setInputFiles({name:'not-real.png',mimeType:'image/png',buffer:Buffer.from('wrong format')});
+  await page.getByText('This file does not match its image format.').waitFor();
+  const frame=await page.evaluate(()=>{
+    const canvas=document.createElement('canvas');
+    canvas.width=400;canvas.height=200;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#559966';ctx.fillRect(0,0,400,200);
+    return canvas.toDataURL().split(',')[1];
+  });
+  await file.setInputFiles({name:'test.png',mimeType:'image/png',buffer:Buffer.from(frame,'base64')});
+  const description='Green rectangle representing the field';
+  await page.getByLabel('Description for image 1').fill(description);
+  await page.getByLabel('Prerecorded YouTube video').fill('https://youtu.be/Abcde012345');
+  await page.locator('.assent input').check();
+  await get(page,'button','Publish post').click();
+  await page.waitForURL(/\/social\/post\/.+#share$/);
+  await page.getByText(/Video hidden until/).waitFor();
+  const still=page.getByRole('img',{name:description});
+  await still.scrollIntoViewIfNeeded();
+  assert.equal(await still.evaluate(async e=>{await e.decode();return e.naturalWidth;}),320);
+  assert.equal(Array.from(await page.locator('.native span').first().textContent()).length,10000);
+  await fit(page,390,'media');
+});

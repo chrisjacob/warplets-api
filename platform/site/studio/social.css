@@ -104,3 +104,22 @@
  .reaction-row{gap:0 13px;font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){.community *{scroll-behavior:auto}}
+.author-line{position:relative}
+.member-actions{display:flex;align-items:center;flex-wrap:wrap}
+.member-actions{gap:3px;max-width:100%}
+.member-follow,.member-actions summary{display:inline-flex;justify-content:center;align-items:center;
+  min-height:38px;min-width:38px;line-height:1.2;font-size:14px;font-weight:650}
+.member-follow{padding:7px 15px;border:1px solid #45534a;border-radius:24px}
+.member-actions [aria-pressed=true]{background:#0c2918;color:var(--green);border-color:#195531}
+.member-follow:hover,.member-actions summary:hover{border-color:var(--green);color:var(--green)}
+.member-actions details{padding:0;border:0}
+.member-actions summary{list-style:none;color:var(--muted);letter-spacing:.09em;overflow-wrap:normal}
+.member-actions summary::-webkit-details-marker{display:none}
+.member-actions details>div{position:absolute;z-index:5;top:100%;right:0;width:min(200px,70vw);
+  background:#121713;padding:8px;border-radius:10px;border:1px solid #475049;box-shadow:0 8px 22px #0008}
+.member-actions details button,.member-actions details a{display:flex;align-items:center;width:100%;min-height:44px;padding:8px 12px;
+  text-align:left;font-size:14px;font-weight:650}
+.member-actions details button:hover,.member-actions details a:hover{color:var(--green);background:#0d2719}
+@media(max-width:389px){.member-follow{padding:6px 11px;font-size:13px}}
+.starter-art{min-height:40px;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.starter-art:hover{color:var(--green)}

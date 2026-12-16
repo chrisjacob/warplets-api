@@ -14,7 +14,7 @@ try {
   browser=await chromium.launch(process.env.BROWSER_EXE?
     {executablePath:process.env.BROWSER_EXE,headless:true}:{channel:'chrome',headless:true});
   const measurements=[];
-  for (const path of ['/','/memes','/cards','/stake','/earn','/eligibility']) {
+  for (const path of ['/','/social','/memes','/cards','/stake','/earn','/eligibility']) {
     const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
     const errors=[];
     await context.route('**/*',route=>{

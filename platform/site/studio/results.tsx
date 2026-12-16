@@ -20,6 +20,7 @@ export type ResultsData = {
 };
 type Props = {data: ResultsData; act: Act};
 const {earn} = config;
+const compose = () => links.compose(new URLSearchParams(location.search).get('meme')?.toLowerCase());
 const day = 86_400_000;
 const date = (t: number) => new Date(t).toISOString().slice(0, 10);
 const utc = (t: number) => new Date(t).toISOString().slice(0, 19).replace('T', ' ') + ' UTC';
@@ -128,7 +129,7 @@ function Rankings({data}: {data: ResultsData}) {
       </ol>
       {rows.length > limit && <button className="option" onClick={() => setLimit(limit + 10)}>
         More creators · {rows.length - limit} left</button>}
-    </> : <p>No qualifying posts yet. <a className="text" href={links.compose()}>Write a post</a></p>}
+    </> : <p>No qualifying posts yet. <a className="text" href={compose()}>Write a post</a></p>}
     <p className="small">One place per creator. Weekly results settle after the last {earn.hours}-hour window
       and integrity checks. A post on any past Meme can qualify.</p>
   </section>;
@@ -140,7 +141,7 @@ function Personal({data}: {data: ResultsData}) {
   return <section id="score" className="earn-personal" tabIndex={-1}>
     <p className="kicker">Private breakdown</p>
     <h2>My score<span>.</span></h2>
-    {!me ? <p><a className="text" href={links.join('/earn')}>Sign in or create a profile</a> to see your scores.
+    {!me ? <p><a className="text" href={links.join('/earn'+(location.hash.startsWith('#score-')?location.hash:'#score'))}>Sign in or create a profile</a> to see your scores.
       You can compete without linking a wallet.</p> : <>
       {row && <div className="earn-row earn-summary">
         <strong>#{row.rank} this week</strong>
@@ -297,7 +298,7 @@ function Awards({data, act}: Props) {
     <h2>Reward history<span>.</span></h2>
     <p>Each award expires {earn.expiryDays} days after its own settlement. Combining awards keeps every deadline.
       Unclaimed awards then go to Treasury.</p>
-    {!me ? <a className="link" href={links.join('/earn')}>Sign in to see awards →</a> :
+    {!me ? <a className="link" href={links.join('/earn#claims')}>Sign in to see awards →</a> :
       !awards.length ? <>
         <p>You have no settled awards. Try a separate set of fictional weeks to test claims.</p>
         <button className="option" disabled={busy} onClick={() => run({kind: 'rehearse'})}>Load sample awards</button>
@@ -371,7 +372,7 @@ export function Results({data, act}: Props) {
   useEffect(() => {
     function reveal() {
       const hash = location.hash.slice(1);
-      if (!['submit','weekly','rules','score','claims'].includes(hash) && !hash.startsWith('score-')) return;
+      if (!['submit','weekly','rules','score','claims','example'].includes(hash) && !hash.startsWith('score-')) return;
       const node = document.getElementById(hash);
       if (!node) return;
       if (node instanceof HTMLDetailsElement) node.open = true;
@@ -391,7 +392,7 @@ export function Results({data, act}: Props) {
         <p className="lead">Create great content. Reach the Top {earn.winners}. Multiply your winning points with Cards.</p>
         <p>Eligible posts and responses enter automatically. No wallet, stake or external sharing required.</p>
         <div className="earn-tools">
-          <a className="action" href={links.compose()}>Write a post <span aria-hidden="true">→</span></a>
+          <a className="action" href={compose()}>Write a post <span aria-hidden="true">→</span></a>
           <a className="link" href="#score">My score ↓</a>
           <a className="link" href="#claims">Claims ↓</a>
         </div>

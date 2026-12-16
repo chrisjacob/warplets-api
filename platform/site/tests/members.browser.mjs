@@ -78,7 +78,8 @@ test('T01, T02, T21 · sign-in returns to the creator, follows persist, inbox re
   await page.locator('#member-alias').waitFor();
   await fit(page);
   await signIn(page,'SkySketch','Google');
-  assert.equal(page.url(),origin + '/social/creator/studio-0');
+  assert.equal(page.url(),origin + '/social/creator/studio-0#follow-studio-0');
+  await page.locator('.member-heading .member-follow:focus').waitFor();
   await button(profile,'Follow MoonCircuit').click();
   await profile.locator('button[aria-pressed=true]').waitFor();
   await fit(page);

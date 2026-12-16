@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react';
+import {useState} from 'react';
 import {launchRate, previewBuy} from '../../studio/launch/quote.mjs';
 import {parseSol} from '../../studio/launch/disclosure.mjs';
 import {doc, standard} from './ecosystem';
@@ -81,9 +81,9 @@ function estimate(pool:NonNullable<Release['pool']>,spend:string,second:number,s
 function FeeReview({r,second,pool}:{r:Release;second:number;pool:NonNullable<Release['pool']>}) {
   const [spend,setSpend]=useState('1');
   const [limit,setLimit]=useState(100);
-  const [consent,setConsent]=useState(false);
+  const [reviewed,setReviewed]=useState<number|null>(null);
+  const consent=reviewed===second;
   const protectedWindow=second<standard.protectionSeconds;
-  useEffect(()=>{if(!protectedWindow)setConsent(false);},[protectedWindow]);
   const quote=estimate(pool,spend,second,limit);
   const normal=estimate(pool,spend,standard.protectionSeconds,limit);
   const cap=protectedWindow?standard.openingFeePercent:standard.normalFeePercent;
@@ -94,10 +94,10 @@ function FeeReview({r,second,pool}:{r:Release;second:number;pool:NonNullable<Rel
       <label htmlFor="review-spend">Maximum spend in SOL</label>
       <input id="review-spend" inputMode="decimal" value={spend} maxLength={16}
         aria-invalid={!quote} aria-describedby={!quote?'spend-help':undefined}
-        onChange={e=>{setConsent(false);setSpend(e.target.value);}}/>
+        onChange={e=>{setReviewed(null);setSpend(e.target.value);}}/>
       {!quote&&<p role="alert" id="spend-help">Enter a positive amount with up to six whole digits and nine decimal places. It must cover fees and buy at least one token unit.</p>}
       <label htmlFor="review-slippage">Maximum slippage</label>
-      <select id="review-slippage" value={limit} onChange={e=>{setConsent(false);setLimit(Number(e.target.value));}}>
+      <select id="review-slippage" value={limit} onChange={e=>{setReviewed(null);setLimit(Number(e.target.value));}}>
         <option value={50}>0.5%</option><option value={100}>1%</option><option value={200}>2%</option>
       </select>
       {protectedWindow&&normal&&<p className="event-default"><strong>Default · Wait for {standard.normalFeePercent}%</strong>
@@ -116,7 +116,7 @@ function FeeReview({r,second,pool}:{r:Release;second:number;pool:NonNullable<Rel
     </div>
     <div>
       {protectedWindow&&quote&&!aboveLimit&&<label className="ack">
-        <input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>
+        <input type="checkbox" checked={consent} onChange={e=>setReviewed(e.target.checked?second:null)}/>
         I understand up to {cap}% of my spend could go to fees. Show the high-fee review.
       </label>}
       {aboveLimit&&<p className="event-warning" role="alert">Whole-lamport rounding exceeds the {cap}% fee limit. Review blocked.</p>}
@@ -142,7 +142,7 @@ function Protection({r,now}:{r:Release;now:number}) {
       </div>
       <div>
         <p className="event-warning">Fees can take up to {standard.openingFeePercent}% of a purchase during the first {standard.protectionSeconds} seconds. Waiting avoids launch fees. The price can still fall to zero.</p>
-        <p className="small">The preview opens at {percent(launchRate(0,previewSchedule).feePercent)} ({standard.openingFeePercent}% rounded) and drops every second to {standard.normalFeePercent}% at {standard.protectionSeconds} seconds. Pool fees would be shared with 10X. No live pool is verified.</p>
+        <p className="small">The preview opens at {percent(launchRate(0,previewSchedule).feePercent)} ({standard.openingFeePercent}% rounded) and drops every second to {standard.normalFeePercent}% at {standard.protectionSeconds} seconds. Any 10X fee share is unverified. No live pool is verified.</p>
         <a className="link" href={doc('/memes/protection/')}>How launch protection works ↗</a>
       </div>
     </div>

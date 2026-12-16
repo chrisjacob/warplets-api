@@ -1,0 +1,104 @@
+/* Optional stylesheet. A switch back to dark removes this scope, even after
+   later route CSS has loaded. Dark photography keeps its original palette. */
+:root[data-daylight] {
+  color-scheme:light;
+  --black:#f7faf8;
+  --paper:#101b14;
+  --green:#00622f;
+  --neon:#00ff66;
+  --muted:#4d6156;
+  --copy:#32473b;
+  --line:#c4d2c9;
+  --field:#738379;
+  --wash:#e6f7eb;
+  --gold:#794700;
+  --red:#aa1d2c;
+
+  header,nav {background:#fff;border-color:var(--line)}
+  nav a,.manual,.local-tools .preview-switch {color:var(--copy)}
+  nav [aria-current],nav a:hover,.manual:hover,.utility a:hover {color:var(--green)}
+  .utility button {font-size:14px;color:var(--green)}
+  .skip,.stamp,.action {background:var(--neon)}
+  .action:not(:disabled):hover {background:#77ffad}
+  .stamp {outline-color:var(--neon)}
+  p,dt,.kicker {color:var(--copy)}
+  .small {color:var(--muted)}
+  .standard dt,.lead,.text,.release-intro .link,#release-examples>summary {color:var(--paper)}
+  .text:hover,.link:hover,#release-examples>summary:hover {color:var(--green)}
+  .box,dialog,.stake-wait,.earn-rules,.earn-quote,.earn-pending {background:#fff;border-color:var(--line)}
+  pre,.sendoff,.next:not(.account *) {background:var(--wash);border-color:var(--line)}
+  .wallet,.option,.local-tools .preview-switch,.compare-close label,.member-follow,.practice-button {border-color:var(--field)}
+  .wallet:hover,.option:hover,.compare-close label:has(:checked) {background:var(--wash);border-color:var(--green);color:var(--green)}
+  .print:focus-visible,.compare-close label:has(:focus-visible) {outline-color:var(--green)}
+  input,select,.post-tools textarea,.write-post textarea {background:white;border-color:var(--field);color:var(--paper)}
+  ::placeholder {color:var(--muted);opacity:1}
+  .distribution i:nth-child(5),.supply div:nth-child(5) dt:before {background:#5682d6}
+  .distribution i:nth-child(2),.supply div:nth-child(2) dt:before {background:#36a966}
+
+  /* Keep the campaign, collection images and overlaid lettering intact. */
+  :is(.hero,.release-cover,.account .next,.earn-showcase) {
+    --green:var(--neon);
+    --paper:#f5f5f5;
+    --muted:#b4bdb7;
+    color:var(--paper);
+  }
+  :is(.hero,.release-cover,.account .next,.earn-showcase) p {color:#dce8df}
+  :is(.hero,.release-cover,.account .next,.earn-showcase) .lead {color:#e6ebe7}
+  .hero .kicker {color:#fafdfa}
+  .account .next .kicker,.edition-visual>span.earning {color:var(--neon)}
+
+  /* Warnings keep distinct text, borders and background colours. */
+  .event-band,.event-default {background:var(--wash);color:var(--green)}
+  .event-band .wrap>span {color:var(--paper)}
+  .event-stage {background:linear-gradient(125deg,var(--wash),#fff 55%);border-color:var(--line)}
+  .event-stage.high-fee {background:linear-gradient(120deg,#ffe6e6,#fff 60%);border-color:var(--red)}
+  .event-band.protection-band,.event-warning,.community-error {
+    --event-accent:var(--red);
+    color:var(--red);border-color:var(--red);background:#ffe8e8;
+  }
+  .high-fee h2 span,.high-fee [role=timer],.event-stage [role=alert],#presale [role=alert],
+  .post-check input[aria-invalid=true]+p,.community .warning,.danger-button,.community [role=alert],
+  .member-section#close-profile .option,.earn-intro h1 span,.reaction-row [aria-pressed=true] {color:var(--red)}
+  .member-section#close-profile .option:hover:enabled {background:#ffe8e8}
+  .stake-amount input[aria-invalid=true],#post-url[aria-invalid=true] {border-color:var(--red)}
+  .notice,.box .rounding,.months-bar {color:var(--gold);background:#fff1cc}
+  .preview-end {color:#673700}
+  #trading[data-state=stopped],#trading[data-state=unknown] {--quote-state:var(--gold)}
+  #trading[data-state=early] {--quote-state:#7332a0}
+
+  /* Social, publishing and profile controls. */
+  .community {--edge:var(--line);--sheet:white}
+  .stream-tabs>a,.stream-tabs summary,.byline small,.source-line,.tiny-rights,.video-held,
+  .local-film figcaption,.reaction-row,.community blockquote,.member-page .member-callout {color:var(--muted)}
+  .stream-tabs a[aria-current],.stream-tabs a:hover,.stream-tabs summary:hover {color:var(--green)}
+  .native {color:var(--paper)}
+  .idea-tags a,.tag-picker button,.write-post .idea-row button,.mobile-topics .choose-topic,
+  .member-actions details>div {border-color:var(--line);background:#fff;color:var(--copy)}
+  .member-actions details>div {box-shadow:0 8px 22px #00281420}
+  .member-join,.month-spotlight {background:radial-gradient(ellipse at top right,#c6fadd,transparent 58%),#fff;border-color:var(--line)}
+  .member-actions details button:hover,.member-actions details a:hover,
+  .idea-tags a:hover,.tag-picker button:hover,.write-post .idea-row [aria-pressed=true],
+  .write-post .tag-picker [aria-pressed=true],.member-actions [aria-pressed=true] {
+    background:var(--wash);border-color:var(--green);color:var(--green)
+  }
+
+  /* Card shelves, staking, Earn and the longer monthly preview. */
+  .shelf,.participation-switch,.manage-stake .participation-switch,.earn-switch {background:#e3ece6}
+  .shelf a,.participation-switch button,.earn-post,.earn-batch li,.edition-controls button,
+  .edition-tile,.month-counts a,.sample-holding>button span,.month-tools button span {color:var(--copy)}
+  .shelf [aria-current],.participation-switch [aria-pressed=true],.earn-switch [aria-pressed=true] {
+    background:var(--neon);color:#021a0b
+  }
+  .participation-switch [aria-pressed=false]:enabled:hover,.earn-switch [aria-pressed=false]:hover {
+    background:#ccdfd2;color:var(--paper)
+  }
+  .level-grid button,.inventory button {background:white;border-color:var(--field)}
+  .level-grid button[aria-pressed=true],.inventory button[aria-pressed=true],
+  .edition-controls button[aria-pressed=true],.month-tools button[aria-pressed=true] {
+    color:var(--green);background:var(--wash);border-color:var(--green)
+  }
+  .level-grid button:last-child[aria-pressed=true] {color:var(--gold);background:#fff1cc;border-color:currentColor}
+  .month-counts b,.month-story>p:first-child {color:var(--paper)}
+  .month-counts a:nth-child(2) b,.month-counts a:hover,.edition-controls button:hover {color:var(--green)}
+  .month-row:hover,.earn-board [data-self=true] {background:var(--wash)}
+}

@@ -9,7 +9,7 @@ const day = 86_400_000;
 const utc = (at: number) => new Date(at).toISOString().slice(0,16).replace('T',' ') + ' UTC';
 const dollars = (amount: number) => amount.toLocaleString('en-US', {style:'currency',currency:'USD'});
 const short = (wallet: string) => '10X…' + wallet;
-const currentPath = () => location.pathname + location.search + location.hash;
+import {CreatorActions} from './creator-actions';
 type Challenge = NonNullable<Community['challenge']>;
 
 function Join() {
@@ -18,7 +18,7 @@ function Join() {
   const [recovery, recover] = useState(false);
   const [challenge, show] = useState<Challenge | null>(null);
   const code = useRef<HTMLButtonElement>(null);
-  const next = destination(query.get('next') ?? (page === 'inbox' ? links.inbox : null));
+  const next = destination(query.get('next') ?? (page === 'inbox' || page === 'profile' ? location.pathname+location.search+location.hash : null));
   useEffect(() => {
     if (challenge) code.current?.focus();
   }, [challenge]);
@@ -31,8 +31,8 @@ function Join() {
   }
   async function confirm() {
     if (!challenge) return;
-    let referred = false;
-    try { referred = sessionStorage.getItem('10x-via') === 'share'; } catch { /* Attribution is optional. */ }
+    let referred:string|null = null;
+    try { referred = sessionStorage.getItem('10x-via'); } catch { /* Attribution is optional. */ }
     const result = await send({kind:'verify',challenge:challenge.id,pin:challenge.pin,referred});
     show(null);
     if (!result?.me) return;
@@ -73,28 +73,6 @@ function Join() {
   </section>;
 }
 
-export function CreatorActions({author}: {author: Creator}) {
-  const {data,busy,send} = useCommunity();
-  if (data.me?.id === author.id) return null;
-  if (!data.me) return <a className="member-follow" href={links.join(currentPath())}
-    aria-label={'Follow ' + author.name}>Follow</a>;
-  return <div className="member-actions">
-    <button className="member-follow" aria-label={'Follow ' + author.name} aria-pressed={author.following}
-      disabled={busy} onClick={() => send({kind:'follow',id:author.id,active:!author.following})}>
-      {author.following ? 'Following' : 'Follow'}
-    </button>
-    <details>
-      <summary aria-label={'Manage ' + author.name}>•••</summary>
-      <div>
-        <button disabled={busy} onClick={() => send({kind:'mute',id:author.id,active:!author.muted})}>
-          {author.muted ? 'Unmute' : 'Mute'}</button>
-        <button disabled={busy} onClick={() => send({kind:'block',id:author.id,active:true})}>Block</button>
-        <a href={links.profile + '#controls'}>Manage blocks</a>
-      </div>
-    </details>
-  </div>;
-}
-
 function Reset({now}: {now: number}) {
   const [remaining, setRemaining] = useState(day - now % day);
   useEffect(() => {
@@ -111,6 +89,7 @@ function Reset({now}: {now: number}) {
 }
 
 function FinancialProof({creator}: {creator: Creator | Member}) {
+  const {data} = useCommunity();
   const {wallet,positions,discovery,highest} = creator;
   if (!wallet) return <p>No verified wallet. Eligible posts use the default 1X.</p>;
   return <div className="member-finance">
@@ -124,6 +103,7 @@ function FinancialProof({creator}: {creator: Creator | Member}) {
         {p.quantity.toLocaleString('en-US')} {'$' + p.token.toUpperCase()} · {p.verified ? 'Observed' : 'Unverified'} {utc(p.at)}
       </p>)}
       {discovery.missing > 0 && <p>Some quantities or prices are stale or unavailable. They contribute no discovery weight.</p>}
+      {!data.boost && <p>Stake weighting is paused. Discovery uses 1.00× for everyone.</p>}
       <p>Current verified positions use a shared seven-day price. The weight affects future For You recommendations only.
         It cannot raise your score or staking rewards.</p>
     </details>
@@ -134,7 +114,7 @@ function Profile({creator}: {creator: Creator | Member}) {
   const {data} = useCommunity();
   const own = data.me?.id === creator.id;
   return <div className="member-story">
-    <div className="member-heading">
+    <div className="member-heading" data-creator={creator.id}>
       <span className="member-avatar" aria-hidden="true">{creator.name.slice(0,2).toUpperCase()}</span>
       <div>
         <p className="kicker">{own ? 'My profile' : 'Creator'} · Local preview</p>
@@ -145,7 +125,7 @@ function Profile({creator}: {creator: Creator | Member}) {
     <div className="member-stats">
       <span><strong>{creator.percent}%</strong>Trust · {creator.title}</span>
       <span><strong>{creator.streak}</strong>Day streak</span>
-      {'limit' in creator && <span><strong>{creator.limit - creator.used}/{creator.limit}</strong>Posts left today</span>}
+      {'limit' in creator && <span><strong>{Math.max(0,creator.limit - creator.used)}/{creator.limit}</strong>Posts left today</span>}
     </div>
     {!!creator.badges.length && <p>Streak achievements · {creator.badges.map(n => n + ' days').join(' · ')}</p>}
     <FinancialProof creator={creator}/>
@@ -190,7 +170,7 @@ function VerifyWallet({me}: {me: Member}) {
   const [consent, agree] = useState(false);
   const [proof, show] = useState<Challenge | null>(null);
   const [verified, setVerified] = useState('');
-  const cooldown = (me.linked ?? 0) + config.walletCooldownDays * day;
+  const cooldown = (me.walletChanged ?? 0) + config.walletCooldownDays * day;
   const locked = me.wallet && wallet !== me.wallet && data.now < cooldown;
   async function prepare() {
     const result = await send({kind:'challengeWallet',wallet,disclosed:consent});
@@ -301,7 +281,7 @@ function Controls() {
 }
 
 function Queue() {
-  const {data} = useCommunity();
+  const {data,busy,send} = useCommunity();
   return <details id="queue" className="member-section">
     <summary>Submissions and reports · {data.queue.length}</summary>
     <p>Review covers factual errors, ownership and safety. Subjective scores cannot be appealed.</p>
@@ -310,6 +290,9 @@ function Queue() {
         <strong>{item.action} · {utc(item.at)}</strong>
         <p>{item.reason}</p>
         {item.action === 'queued' && <a href={links.retry(item.id)}>Review saved draft →</a>}
+        {item.action === 'hold' && <p>This item is awaiting a factual review. No deadline is promised.</p>}
+        {['block','correct'].includes(item.action) && <button className="link" disabled={busy}
+          onClick={()=>send({kind:'recheck',id:item.id})}>Request a factual review</button>}
         <p className="small">Reference {item.id}</p>
       </li>)}</ol>
     <a className="link" href={doc('/social/moderation/')}>Moderation and reporting ↗</a>
@@ -372,7 +355,8 @@ function Inbox({me}: {me: Member}) {
     <h1>Inbox<span>.</span></h1>
     <div className="member-tools">
       <a href={links.profile} className="link">My profile</a>
-      {data.unread && <button className="option" disabled={busy} onClick={() => send({kind:'seen'})}>Mark as read</button>}
+      {data.notices.some(n=>!n.seen) && <button className="option" disabled={busy}
+        onClick={() => send({kind:'seen',ids:data.notices.map(n=>n.id)})}>Mark as read</button>}
     </div>
     <Preferences me={me}/>
     {!data.notices.length && <p>You’re up to date. Responses, milestones, results and rewards appear here.</p>}
@@ -384,6 +368,10 @@ function Inbox({me}: {me: Member}) {
       <p className="small">In app{Object.entries(n.deliveries).map(([key,v]) =>
         <span key={key}> · {key} {v.status}</span>)}</p>
     </li>)}</ol>
+    <div className="member-tools">
+      {location.search && <a className="link" href={links.inbox}>Latest notices</a>}
+      {data.older && <a className="link" href={links.inbox+'?notice='+data.older}>Older notices →</a>}
+    </div>
     <p className="small">Open Earn directly for current deadlines. Never sign or send funds from a notification.</p>
   </>;
 }

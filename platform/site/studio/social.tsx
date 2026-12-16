@@ -1,7 +1,8 @@
-import {lazy,useState} from 'react';
+import {lazy,useEffect,useState} from 'react';
 import {CommunityProvider,useCommunity,page,query,type Contribution,type Creator} from './community';
 import {links} from './community-links';
-import {Members,CreatorActions} from './members';
+import {CreatorActions} from './creator-actions';
+const Members=lazy(()=>import('./members').then(m=>({default:m.Members})));
 import {doc} from './guide';
 import './social.css';
 
@@ -32,6 +33,8 @@ function Share({post,close}:{post:Contribution;close:()=>void}){
   return <section className="post-tools" aria-label="Share post">
     <strong>Pass the idea on</strong>
     <p>Sharing is optional and adds no points. Check third-party rights before reusing media.</p>
+    {post.media.length>0&&!post.source&&!post.credit&&!post.parent&&<div className="idea-row">{post.media.map((id,i)=>
+      <a key={id} className="link" href={'/api/studio/community/image/'+id} download={'10x-'+post.id+'-'+(i+1)+'.png'}>Save image {i+1} ↓</a>)}</div>}
     <input aria-label="Share link" value={links.share(post.id)} onFocus={e=>e.currentTarget.select()} readOnly/>
     <div className="idea-row"><button className="option" onClick={()=>copy(false)}>Copy link</button>
       <button className="option" onClick={()=>copy(true)}>Copy with caption</button>
@@ -76,14 +79,14 @@ function Story({post,detail=false}:{post:Contribution;detail?:boolean}){
   const respond=links.compose(undefined,post.id);
   const truncated=!detail&&post.text.length>350;
   return <article className="idea" aria-label={'Post by '+post.author.name}>
-    <div className="author-line"><Author author={post.author} at={post.at}/>
+    <div className="author-line" data-creator={post.author.id}><Author author={post.author} at={post.at}/>
       {!own&&<CreatorActions author={post.author}/>}</div>
     {post.parent&&<a className="source-line" href={links.post(post.parent)}>↳ In response to the original post</a>}
     <a className="native" href={url}>{post.article&&<small>Article</small>}
       <span dir="auto">{truncated?post.text.slice(0,330)+'…':post.text}</span>
       {truncated&&<span className="read-on">Read article →</span>}</a>
     {post.media.length>0&&<div className="idea-images">{post.media.map((image,i)=>
-      <a key={image} href={url}><img src={'/api/studio/community/image/'+image} loading="lazy" alt={'Image '+(i+1)+' by '+post.author.name}/></a>)}</div>}
+      <a key={image} href={url}><img src={'/api/studio/community/image/'+image} loading="lazy" alt={post.alt?.[i]||'Image '+(i+1)+' by '+post.author.name}/></a>)}</div>}
     {post.video&&(post.video.available?<figure className="local-film"><strong>▶ Prerecorded video · YouTube preview</strong>
       <figcaption>Playback is offline. Only the native contribution is scored.</figcaption></figure>:
       <p className="video-held">Video hidden until safety and recorded status are verified.</p>)}
@@ -94,7 +97,7 @@ function Story({post,detail=false}:{post:Contribution;detail?:boolean}){
       <a key={x} href={x} target="_blank" rel="noopener noreferrer nofollow ugc">{new URL(x).hostname} ↗ </a>)}</p>}
     <div className="reaction-row">
       {own?<span>♡ {post.likes} Likes</span>:data.me?
-        <button aria-pressed={post.liked} disabled={busy} onClick={()=>send({kind:'like',id:post.id,revision:post.revision,active:!post.liked})}>
+        <button id={detail?'like':undefined} aria-pressed={post.liked} disabled={busy} onClick={()=>send({kind:'like',id:post.id,revision:post.revision,active:!post.liked})}>
           {post.liked?'♥ Liked':'♡ Like'} {post.likes}</button>:
         <a href={links.join(url+'#like')}>♡ Like {post.likes}</a>}
       <a href={data.me?respond:links.join(respond)}>↩ Respond {post.replies||''}</a>
@@ -104,11 +107,12 @@ function Story({post,detail=false}:{post:Contribution;detail?:boolean}){
     </div>
     {share&&<Share post={post} close={()=>setShare(false)}/>}
     {detail&&<><p className="tiny-rights"><a href={doc('/social/cc0/')}>CC0 · Creator’s own work</a> · Revision {post.revision}</p>
+      {own&&data.referrals&&<p className="tiny-rights">{data.referrals.shares} shares · {data.referrals.visits} link visits · {data.referrals.joins} new profiles · Local counts only</p>}
       {data.me&&<Manage post={post} own={own}/>}</>}
   </article>;
 }
 function Orbit(){
-  return <svg className="orbit-art" viewBox="0 0 340 190" focusable="false" aria-hidden="true">
+  return <svg xmlns="http://www.w3.org/2000/svg" className="orbit-art" viewBox="0 0 340 190" focusable="false" aria-hidden="true">
     <defs>
       <radialGradient id="lunar" cx=".27" cy=".18" r=".8"><stop stopColor="#efffee"/><stop offset=".6" stopColor="#b2c3bc"/><stop offset="1" stopColor="#505969"/></radialGradient>
       <pattern id="pixels" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".85" fill="#080a10"/></pattern>
@@ -140,6 +144,14 @@ function Prompt({tag}:{tag:string}){
     <span className="kicker">{topic} · {name}</span><h3>{prompt}</h3>
     <a className="link" href={links.compose(tag)}>Add your take →</a>
     <a className="source-line" href={doc('/social/cc0/')}>Starter prompt · CC0</a>
+    <button className="starter-art" onClick={event=>{
+      const art=event.currentTarget.closest('.creative-brief')?.querySelector('svg');
+      if(!art)return;
+      const link=document.createElement('a');
+      link.download='lunar-relay-cc0.svg';
+      link.href='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(art));
+      link.click();
+    }}>Download CC0 robot art ↓</button>
   </div></aside>;
 }
 function TopicList(){
@@ -165,7 +177,7 @@ function List(){
   return <>{data.posts.map(p=><Story key={p.id} post={p}/>)}
     {!data.posts.length&&<p className="empty-feed">{page==='post'?'Be first to respond.':query.get('feed')==='following'?
       'Follow a creator to see their work here.':'No posts yet. Start the conversation.'}</p>}
-    {data.before&&<a className="option" href={location.pathname+'?'+new URLSearchParams([...query.entries()].filter(([k])=>k!=='before').concat([['before',String(data.before)]]))}>Older posts →</a>}
+    {data.before&&<a className="option" href={location.pathname+'?'+new URLSearchParams([...query.entries()].filter(([k])=>!['before','after','via'].includes(k)).concat([['before',String(data.before)],['after',data.after!]]))}>{page==='post'?'Older responses':'Older posts'} →</a>}
   </>;
 }
 function Feed(){
@@ -207,6 +219,11 @@ function Detail(){
 }
 function Surface(){
   const {data}=useCommunity();
+  useEffect(()=>{
+    const id=location.hash.slice(1);
+    if(id==='like')document.getElementById(id)?.focus();
+    if(/^follow-[a-z0-9-]+$/.test(id))document.querySelector<HTMLButtonElement>('[data-creator="'+id.slice(7)+'"] .member-follow')?.focus();
+  },[data.me?.id]);
   return <div className="community">
     {page==='feed'?<Feed/>:page==='post'?<Detail/>:page==='compose'?<Composer/>:<>
       <Members/>
@@ -221,7 +238,7 @@ function SelectionBody(){
     <div className="social-heading"><div><p className="kicker">Social · Local preview</p>
       <h2>{data.me?'Welcome back, '+data.me.name:'From the community'}<span>.</span></h2></div>
       <a className="link" href="/social">See all posts →</a></div>
-    {data.me&&<div className="idea-row personal-action"><strong>{data.me.streak} day streak · {data.me.limit-data.me.used} posts left today</strong>
+    {data.me&&<div className="idea-row personal-action"><strong>{data.me.streak} day streak · {Math.max(0,data.me.limit-data.me.used)} posts left today</strong>
       <a className="action" href={data.unread?links.inbox:data.me.used<data.me.limit?links.compose():'/earn#score'}>
         {data.unread?'Open inbox':data.me.used<data.me.limit?'New post':'View score'} →</a>
       <a href={links.profile}>My profile</a></div>}

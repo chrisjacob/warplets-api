@@ -5,14 +5,42 @@ import config from '../../studio/community-v2.json';
 import {doc} from './guide';
 
 const limits=config.publishing;
+// Bound declared dimensions before sending the file to the native decoder.
+// Accept stills only. Unknown, animated and oversized containers fail closed.
+function declared(bytes:Uint8Array,kind:string):number[]{
+  const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  const code=(at:number)=>String.fromCharCode(...bytes.subarray(at,at+4));
+  if(kind==='image/png'&&bytes.length>=33&&code(12)==='IHDR'){
+    for(let p=8;p+12<=bytes.length;p+=view.getUint32(p)+12){
+      if(code(p+4)==='acTL')return [];
+      if(code(p+4)==='IDAT')return [view.getUint32(16),view.getUint32(20)];
+    }
+  }else if(kind==='image/webp'&&bytes.length>=31){
+    const little=(p:number)=>view.getUint32(p,true)&0xffffff;
+    if(code(12)==='VP8X'&&!(bytes[20]&2))return [1+little(24),1+little(27)];
+    if(code(12)==='VP8 ')return [view.getUint16(26,true)&16383,view.getUint16(28,true)&16383];
+    if(code(12)==='VP8L')return [1+(little(21)&16383),1+(view.getUint32(21,true)>>>14&16383)];
+  }else if(kind==='image/jpeg'){
+    for(let p=2;p+9<=bytes.length&&bytes[p]===255;){
+      if(bytes[p+1]===255){p++;continue;}
+      if([192,193,194].includes(bytes[p+1]))return [view.getUint16(p+7),view.getUint16(p+5)];
+      const size=view.getUint16(p+2);
+      if(size<2||bytes[p+1]===218)break;
+      p+=size+2;
+    }
+  }
+  return [];
+}
 async function prepare(file:File){
   if(file.size>4_000_000||!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('Choose a PNG, JPEG or WebP under 4 MB.');
-  const bytes=new Uint8Array(await file.slice(0,12).arrayBuffer());
-  const header=String.fromCharCode(...bytes);
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  const header=String.fromCharCode(...bytes.subarray(0,12));
   if(!((file.type==='image/jpeg'&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255)||
     (file.type==='image/png'&&header.startsWith('\x89PNG\r\n\x1a\n'))||
     (file.type==='image/webp'&&header.startsWith('RIFF')&&header.endsWith('WEBP'))))
     throw Error('This file does not match its image format.');
+  const [w,h]=declared(bytes,file.type);
+  if(!w||!h||w*h>16_000_000)throw Error('Choose a still image up to 16 megapixels.');
   const image=await createImageBitmap(file);
   try{
     if(image.width*image.height>16_000_000)throw Error('Choose an image under 16 megapixels.');
@@ -30,7 +58,7 @@ async function prepare(file:File){
     return {src:canvas.toDataURL(),width,height,parts};
   }finally{image.close();}
 }
-type Asset={id:string;src:string};
+type Asset={id:string;src:string;alt:string};
 export default function Composer(){
   const {data,send}=useCommunity();
   const retry=query.get('retry');
@@ -50,7 +78,7 @@ function WritePost({draft}:{draft?:Community['draft']}){
   const original=draft||(edit?data.post:undefined);
   const [text,setText]=useState(original?.text||'');
   const [article,setArticle]=useState(!!original?.article);
-  const [tags,setTags]=useState(original?.tags??(parent?data.post?.tags:undefined)??query.getAll('tag').filter(t=>Object.hasOwn(data.topics,t)));
+  const [tags,setTags]=useState(original?.tags??(parent?data.post?.tags:undefined)??[...new Set(query.getAll('tag').filter(t=>Object.hasOwn(data.topics,t)))].slice(0,limits.tags));
   const [source,setSource]=useState(original?.source||'');
   const [credit,setCredit]=useState(original?.credit||'');
   const [video,setVideo]=useState(original?.video?'https://youtu.be/'+original.video.id:'');
@@ -58,7 +86,7 @@ function WritePost({draft}:{draft?:Community['draft']}){
   const [cc0,setCc0]=useState(false);
   const [message,setMessage]=useState('');
   const [uploading,setUploading]=useState(false);
-  const [media,setMedia]=useState<Asset[]>((original?.media||[]).map(id=>({id,src:'/api/studio/community/image/'+id})));
+  const [media,setMedia]=useState<Asset[]>((original?.media||[]).map((id,i)=>({id,alt:original?.alt?.[i]||'',src:'/api/studio/community/image/'+id})));
   async function upload(files:File[]){
     setUploading(true);setMessage('');
     try{
@@ -70,7 +98,10 @@ function WritePost({draft}:{draft?:Community['draft']}){
           result=await send({kind:'pixels',width,height,index,chunk});
           if(!result)throw Error('Image upload interrupted. Please choose it again.');
         }
-        if(result?.image)setMedia(prev=>[...prev,{id:result!.image!,src}]);
+        if(result?.image){
+          if(media.some(x=>x.id===result.image))throw Error('That image is already attached.');
+          setMedia(prev=>prev.some(x=>x.id===result.image)?prev:[...prev,{id:result!.image!,src,alt:''}]);
+        }
       }
     }catch(e){setMessage(e instanceof Error?e.message:'Check the selected image.');}
     finally{setUploading(false);}
@@ -88,7 +119,7 @@ function WritePost({draft}:{draft?:Community['draft']}){
   async function submit(event:FormEvent){
     event.preventDefault();setMessage('');
     const value=await send({kind:'publish',text,tags,article,source,video,credit,cc0,parent,edit,
-      revision:draft?draft.revision-1:original?.revision,media:media.map(m=>m.id),retry:query.get('retry'),
+      revision:draft?draft.revision-1:original?.revision,media:media.map(m=>m.id),alt:media.map(m=>m.alt),retry:query.get('retry'),
       copies:copies.split('\n').map(x=>x.trim()).filter(Boolean)});
     if(value?.action==='approve'&&value.id)location.assign(links.post(value.id)+(!edit&&!copies.trim()?'#share':''));
     else if(value?.reason)setMessage(value.reason);
@@ -121,6 +152,9 @@ function WritePost({draft}:{draft?:Community['draft']}){
         <p>Use fictional material you control. Metadata is stripped. No personal photos or sensitive information.</p>
         <div className="idea-images">{media.map(({src},i)=><button type="button" key={i}
           onClick={()=>setMedia(old=>old.filter((_,j)=>j!==i))}><img src={src} alt={'Attachment '+(i+1)}/>Remove</button>)}</div>
+        {media.map((m,i)=><label key={m.id}>Description for image {i+1}
+          <input maxLength={240} placeholder="What should a reader know if they can’t see the image?" value={m.alt}
+            onChange={e=>setMedia(media.map(asset=>asset===m?{...m,alt:e.target.value}:asset))}/></label>)}
         <label>Prerecorded YouTube video<input type="url" placeholder="https://youtu.be/…" value={video} onChange={e=>setVideo(e.target.value)}/></label>
         <p>Streams and playlists are excluded. Unreviewed video stays hidden and never earns points.</p>
         <label>Direct source<input type="url" placeholder="https://arxiv.org/abs/…" value={source} onChange={e=>setSource(e.target.value)}/></label>

@@ -21,7 +21,7 @@
 .member-tools{gap:4px 20px;margin-top:14px}
 .member-tools .option{margin:0}
 .member-heading{gap:14px}
-.member-heading,.author-line{position:relative}
+.member-heading{position:relative}
 .member-heading>div:first-of-type{flex:1;min-width:min(160px,100%)}
 .member-heading .member-actions{margin-left:auto}
 .member-avatar{display:grid;place-items:center;width:78px;aspect-ratio:1;border-radius:50%;font:italic 900 38px/1 var(--face);
@@ -33,20 +33,6 @@
 .member-finance details{padding:0;border:none}
 .member-finance summary{font-size:14px;min-height:40px;color:var(--green)}
 .member-finance summary::marker{color:currentColor}
-.member-actions{gap:3px;max-width:100%}
-.member-follow,.member-actions summary{display:inline-flex;justify-content:center;align-items:center;
-  min-height:38px;min-width:38px;line-height:1.2;font-size:14px;font-weight:650}
-.member-follow{padding:7px 15px;border:1px solid #45534a;border-radius:24px}
-.member-actions [aria-pressed=true]{background:#0c2918;color:var(--green);border-color:#195531}
-.member-follow:hover,.member-actions summary:hover{border-color:var(--green);color:var(--green)}
-.member-actions details{padding:0;border:0}
-.member-actions summary{list-style:none;color:var(--muted);letter-spacing:.09em;overflow-wrap:normal}
-.member-actions summary::-webkit-details-marker{display:none}
-.member-actions details>div{position:absolute;z-index:5;top:100%;right:0;width:min(200px,70vw);
-  background:#121713;padding:8px;border-radius:10px;border:1px solid #475049;box-shadow:0 8px 22px #0008}
-.member-actions details button,.member-actions details a{display:flex;align-items:center;width:100%;min-height:44px;padding:8px 12px;
-  text-align:left;font-size:14px;font-weight:650}
-.member-actions details button:hover,.member-actions details a:hover{color:var(--green);background:#0d2719}
 .member-sections{margin-top:20px}
 .member-section{scroll-margin-top:90px;padding-block:6px}
 .member-section summary{font-size:16px;font-weight:650;padding:14px 0;line-height:1.5}
@@ -85,7 +71,7 @@
   .member-stats strong{font-size:31px}
   .member-stats span{font-size:13px}
   .member-tools{gap:0 14px}
-  .member-follow{padding:6px 11px;font-size:13px}
+
   .member-page .member-check{font-size:14px}
   .member-actions details>div{right:0}
 }
