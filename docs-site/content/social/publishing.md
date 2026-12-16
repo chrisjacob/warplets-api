@@ -11,6 +11,12 @@ Start in **Social** or open the composer from a Meme or Earn. Write your full co
 
 One prerecorded YouTube video can accompany a post. Streams and playlists are excluded. Unsafe or unavailable embeds can be hidden. Only the original contribution on 10X counts for content scoring. A link alone is insufficient. Video playback is currently unavailable. Use fictional examples only.
 
+## Returning to a draft
+
+While signed in, you can move between 10X sections in the same tab and return to the same editor. The tab can remember up to three unfinished posts, including prepared images. Check the content and tags again. You must accept the CC0 notice again before publishing.
+
+Keep a separate copy of anything important. Refreshing the tab, leaving the app or ending the session can clear these drafts. A post already submitted for review follows the [moderation process](/social/moderation/).
+
 ## After publishing
 
 Share the permanent post link or dismiss the prompt. You may publish your own work elsewhere first or later. **Also posted on** links can be added, replaced or removed separately. They may show a connection between your accounts. A link alone does not verify ownership. Sharing, visits and sign-ups earn no points. You can see the activity counts on your own post after reopening it. They count events, so a repeat visit can count again.

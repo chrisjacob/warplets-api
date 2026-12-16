@@ -218,6 +218,8 @@ test('Six destinations share one composer and an optional wallet boundary',()=>{
   assert.match(text('start/wallet'),/7-day cooldown/);
   assert.match(text('social/publishing'),/500 characters.*10,000.*4 images/);
   assert.match(text('social/publishing'),/15 minutes from first publication/);
+  assert.match(text('social/publishing'),/same tab.*three unfinished posts.*accept the CC0 notice again/);
+  assert.match(text('social/publishing'),/Refreshing the tab.*ending the session can clear these drafts/);
   assert.match(text('social/publishing'),/1–3 relevant Meme tags/);
   assert.match(text('social/cc0'),/copy, change, share or sell/);
   assert.match(text('social/cc0'),/no remix opt-out/);
