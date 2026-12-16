@@ -1,6 +1,7 @@
 import {Icon} from './icon';
 import {useLayoutEffect,useRef,useState,type FormEvent} from 'react';
 import {links} from './community-links';
+import {Avatar} from './avatar';
 import {navigate} from './navigation';
 import {serviceLabel,useCommunity,type Community} from './community';
 import {matchesTopic} from './community-topics';
@@ -175,9 +176,9 @@ function WritePost({draft}:{draft?:Community['draft']}){
   return <div className="write-post">
     <a className="link" href={parent?links.post(parent):'/social'}><Icon name="back"/> Back to {parent?'post':'Social'}</a>
     <h1>{edit?'Edit post':parent?'Respond':'New post'}<span>.</span></h1>
-    <p>{me.name} · {me.used} of {me.limit} posts today · Resets at 00:00 UTC</p>
+    <p className="composer-byline"><Avatar person={me}/><span>{me.name} · {me.used} of {me.limit} posts today · Resets at 00:00 UTC</span></p>
     {edit?<p>Edits are open for 15 minutes from first publication. Reassessment replaces your Card snapshot, time and scoring engagement.</p>:
-      parent&&data.post?<blockquote>{data.post.author.name} · {data.post.text.slice(0,240)}</blockquote>:
+      parent&&data.post?<blockquote><Avatar person={data.post.author}/> {data.post.author.name} · {data.post.text.slice(0,240)}</blockquote>:
       <p>Tell the whole story here. Each eligible post or response enters Earn automatically.</p>}
     <form onSubmit={submit} onChangeCapture={()=>{dirty.current=true;}} onClickCapture={()=>{dirty.current=true;}}>
       <div className="idea-row">

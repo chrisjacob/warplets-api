@@ -1,5 +1,9 @@
 # Studio campaign art
 
+## Member portraits · 16 December 2026
+
+`avatars.webp` contains 16 original AI-generated anime portraits. The 544 × 544 sheet has four rows of four 136-pixel squares. Read left to right, top to bottom. Profile choices use the zero-based positions, so keep the order stable. The first six match the original Social contributors. Portraits are illustrations and carry no verification or ownership status.
+
 ## Future characters · 16 December 2026
 
 The 60 entries in [memes.json](../../../studio/community/memes.json) use original illustrations from ten AI-generated, three-by-two comic sheets. Each character gets a 500-pixel square WebP and a 112-pixel list thumbnail under `memes/`, named by the lowercase ticker. The larger images keep the same crop as the thumbnails. The small versions keep dense release and pool lists lightweight.

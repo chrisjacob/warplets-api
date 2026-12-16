@@ -45,6 +45,9 @@
 }
 .creator-row strong {font:italic 900 32px/1 var(--face);color:var(--green)}
 .creator-row bdi {font-weight:700}
+.archive-author {display:flex;align-items:center;gap:10px}
+.archive-author .profile-avatar {flex:none}
+.archive-author bdi {min-width:0}
 .creator-row p {margin:10px 0}
 .creator-row span {font-size:14px;color:var(--muted)}
 .creator-row a {grid-column:2}

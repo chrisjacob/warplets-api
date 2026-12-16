@@ -41,6 +41,13 @@ test('invited demo keeps one profile across timelines and never connects a walle
         const method=r.method();
         const headers=method==='POST'?{origin:loopback,'content-type':'application/json'}:{};
         const response=await route.fetch({url:loopback+path,headers});
+        // The active invitation may predate preset storage. Keep that
+        // member's choice in the tab and never send an unsupported write.
+        if(width===390&&path.startsWith('/api/studio/community')){
+          if(method==='POST'&&r.postDataJSON()?.kind==='avatar')errors.push('Legacy portrait write');
+          const json=JSON.parse(await response.text(),(k,v)=>k==='avatar'||k==='avatarPresets'?undefined:v);
+          return route.fulfill({response,json});
+        }
         return route.fulfill({response});
       }
       const key=path.startsWith('/assets/')?path:'/index.html';
@@ -111,6 +118,22 @@ async function exercise(page,origin) {
   await empty.waitFor();
   await page.getByText('Welcome back, '+alias,{exact:false}).waitFor();
   await width();
+  const portrait=async link=>link.locator('.profile-avatar').getAttribute('data-avatar');
+  const original=await portrait(profile);
+  assert.equal(await portrait(page.locator('.account-person')),original);
+  const choice=original==='0'?'15':'0';
+  await profile.click();
+  await button('Change avatar').click();
+  const picker=page.getByRole('dialog',{name:'Choose an avatar'});
+  assert.equal((await picker.innerText()).includes('this tab'),page.viewportSize().width===390);
+  assert.equal(await picker.evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+  await picker.locator('input[name=portrait][value="'+choice+'"]').locator('..').click();
+  await button('Save avatar').click();
+  await picker.waitFor({state:'hidden'});
+  assert.equal(await portrait(profile),choice);
+  await page.goto(origin);
+  await empty.waitFor();
+  assert.equal(await portrait(page.locator('.account-person')),choice);
   await choose('15 months');
   await holding.first().waitFor();
   assert.equal(await holding.count(),15);
@@ -142,6 +165,7 @@ async function exercise(page,origin) {
     await page.locator(selector).first().waitFor();
     assert.equal(await page.locator(selector).count(),count,path);
     await profile.waitFor();
+    assert.equal(await portrait(profile),choice);
     await width();
     if(path==='/memes'){
       const filter=page.getByRole('searchbox',{name:'Search memes'});
@@ -163,6 +187,7 @@ async function exercise(page,origin) {
   await page.goto(origin+'/social/compose');
   const editor=page.locator('textarea').first();
   await editor.fill('Keep this draft');
+  assert.equal(await portrait(page.locator('.composer-byline')),choice);
   await choose('First launch');
   assert.equal(await editor.inputValue(),'Keep this draft');
   // The same tab can return to unfinished work. Publication consent must

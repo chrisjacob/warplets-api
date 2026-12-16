@@ -1,4 +1,5 @@
 import {Icon} from './icon';
+import {Avatar} from './avatar';
 import {useEffect, useRef, useState} from 'react';
 import type {Placing, Score} from '../../studio/community/earn.mjs';
 import type {Award, Outage, Quote} from '../../studio/community/claims.mjs';
@@ -8,10 +9,10 @@ import {doc} from './guide';
 import './results.css';
 
 export type Act = (input: Record<string, unknown>) => Promise<void>;
-export type BoardRow = Placing & {name: string; text: string};
+export type BoardRow = Placing & {name: string; text: string; avatar?: number | null};
 export type ResultsData = {
   now: number;
-  me: {id: string; name: string; wallet: string | null; linked?: number | null; recovered?: number | null} | null;
+  me: {id: string; name: string; avatar?: number | null; wallet: string | null; linked?: number | null; recovered?: number | null} | null;
   board: BoardRow[];
   daily: BoardRow[];
   mine: {id: string; text: string; submittedAt: number; score: Score; card?: string | null}[];
@@ -117,7 +118,8 @@ function Rankings({data}: {data: ResultsData}) {
           <span className="earn-rank">#{r.rank}</span>
           <div>
             <a className="earn-name" href={links.creator(r.creatorId)}>
-              <bdi>{r.name}</bdi>{r.creatorId === data.me?.id ? ' · You' : ''}
+              <Avatar person={{id:r.creatorId, name:r.name, avatar:r.avatar}}/>
+              <span><bdi>{r.name}</bdi>{r.creatorId === data.me?.id ? ' · You' : ''}</span>
             </a>
             <a className="earn-post" href={links.post(r.rankPostId)} dir="auto">{excerpt(r.text)}</a>
           </div>
@@ -140,8 +142,13 @@ function Personal({data}: {data: ResultsData}) {
   const me = data.me;
   const row = data.board.find(r => r.creatorId === me?.id);
   return <section id="score" className="earn-personal" tabIndex={-1}>
-    <p className="kicker">Private breakdown</p>
-    <h2>My score<span>.</span></h2>
+    <div className="earn-row">
+      <div>
+        <p className="kicker">Private breakdown</p>
+        <h2>My score<span>.</span></h2>
+      </div>
+      {me && <a className="earn-name" href={links.profile}><Avatar person={me}/><bdi>{me.name}</bdi></a>}
+    </div>
     {!me ? <p><a className="text" href={links.join('/earn'+(location.hash.startsWith('#score-')?location.hash:'#score'))}>Sign in or create a profile</a> to see your scores.
       You can compete without linking a wallet.</p> : <>
       {row && <div className="earn-row earn-summary">

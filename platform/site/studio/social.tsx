@@ -7,6 +7,7 @@ import {useFeed} from './ecosystem';
 import {Deferred} from './deferred';
 import {CreatorActions} from './creator-actions';
 import {doc} from './guide';
+import {Avatar} from './avatar';
 import {Icon} from './icon';
 import descent from './assets/outrun.webp';
 import outrun from '../../studio/community/outrun.json';
@@ -23,10 +24,9 @@ export async function preloadSocial(url:URL){
 }
 const SeriesArt=lazy(()=>import('./series-art').then(m=>({default:m.SeriesArt})));
 const moment=(t:number)=>new Date(t).toISOString().slice(5,16).replace('T',' · ')+' UTC';
-const tone=(key:string)=>[...key].reduce((n,x)=>n+x.charCodeAt(0),0)%5;
 function Author({author,at}:{author:Creator;at:number}){
   return <a className="byline" href={links.creator(author.id)}>
-    <span aria-hidden="true" className={'monogram tint-'+tone(author.name)}>{author.name.slice(0,2)}</span>
+    <Avatar person={author}/>
     <span><strong>{author.name}</strong><small>{author.title} · {author.percent}% Trust · {moment(at)}</small></span>
   </a>;
 }
@@ -172,7 +172,7 @@ function TopicList(){
 function Actions(){
   const {data,query,url}=useCommunity();
   return <div className="idea-row social-tools">
-    {data.me?<><a href={links.profile}>{data.me.name}</a>
+    {data.me?<><a href={links.profile} className="social-person"><Avatar person={data.me}/><bdi>{data.me.name}</bdi></a>
       <a href={links.inbox}><Icon name="inbox"/> Inbox{data.unread&&<span className="inbox-unread" aria-label="Unread messages"/>}</a></>:<a href={links.join(url.pathname+url.search)}>Create profile</a>}
     <a className="action" href={links.compose(query.get('tag')||undefined)}><Icon name="plus"/> New post</a>
   </div>;
@@ -228,7 +228,7 @@ function Detail(){
   return <div className="single-story">
     <div className="social-heading"><a className="link" href="/social"><Icon name="back"/> Social</a><Actions/></div>
     <h1>{post?.article?'Article':'Post'}<span>.</span></h1>
-    {post?<>{data.parent&&<blockquote><a href={links.post(data.parent.id)}>{data.parent.author.name} · {data.parent.text.slice(0,180)}</a></blockquote>}
+    {post?<>{data.parent&&<blockquote><a href={links.post(data.parent.id)}><Avatar person={data.parent.author}/> {data.parent.author.name} · {data.parent.text.slice(0,180)}</a></blockquote>}
       <Story post={post} detail/>
       <h2>Responses<span>.</span></h2><List/></>:<p>This post is no longer available.</p>}
   </div>;

@@ -51,6 +51,12 @@ async function fit(page) {
       area.style.fontSize = factor * 100 + '%';
       return [...area.querySelectorAll('*')].filter(e => {
         const box = e.getBoundingClientRect();
+        // Only the clipped 4×4 sheet may extend beyond its on-screen frame.
+        if (e.matches('.profile-avatar > img') && getComputedStyle(e.parentElement).overflow==='hidden') {
+          const frame = e.parentElement.getBoundingClientRect();
+          if (frame.width>0 && frame.left>=0 && frame.right<=window.innerWidth &&
+            Math.abs(box.width-4*frame.width)<0.5 && Math.abs(box.height-4*frame.height)<0.5) return false;
+        }
         return box.right > window.innerWidth + 0.5 || box.left < -0.5;
       }).map(e => [e.tagName,e.className]);
     },scale);
@@ -241,4 +247,87 @@ test('T02, T17 · an unused demo code cannot reopen a recovered profile', async 
   await stale.goto(origin + '/earn#claims');
   await stale.getByText('Sign in to see awards',{exact:false}).waitFor();
   assert.equal(await stale.locator('.earn-lines').count(),0);
+});
+
+test('T02 · avatar changes are explicit, durable and scoped to one creator', async t => {
+  const {device,origin} = await lab(t);
+  const owner = await device(), visitor = await device();
+  const portrait = '.profile-avatar[data-avatar]';
+  const heading = page => page.locator('.member-heading '+portrait);
+  async function image(avatar) {
+    await avatar.scrollIntoViewIfNeeded();
+    const rendered = await avatar.evaluate(async el => {
+      const img = el.matches('img') ? el : el.querySelector('img');
+      if (!img) throw Error('Missing portrait image');
+      await img.decode();
+      const frame = el.getBoundingClientRect(), sheet = img.getBoundingClientRect();
+      return {id:el.dataset.avatar,src:img.currentSrc,
+        column:Math.round((frame.left-sheet.left)/frame.width),row:Math.round((frame.top-sheet.top)/frame.height)};
+    });
+    assert.match(rendered.id,/^(?:[0-9]|1[0-5])$/);
+    assert.equal(rendered.column,Number(rendered.id)%4);
+    assert.equal(rendered.row,Math.floor(Number(rendered.id)/4));
+    return rendered;
+  }
+  async function bylines() {
+    await visitor.goto(origin+'/social');
+    const links = visitor.locator('.stream .idea .byline');
+    await links.first().waitFor();
+    const authors = new Map();
+    for (const link of await links.all()) {
+      const path = await link.getAttribute('href');
+      const avatar = await image(link.locator(portrait));
+      if (authors.has(path)) assert.deepEqual(avatar,authors.get(path),path);
+      authors.set(path,avatar);
+    }
+    assert.ok(authors.size>1,'Expected multiple seeded authors');
+    assert.equal(new Set([...authors.values()].map(a=>a.id)).size,authors.size,'Distinct seeded portraits');
+    return authors;
+  }
+  const seeded = await bylines();
+  await owner.goto(origin+'/social/join?next=%2Fsocial%2Fprofile');
+  await signIn(owner,'OrbitPainter');
+  const change = button(owner.locator('.member-heading'),'Change avatar');
+  const picker = owner.getByRole('dialog',{name:'Choose an avatar',exact:true});
+  const choices = picker.locator('input[type=radio][name=portrait]');
+  const original = await image(heading(owner));
+  const target = original.id==='15'?'0':'15';
+  const option = choices.and(picker.locator('[value="'+target+'"]'));
+  await change.click();
+  await picker.waitFor();
+  assert.equal(await picker.evaluate(el=>el.matches('dialog[open]')),true);
+  assert.deepEqual(await choices.evaluateAll(inputs=>inputs.map(i=>Number(i.value)).sort((a,b)=>a-b)),
+    Array.from({length:16},(_,i)=>i));
+  await option.locator('..').click();
+  assert.equal(await option.isChecked(),true);
+  await button(picker,'Cancel').click();
+  await picker.waitFor({state:'hidden'});
+  assert.deepEqual(await image(heading(owner)),original);
+
+  await change.click();
+  assert.equal(await picker.locator('input[name=portrait]:checked').inputValue(),original.id);
+  await option.locator('..').click();
+  await button(picker,'Save avatar').click();
+  await picker.waitFor({state:'hidden'});
+  await owner.locator('.member-heading '+portrait+'[data-avatar="'+target+'"]').waitFor();
+  const saved = await image(heading(owner));
+  assert.notEqual(saved.id,original.id);
+  await owner.reload();
+  assert.deepEqual(await image(heading(owner)),saved);
+
+  const path = await owner.getByRole('link',{name:'Public view',exact:true}).getAttribute('href');
+  assert.match(path,/^\/social\/creator\//);
+  const read = visitor.waitForResponse(r=>r.url()===origin+'/api/studio/community'&&r.request().method()==='POST');
+  await visitor.goto(origin+path);
+  assert.deepEqual(await image(heading(visitor)),saved);
+  assert.equal(await visitor.locator('.member-heading h1 bdi').textContent(),'OrbitPainter');
+  assert.equal(await button(visitor,'Change avatar').count(),0);
+  assert.equal(await visitor.locator('input[name=portrait], .member-sections').count(),0);
+  const publicView = await (await read).json();
+  assert.ok(!publicView.me);
+  assert.equal(publicView.creator.name,'OrbitPainter');
+  assert.equal(publicView.creator.avatar,Number(target));
+  for (const key of ['settings','bank','breakdown','limit','used','cards','recovered'])
+    assert.equal(Object.hasOwn(publicView.creator,key),false,key+' in public creator');
+  assert.deepEqual(await bylines(),seeded,'Changing one avatar must leave the other creators untouched');
 });

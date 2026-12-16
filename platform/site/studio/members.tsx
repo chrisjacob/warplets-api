@@ -1,3 +1,5 @@
+import {Avatar} from './avatar';
+import {Portrait} from './portrait-picker';
 import {Icon} from './icon';
 import {useEffect, useRef, useState, type FormEvent} from 'react';
 import config from '../../studio/community-v2.json';
@@ -123,7 +125,7 @@ function Profile({creator}: {creator: Creator | Member}) {
   const own = data.me?.id === creator.id;
   return <div className="member-story">
     <div className="member-heading" data-creator={creator.id}>
-      <span className="member-avatar" aria-hidden="true">{creator.name.slice(0,2).toUpperCase()}</span>
+      <Portrait person={creator} own={own}/>
       <div>
         <p className="kicker">{own ? 'My profile' : 'Creator'}</p>
         <h1><bdi>{creator.name}</bdi><span>.</span></h1>
@@ -279,7 +281,7 @@ function Controls() {
     <summary>Muted and blocked creators · {data.controls.length}</summary>
     <p>Mute to hide a creator in your feed. Block to prevent interaction and remove follows in both directions.</p>
     {data.controls.map(c => <div className="member-tools" key={c.id + c.kind}>
-      <bdi>{c.name}</bdi>
+      <Avatar person={c}/><bdi>{c.name}</bdi>
       <button className="option" disabled={busy} onClick={() => send({kind:c.kind,id:c.id,active:false})}>
         {c.kind === 'mute' ? 'Unmute' : 'Unblock'}</button>
     </div>)}
@@ -407,7 +409,7 @@ export function Members() {
       <h1>Wallet<span>.</span></h1>
       {owner?.wallet ? <>
         <p>Wallet ID · {owner.wallet}</p>
-        <a className="link" href={links.creator(owner.id)}>View {owner.name} <Icon name="arrow"/></a>
+        <a className="link" href={links.creator(owner.id)}><Avatar person={owner}/> View {owner.name} <Icon name="arrow"/></a>
         <FinancialProof creator={owner}/>
       </> : <p>No public profile is linked to this wallet.</p>}
     </> : page === 'creator' ? creator ? <Profile creator={creator}/> : <>

@@ -1,2 +1,10 @@
 .account-heading .kicker a{overflow-wrap:anywhere}
 .member-join .action+.small{margin-top:16px}
+.account-person{display:inline-flex;align-items:center;gap:9px;max-width:100%;overflow-wrap:anywhere}
+.mast .profile-link{padding:4px 15px 4px 5px;gap:8px}
+.mast .profile-avatar{width:34px}
+@media(max-width:850px){
+  .mast .profile-link{width:44px;min-width:44px;height:44px;padding:3px}
+  .mast .profile-link>span:last-child{display:none}
+  .mast .profile-avatar{width:36px}
+}

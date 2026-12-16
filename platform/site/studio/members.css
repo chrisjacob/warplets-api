@@ -24,8 +24,26 @@
 .member-heading{position:relative}
 .member-heading>div:first-of-type{flex:1;min-width:min(160px,100%)}
 .member-heading .member-actions{margin-left:auto}
-.member-avatar{display:grid;place-items:center;width:78px;aspect-ratio:1;border-radius:50%;font:italic 900 38px/1 var(--face);
-  color:#052813;background:linear-gradient(150deg,#bcffdc,#00ff66);box-shadow:inset 0 0 0 4px #043018;outline:1px solid #00ff66}
+.member-heading .member-avatar{display:block;width:86px}
+.portrait-edit{position:relative;border-radius:50%;flex:none}
+.portrait-pencil,.portrait-mark{position:absolute;bottom:-1px;right:-1px;display:grid;place-items:center;box-sizing:border-box;
+  color:var(--black);background:var(--green);width:29px;height:29px;border:3px solid var(--black);border-radius:50%;font-size:13px}
+.portrait-edit:hover .member-avatar{outline:2px solid var(--green);outline-offset:2px}
+.portrait-picker{width:min(92vw,472px);max-height:91dvh;padding:clamp(16px,4vw,30px);overscroll-behavior:contain}
+.portrait-picker h2{font-size:clamp(32px,8vw,48px);padding:0}
+.portrait-picker .small{color:var(--muted);margin-top:8px}
+.portrait-picker fieldset{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(12px,3vw,18px);border:0;padding:0;min-width:0;margin:24px 0}
+.portrait-picker label{position:relative;display:block;margin:0;cursor:pointer;min-height:44px}
+.portrait-picker input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.portrait-picker .profile-avatar{display:block;width:100%;pointer-events:none}
+.portrait-picker input:checked+.profile-avatar{outline:3px solid var(--green);outline-offset:3px}
+.portrait-picker input:focus-visible+.profile-avatar{box-shadow:0 0 0 2px var(--paper)}
+.portrait-picker label:hover .profile-avatar{box-shadow:0 0 0 2px var(--paper)}
+.portrait-mark{width:24px;height:24px;pointer-events:none;border-width:2px}
+.portrait-actions{display:flex;justify-content:flex-end;gap:12px;flex-wrap:wrap}
+.portrait-actions .option,.portrait-actions .action{margin:0;min-height:44px}
+.portrait-actions .action{flex:1}
+body:has(.portrait-picker[open]){overflow:hidden}
 .member-stats{gap:16px clamp(20px,4.5vw,58px);margin:24px 0}
 .member-stats span{color:var(--muted);font-size:14px}
 .member-stats strong{font:italic 900 38px/1 var(--face);display:block;margin-bottom:4px;color:var(--paper)}
@@ -64,7 +82,9 @@
 .member-event strong{color:var(--green)}
 @media(max-width:540px){
   .member-heading{gap:12px}
-  .member-avatar{width:54px;font-size:26px}
+  .member-heading .member-avatar{width:64px}
+  .portrait-pencil{width:25px;height:25px;font-size:12px}
+  .portrait-mark{width:21px;height:21px;font-size:11px}
   .member-page .kicker{font-size:10px;letter-spacing:.08em;margin-bottom:6px}
   .member-page h1{font-size:clamp(34px,9vw,46px)}
   .member-stats{margin:20px 0;gap:16px 20px}

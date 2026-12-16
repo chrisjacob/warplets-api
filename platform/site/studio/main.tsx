@@ -1,5 +1,5 @@
 import {Appearance} from './appearance';
-import {lazy, useLayoutEffect, useState} from 'react';
+import {lazy, useLayoutEffect, useState, type ReactNode} from 'react';
 import {committed,install,navigate,summary} from './navigation';
 import {createRoot} from 'react-dom/client';
 import {EligibilityPage, Wallet, type Session} from './wallet';
@@ -33,7 +33,7 @@ const links=[
   ['/earn','Earn','M7 3h10v6c0 8-10 8-10 0ZM7 5H3q0 7 5 7M17 5h4q0 7-5 7M12 15v6m-5 0h10'],
 ];
 function Logo({home}:{home:boolean}){return <a className="logo" aria-label="10X.meme home" href="/" aria-current={home?'page':undefined}>10X<span>.</span>meme</a>;}
-function App({alias,url,revision,y}:{alias?:string;url:URL;revision:number;y?:number}){
+function App({alias,portrait,url,revision,y}:{alias?:string;portrait?:ReactNode;url:URL;revision:number;y?:number}){
   const path=url.pathname;
   const slug=path.startsWith('/memes/')?path.slice(7):undefined;
   const section=slug?'/memes':path.startsWith('/social/')?'/social':path;
@@ -58,7 +58,7 @@ function App({alias,url,revision,y}:{alias?:string;url:URL;revision:number;y?:nu
   // including public routes that do not need the private portfolio reader.
   const content=<main key={revision+':'+(session?.revision??'')} id="main" tabIndex={-1} data-simulation={simulation||undefined} data-months={months} className={marketing?'':'wrap inner'}>
     <Deferred label={page} blocking>
-      {marketing?(months?<MonthHome/>:<Home/>):section==='/'?<Dashboard alias={alias}/>:
+      {marketing?(months?<MonthHome/>:<Home/>):section==='/'?<Dashboard alias={alias} portrait={portrait}/>:
         section==='/social'?<Social/>:section==='/memes'?<Memes releases={releases} slug={slug}/>:
         section==='/cards'?<Cards/>:section==='/stake'?<Stake/>:section==='/earn'?<Earn/>:
         months||demo?<section><p className="kicker">Presale access</p><h1>Eligibility<span>.</span></h1>
@@ -76,7 +76,8 @@ function App({alias,url,revision,y}:{alias?:string;url:URL;revision:number;y?:nu
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={icon}/></svg>{label}</a>)}</nav>
       <a className="manual" aria-label="Documentation" href={doc('/')}>
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span>Docs</span></a>
-      {demo?<a className="wallet" href={alias?communityLinks.profile:communityLinks.join('/')}>{alias?'My profile':'Sign in'}</a>:
+      {demo?alias?<a className="wallet profile-link" href={communityLinks.profile} aria-label="My profile">{portrait}<span>My profile</span></a>:
+        <a className="wallet" href={communityLinks.join('/')}>Sign in</a>:
         !months&&<Wallet wallet={wallet} setWallet={setSession} canRank={section==='/eligibility'&&canRank}/>}
     </div></header>
     {(highlight.phase==='launch'||highlight.phase==='presale')&&
@@ -97,8 +98,8 @@ function App({alias,url,revision,y}:{alias?:string;url:URL;revision:number;y?:nu
 }
 const root=createRoot(document.getElementById('studio')!);
 install((url,revision,y)=>{
-  const screen=(alias?:string)=>{
-    const page=<App alias={alias} url={url} revision={revision} y={y}/>;
+  const screen=(alias?:string,portrait?:ReactNode)=>{
+    const page=<App alias={alias} portrait={portrait} url={url} revision={revision} y={y}/>;
     return mode?<Months count={count===60?60:15} collector={mode==='collector'}>{page}</Months>:page;
   };
   // A single Suspense boundary survives transitions. The old page stays

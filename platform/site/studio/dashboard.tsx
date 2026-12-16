@@ -40,7 +40,7 @@ function Holdings({positions}:{positions:Position[]}){
   </>;
 }
 
-export function Dashboard({alias}:{alias?:string}){
+export function Dashboard({alias,portrait}:{alias?:string;portrait?:import('react').ReactNode}){
   const {access,data,wallet}=usePortfolio();
   const {releases,months}=useFeed();
   const release=featured(releases);
@@ -63,9 +63,9 @@ export function Dashboard({alias}:{alias?:string}){
     [actionFor(release),pathFor(release),release.phase==='upcoming'?'Start with the story and the planned terms. No funds are needed.':'Review this release and your options.'];
   return <div className="account">
     <div className="account-heading"><h1>My 10X<span>.</span></h1>
-      <p className="kicker"><span className="dot"/>{alias?
-        <a href={links.profile}>@{alias}</a>:
-        months?'Portfolio':'Signed in · '+short(wallet)}</p></div>
+      <p className="kicker">{alias?
+        <a className="account-person" href={links.profile}>{portrait}@{alias}</a>:
+        <><span className="dot"/>{months?'Portfolio':'Signed in · '+short(wallet)}</>}</p></div>
     <section className="next"><div><p className="kicker">Up next</p><h2>{label}</h2><p>{explanation}</p>
       <a href={months&&position?'/memes/'+position.ticker.toLowerCase()+'#position':link} className="action">{link.startsWith('#')?'View amounts':'Explore'} <Icon name="arrow"/></a></div>
     </section>

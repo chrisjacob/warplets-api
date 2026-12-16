@@ -7,7 +7,7 @@ import type {ResultsData} from './results';
 import outrun from '../../studio/community/outrun.json';
 
 export type Creator={
-  id:string; name:string; wallet:string|null; streak:number; badges:number[]; title:string; percent:number;
+  id:string; name:string; avatar?:number|null; wallet:string|null; streak:number; badges:number[]; title:string; percent:number;
   highest:number|null; discovery:{usd:number|null;weight:number;missing:number;asOf:number|null};
   positions:{token:string;quantity:number;at:number;verified:boolean;active:boolean}[];
   following:boolean; muted:boolean;
@@ -24,11 +24,11 @@ export type Contribution={
   liked:boolean;likes:number;replies:number;score:Score|null;
 };
 export type Community={
-  releaseTags?:boolean;
+  releaseTags?:boolean;avatarPresets?:boolean;
   compact?:boolean;expires:number|null;now:number;me:Member|null;revisionKey:string|null;topics:Record<string,[string,string,string]>;boost:boolean;paused:boolean;
   posts:Contribution[];post?:Contribution;parent?:Contribution;creator?:Creator;owner?:Creator;notice:string;before?:number;after?:string;older?:number;
   unread:boolean;notices:{id:number;kind:string;target:string;label:string;at:number;seen:number;deliveries:Record<string,{status:string}>}[];
-  queue:{id:string;action:string;at:number;reason:string}[];controls:{id:string;name:string;kind:string}[];
+  queue:{id:string;action:string;at:number;reason:string}[];controls:{id:string;name:string;kind:string;avatar?:number|null}[];
   challenge?:{id:string;pin:string;message:string;until:number};fixtureWallets:string[];closed?:boolean;more?:boolean;
   referrals?:{shares:number;visits:number;joins:number};action?:string;id?:string;receipt?:string;reason?:string;draft?:Contribution&{edit?:string};image?:string;
 }&Partial<Omit<ResultsData,'now'|'me'>>;

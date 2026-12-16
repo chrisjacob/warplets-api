@@ -27,7 +27,7 @@ const editions=[
 ];
 const artwork = new Set([
   ...editions.flatMap(id=>['assets/memes/'+id+'.webp','assets/memes/'+id+'-sm.webp']),
-  'assets/warplet-exponential.webp', 'assets/cards-campaign.webp', 'assets/outrun.webp', 'mark.svg',
+  'assets/warplet-exponential.webp', 'assets/cards-campaign.webp', 'assets/outrun.webp', 'assets/avatars.webp', 'mark.svg',
   'assets/BarlowCondensed-BlackItalic-Studio.ttf',
 ]);
 function browserBoundary(): Plugin {
@@ -109,6 +109,13 @@ export default defineConfig({
     outDir: '../dist-studio', emptyOutDir: true, target: 'es2022', assetsInlineLimit: 0,
     // Combine tiny shared chunks instead of issuing one request per helper.
     // Keep the wallet and simulation boundaries independently tested.
-    rollupOptions:{output:{experimentalMinChunkSize:1800}},
+    rollupOptions:{output:{
+      experimentalMinChunkSize:1800,
+      // Profiles and their portraits arrive together on Social and Earn.
+      onlyExplicitManualChunks:true,
+      manualChunks(id){
+        if(/\/studio\/(?:community(?:-topics)?\.tsx|avatar\.(?:tsx|css))$/.test(normalizePath(id)))return 'community';
+      },
+    }},
   },
 });

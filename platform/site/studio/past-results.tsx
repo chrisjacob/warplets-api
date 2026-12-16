@@ -1,4 +1,5 @@
 import {Icon} from './icon';
+import {Avatar} from './avatar';
 import {useState} from 'react';
 import {Claims,doc,format,positive,standard,useFeed,usePortfolio} from './ecosystem';
 import type {Post} from './participate-data';
@@ -38,7 +39,9 @@ function CreatorRow({post}: {post: Post}) {
   return <li className="creator-row">
     <strong>#{post.rank}</strong>
     <div>
-      <bdi>{post.author}</bdi>
+      {months && !post.url ? <div className="archive-author">
+        <Avatar person={{name:post.author}}/><bdi>{post.author}</bdi>
+      </div> : <bdi>{post.author}</bdi>}
       <p dir="auto">{post.excerpt}</p>
       <span>{release ? <a className="text" href={'/memes/' + release.id}>{'$' + post.ticker}</a> : '$' + post.ticker}
         {' · '}{post.score}/100 raw · {post.settled ? 'Settled' : 'Provisional'}</span>
