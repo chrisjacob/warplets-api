@@ -1,4 +1,3 @@
-import {supportedPost, type SupportedPost} from '../../earn/supported-post.mjs';
 import rules from '../../studio/standard-v1.json';
 
 export type Pool = {
@@ -21,23 +20,10 @@ export type Post = {
   settled: boolean;
 };
 
-// Use the ledger's URL normalizer. Recognition is not identity, consent or
-// authorship verification. No third-party HTML, embeds or visits on paste.
-const platforms: Record<SupportedPost['source'], string> = {x: 'X', farcaster: 'Farcaster'};
-export function parseLink(value: string) {
-  if (!/^https:\/\/[a-z.]+\//i.test(value) || value.split(/[?#]/)[0].includes('%')) return null;
-  try {
-    const post = supportedPost(value);
-    return {platform: platforms[post.source], href: post.canonicalUrl};
-  } catch {
-    return null;
-  }
-}
-
 const scale = 1_000_000_000n;
 const supply = BigInt(rules.supply) * scale;
 const reserve = supply * BigInt(rules.allocation.stake) / 100n;
-const ticker = (s: unknown) => typeof s === 'string' && /^[A-Z0-9]{1,12}$/.test(s);
+export const ticker = (s: unknown) => typeof s === 'string' && /^[A-Z0-9]{1,12}$/.test(s);
 const millis = (n: number) => Number.isSafeInteger(n) && n > 0 && n <= 253402300799999;
 const amount = (s: unknown) => typeof s === 'string' && /^(0|[1-9]\d{0,9})(\.\d{1,9})?$/.test(s);
 
@@ -52,22 +38,6 @@ export function isPool(input: unknown): input is Pool {
     amount(p.remainingRewards) && units(p.remainingRewards) <= reserve &&
     (p.founderStake === undefined || (amount(p.founderStake) && units(p.founderStake) <= units(p.totalStaked))) &&
     millis(p.asOf) && millis(p.endsAt) && (p.endsAt > p.asOf || units(p.remainingRewards) === 0n);
-}
-
-function text(value: unknown, max: number) {
-  return typeof value === 'string' && value.length <= max && value.trim().length > 0 &&
-    !/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(value);
-}
-
-export function isPost(input: unknown): input is Post {
-  const post = input as Post;
-  return !!post && ticker(post.ticker) && text(post.author, 64) && text(post.excerpt, 500) &&
-    text(post.url, 2048) && !!parseLink(post.url) &&
-    Number.isInteger(post.rank) && post.rank >= 1 && post.rank <= rules.earn.winners &&
-    Number.isInteger(post.score) && post.score >= 0 && post.score <= 100 &&
-    typeof post.settled === 'boolean' && typeof post.week === 'string' &&
-    /^\d{4}-\d{2}-\d{2}$/.test(post.week) && Number.isFinite(Date.parse(post.week)) &&
-    new Date(post.week).toISOString().startsWith(post.week);
 }
 
 // A position preview may use only the balance on the selected side. A

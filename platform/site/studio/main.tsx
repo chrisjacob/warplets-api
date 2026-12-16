@@ -1,5 +1,5 @@
 import {Appearance} from './appearance';
-import {lazy, useState} from 'react';
+import {lazy, useEffect, useState, type ReactNode} from 'react';
 import {createRoot} from 'react-dom/client';
 import {EligibilityPage, Wallet, type Session} from './wallet';
 import {Deferred} from './deferred';
@@ -10,12 +10,28 @@ import {mode,PreviewButton} from './preview-mode';
 import './studio.css';
 import './ecosystem.css';
 
-const Social=lazy(()=>import('./social'));
+// Navigation is a full document load. Mount a ready page immediately instead
+// of making its first read wait for a Suspense retry. Keep Deferred around
+// each route for nested tools, missing chunks and the existing reload action.
+function route<P extends object>(load:()=>Promise<(props:P)=>ReactNode>){
+  return function Page(props:P){
+    const [module,setModule]=useState<{View:(props:P)=>ReactNode}|null|'failed'>(null);
+    useEffect(()=>{
+      let active=true;
+      load().then(View=>{if(active)setModule({View});},()=>{if(active)setModule('failed');});
+      return ()=>{active=false;};
+    },[]);
+    if(module==='failed')throw Error('Route unavailable');
+    if(!module)return <p className="small loading" role="status">Loading {page}…</p>;
+    return <module.View {...props}/>;
+  };
+}
+const Social=route(async()=>(await import('./social')).default);
 const Selections=lazy(()=>import('./social').then(m=>({default:m.Selections})));
-const Memes=lazy(()=>import('./releases').then(m=>({default:m.Memes})));
-const Cards=lazy(()=>import('./cards').then(m=>({default:m.Cards})));
-const Stake=lazy(()=>import('./participate').then(m=>({default:m.Stake})));
-const Earn=lazy(()=>import('./earn-page').then(m=>({default:m.Earn})));
+const Memes=route(async()=>(await import('./releases')).Memes);
+const Cards=route(async()=>(await import('./cards')).Cards);
+const Stake=route(async()=>(await import('./participate')).Stake);
+const Earn=route(async()=>(await import('./earn-page')).Earn);
 const Dashboard=lazy(()=>import('./dashboard').then(m=>({default:m.Dashboard})));
 const Months=lazy(()=>import('./months'));
 const MonthHome=lazy(()=>import('./month-home'));

@@ -6,6 +6,8 @@ html{scroll-padding-block:16px 36px}
 main:focus{outline:none}
 /* Keep the footer below the fold while the top-level page chunk loads. */
 main.inner:has(>.loading,>.reading-community){min-height:100svh}
+/* Keep optional exercises below the arriving results, including on slow reads. */
+main.inner>.reading-community:has(~#earn-example){min-height:100svh}
 .mast .manual,.utility,.billboard,.sendoff,.next,.cycle-grid a>span{display:flex;align-items:center}
 .manual{margin-left:auto;color:#cbd0cd;gap:8px;font-weight:600;font-size:14px;min-height:44px;justify-content:center}
 .manual svg,nav svg{width:20px;height:20px}

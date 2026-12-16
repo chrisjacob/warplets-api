@@ -1,6 +1,6 @@
 import {createContext, useContext, useEffect, useState, type ReactNode} from 'react';
-import {founding, isRelease, type Release} from './release-data';
-import {isPool, isPost, type Pool, type Post} from './participate-data';
+import {founding, type Release} from './release-data';
+import {isPool,type Pool,type Post} from './participate-data';
 import {sessionConflict, type Session} from './wallet';
 import {readJson, requestSignal} from './response';
 import standard from '../../studio/standard-v1.json';
@@ -21,10 +21,12 @@ const distinct=(ids:string[])=>new Set(ids).size===ids.length;
 
 // A nonempty snapshot is permitted ONLY as a marked exercise. No live
 // publication authority, query-string switches or local storage overrides.
-function parseFeed(x:Feed) {
+async function parseFeed(x:Feed) {
   if(!Array.isArray(x.releases)||!Array.isArray(x.pools)||!Array.isArray(x.posts)) throw Error();
   if(x.simulation===false && !x.releases.length && !x.pools.length && !x.posts.length) return announcement;
-  if(x.simulation!==true||!x.releases.length||!x.releases.every(isRelease)||
+  if(x.simulation!==true||!x.releases.length)throw Error();
+  const {isRelease,isPost}=await import('./simulation-checks');
+  if(!x.releases.every(isRelease)||
       !distinct(x.releases.map(r=>r.id))||!distinct(x.releases.map(r=>r.ticker))||
       !x.pools.every(isPool)||!distinct(x.pools.map(p=>p.ticker))||!x.posts.every(isPost)) throw Error();
   // Only the separate local scenario can enable sample wallet controls.

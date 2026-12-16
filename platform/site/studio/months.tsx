@@ -1,6 +1,7 @@
 import {useState,type ReactNode} from 'react';
 import {freshnessMs,PreviewProvider,standard,type Collectible,type Feed,type Portfolio} from './ecosystem';
-import {isRelease,type Release} from './release-data';
+import type {Release} from './release-data';
+import {isRelease} from './simulation-checks';
 import {isPool,type Pool,type Post} from './participate-data';
 import './months.css';
 

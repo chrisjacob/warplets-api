@@ -1,3 +1,4 @@
+import './releases.css';
 import {links} from './community-links';
 import {lazy, useEffect, useState} from 'react';
 import {Deferred} from './deferred';

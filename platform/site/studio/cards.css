@@ -32,7 +32,8 @@
  .card-page{margin-top:-12px}
  .card-heading{margin-bottom:16px}
  .showcase{gap:22px}
- .showcase figure{max-width:405px;margin:auto}
+ /* Reserve the campaign width before the image's intrinsic size is known. */
+ .showcase figure{width:100%;max-width:405px;margin:auto}
  .card-terms{margin-top:24px;padding-top:30px}
  .card-heading h1{font-size:clamp(48px,13vw,82px)}
  .shelf a{font-size:14px;padding:14px 18px}

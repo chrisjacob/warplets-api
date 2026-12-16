@@ -95,5 +95,10 @@ export default defineConfig({
   envDir: false,
   envPrefix: [],
   plugins: [react(),browserBoundary(),precompress()],
-  build: { outDir: '../dist-studio', emptyOutDir: true, target: 'es2022', assetsInlineLimit: 0 },
+  build: {
+    outDir: '../dist-studio', emptyOutDir: true, target: 'es2022', assetsInlineLimit: 0,
+    // Combine tiny shared chunks instead of issuing one request per helper.
+    // Keep the wallet and simulation boundaries independently tested.
+    rollupOptions:{output:{experimentalMinChunkSize:1800}},
+  },
 });

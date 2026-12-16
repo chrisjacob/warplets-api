@@ -30,12 +30,21 @@ try {
     });
     page.on('requestfailed',request=>errors.push('Incomplete request '+new URL(request.url()).pathname));
     await page.addInitScript(()=>{
+      // Diagnostic only. Local CPU load and Chromium scheduling affect time.
+      const heading=new MutationObserver(()=>{
+        if(!document.querySelector('h1'))return;
+        window.firstHeadingMs=Math.round(performance.now());
+        heading.disconnect();
+      });
+      heading.observe(document,{childList:true,subtree:true});
       window.unexpectedShift=0;
+      window.contentShift=0;
       window.footerShift=0;
       new PerformanceObserver(list=>{
         for(const entry of list.getEntries()){
           if(entry.hadRecentInput) continue;
           window.unexpectedShift+=entry.value;
+          if(entry.sources.some(s=>s.node?.closest?.('.showcase,#earn-example')))window.contentShift+=entry.value;
           if(entry.sources.some(s=>s.node?.tagName==='FOOTER'))window.footerShift+=entry.value;
         }
       }).observe({type:'layout-shift',buffered:true});
@@ -52,6 +61,10 @@ try {
           .reduce((n,r)=>n+r.encodedBodySize,0),
         sessionReads:performance.getEntriesByType('resource')
           .filter(r=>new URL(r.name).pathname==='/api/v1/me').length,
+        firstHeadingMs:window.firstHeadingMs,
+        contentShift:window.contentShift,
+        assetRequests:resources.length,
+        optional:resources.filter(r=>/\/(simulation-checks|post-data|wallet-adapters|examples|stake-practice)-/.test(r.name)).length,
         scripts:resources.filter(r=>/\.js$/.test(r.name)).length,
         js:total(/\.js$/,'encodedBodySize'),
         jsDecoded:total(/\.js$/,'decodedBodySize'),
@@ -66,6 +79,10 @@ try {
     });
     assert.ok(row.js>0 && row.css>0 && row.font>0,path+' missing expected resources');
     assert.equal(row.width,390,path+' overflow');
+    assert.equal(row.contentShift,0,path+' content moved as the image or results loaded');
+    assert.equal(row.optional,0,path+' requested an optional tool on first load');
+    const scripts={'/':1,'/social':4,'/memes':3,'/cards':3,'/stake':3,'/earn':5,'/eligibility':1};
+    assert.ok(row.scripts<=scripts[path],path+' script request budget');
     assert.equal(row.footerShift,0,path+' footer jumped as page loaded');
     assert.equal(row.samples,0,path+' fetched sample ledgers before opt-in');
     assert.equal(row.sessionReads,1,path+' initial session checks');
@@ -75,9 +92,9 @@ try {
     // monolithic bundle or a font preloaded twice. Count response bodies.
     if (path==='/'||path==='/eligibility') {
       assert.equal(row.scripts,1,path+' fetched unrelated examples');
-      assert.ok(row.jsDecoded<250_000,path+' base JavaScript budget');
+      assert.ok(row.jsDecoded<247_000,path+' base JavaScript budget');
     }
-    assert.ok(row.staticBytes-row.images<115_000,path+' script, style and font budget');
+    assert.ok(row.staticBytes-row.images<113_500,path+' script, style and font budget');
     assert.deepEqual(errors,[]);
     measurements.push({path,...row});
     await context.close();

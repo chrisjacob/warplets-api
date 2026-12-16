@@ -1,6 +1,7 @@
 import {useState} from 'react';
 import {Claims,doc,format,positive,standard,useFeed,usePortfolio} from './ecosystem';
-import {parseLink,type Post} from './participate-data';
+import type {Post} from './participate-data';
+import {parseLink} from './post-data';
 import {useLinkedMeme} from './reward-practice';
 function MyEntries() {
   const {data} = usePortfolio();

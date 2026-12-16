@@ -10,7 +10,8 @@ test('Stake and Earn public projections use exact token math and validated post 
     server: {middlewareMode: true, hmr: {server: httpServer()}}, appType: 'custom', logLevel: 'error',
   });
   t.after(() => vite.close());
-  const {isPost, parseLink, isPool, amountError, poolStats} = await vite.ssrLoadModule('/studio/participate-data.tsx');
+  const {isPost, parseLink} = await vite.ssrLoadModule('/studio/post-data.tsx');
+  const {isPool, amountError, poolStats} = await vite.ssrLoadModule('/studio/participate-data.tsx');
   const post = {
     ticker: '10X', author: 'example', excerpt: 'Original work', url: 'https://x.com/example/status/100',
     rank: 1, score: 70, week: '2026-12-07', settled: true,
