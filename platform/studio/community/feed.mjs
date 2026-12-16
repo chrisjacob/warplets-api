@@ -1,12 +1,14 @@
 import {topics,recommend,clean,insist} from './rules.mjs';
+import participation from '../participation-v3.json' with {type:'json'};
 import {profile,publicProfiles} from './identity.mjs';
 import {postById,scoreForAuthor} from './publish.mjs';
 import {prizes} from './prizes.mjs';
 
 export function readCommunity(db,who,q,now,controls,session){
-  const me=who&&profile(db,who,now,true,controls.boost!==false);
+  const boost=participation.stake.discovery&&controls.boost!==false;
+  const me=who&&profile(db,who,now,true,boost);
   const self=me?.id;
-  const profiles=ids=>publicProfiles(db,ids,self,now,controls.boost!==false);
+  const profiles=ids=>publicProfiles(db,ids,self,now,boost);
   let creators,liked;
   function prepare(rows,creator){
     const ids=rows.map(p=>p.person);
@@ -19,7 +21,7 @@ export function readCommunity(db,who,q,now,controls,session){
         SELECT 1 FROM reactions r WHERE r.post=p.id AND r.revision=p.revision AND r.kind='like' AND r.person=?
       )`).all(...posts,self).map(row=>row.id):[]);
   }
-  const data={now,me,topics,boost:controls.boost!==false,paused:!!controls.paused,posts:[],notices:[],
+  const data={now,me,topics,boost,paused:!!controls.paused,posts:[],notices:[],
     unread:self?!!db.prepare('SELECT 1 FROM inbox WHERE person=? AND seen=0 LIMIT 1').get(self):false};
   if(q.page==='earn')return {...data,...prizes(db,who,now,
     who&&session?.quote&&{...session.quote,id:session.quoteId},q.score)};

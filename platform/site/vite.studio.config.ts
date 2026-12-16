@@ -9,7 +9,7 @@ import react from '@vitejs/plugin-react';
 const shared = new Set([
   'site/src/wallet-adapters.ts', 'site/studio/preview-v1.json', 'domain/collections/policy.mjs',
   'security/canonical.mjs', 'server/base58.mjs',
-  'earn/supported-post.mjs', 'earn/validation.mjs', 'studio/standard-v1.json', 'studio/community-v2.json',
+  'earn/supported-post.mjs', 'earn/validation.mjs', 'studio/standard-v1.json', 'studio/community-v2.json', 'studio/participation-v3.json',
   'studio/economics.mjs', 'studio/fields.mjs', 'studio/presale.mjs', 'studio/sale.mjs',
   'studio/launch/disclosure.mjs', 'studio/launch/quote.mjs',
   'studio/launch/protection.mjs', 'studio/launch/rehearse.mjs',

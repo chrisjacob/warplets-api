@@ -73,6 +73,7 @@ test('T01–04, 73 · follow a shared post into a topic, publish once, return fr
   await page.getByRole('link',{name:/New post/}).click();
   await page.getByRole('link',{name:/Create profile or sign in/}).click();
   await page.getByLabel('Fictional alias').fill('SpaceArtist');
+  await page.getByLabel('I am at least 18 years old.').check();
   await get(page,'button','Continue with email').click();
   await get(page,'button','Confirm demo code').click();
   const body=page.getByLabel('Your contribution');
@@ -110,6 +111,7 @@ test('T02, T05, T22 · linked Earn composer, exact Unicode limit, safe native st
   assert.equal(new URL(page.url()).search,'?tag=pico');
   await page.getByRole('link',{name:/Create profile or sign in/}).click();
   await page.getByLabel('Fictional alias').fill('StarSurvey');
+  await page.getByLabel('I am at least 18 years old.').check();
   await get(page,'button','Continue with email').click();
   await get(page,'button','Confirm demo code').click();
   await get(page,'button','Article').click();

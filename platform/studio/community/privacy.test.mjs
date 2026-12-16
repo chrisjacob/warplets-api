@@ -24,7 +24,7 @@ function pair(t) {
   return {a,b,controls,tick:(n=1)=>now+=n};
 }
 
-const ask=(lab,name,recovery=false)=>lab.handle('',{kind:'challenge',provider:'email',name,recovery}).data.challenge;
+const ask=(lab,name,recovery=false)=>lab.handle('',{kind:'challenge',ageConfirmed:true,provider:'email',name,recovery}).data.challenge;
 const answer=c=>({challenge:c.id,pin:c.pin,approved:true});
 function verify(lab,c) {
   const {token,data}=lab.handle('',{kind:'verify',...answer(c)});

@@ -488,7 +488,13 @@ test('T01/T17 community profile stays local to its cookie scope and never authen
   assert.equal(guest.headers.get('cross-origin-resource-policy'),'same-origin');
   assert.equal(guest.headers.get('x-frame-options'),'DENY');
   assert.match(guest.headers.get('cache-control'),/no-store/);
-  const {challenge}=await (await post(path,{kind:'challenge',name:'MoonWriter',provider:'email'})).json();
+  for(const provider of ['google','email']){
+    const blocked=await post(path,{kind:'challenge',name:'MoonWriter',provider});
+    assert.equal(blocked.status,400);
+    assert.equal(blocked.headers.get('set-cookie'),null);
+    assert.match((await blocked.json()).message,/at least 18/);
+  }
+  const {challenge}=await (await post(path,{kind:'challenge',ageConfirmed:true,name:'MoonWriter',provider:'email'})).json();
   const answer=await post(path,{kind:'verify',challenge:challenge.id,pin:challenge.pin});
   assert.equal(answer.status,200);
   const header=answer.headers.get('set-cookie');

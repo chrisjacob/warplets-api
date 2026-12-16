@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState, type FormEvent} from 'react';
 import config from '../../studio/community-v2.json';
+import participation from '../../studio/participation-v3.json';
 import {destination, links} from './community-links';
 import {page, query, useCommunity, type Community, type Creator, type Member} from './community';
 import {doc} from './guide';
@@ -15,6 +16,7 @@ type Challenge = NonNullable<Community['challenge']>;
 function Join() {
   const {data,send,busy} = useCommunity();
   const [alias, name] = useState('');
+  const [ageConfirmed, confirmAge] = useState(false);
   const [recovery, recover] = useState(false);
   const [challenge, show] = useState<Challenge | null>(null);
   const code = useRef<HTMLButtonElement>(null);
@@ -26,7 +28,8 @@ function Join() {
     e.preventDefault();
     const button = (e.nativeEvent as SubmitEvent).submitter;
     const provider = button?.getAttribute('value') === 'google' ? 'google' : 'email';
-    const result = await send({kind:'challenge',provider,name:alias.trim(),recovery});
+    if (!ageConfirmed) return;
+    const result = await send({kind:'challenge',provider,name:alias.trim(),recovery,ageConfirmed});
     if (result?.challenge) show(result.challenge);
   }
   async function confirm() {
@@ -53,22 +56,23 @@ function Join() {
         </div>
       </div> :
       <form onSubmit={begin}>
-        <p>Follow creators, Like posts and compete with your own work. No wallet required.</p>
+        <p>Use Google or a 10X account with email. No wallet required.</p>
         <label htmlFor="member-alias">Fictional alias</label>
         <input id="member-alias" value={alias} onChange={e => name(e.target.value)}
           pattern="[a-zA-Z][a-zA-Z0-9_\-]{2,19}" maxLength={20} required autoComplete="off" autoCapitalize="none"
           spellCheck={false} aria-describedby="alias-hint" placeholder="e.g. OrbitWriter"/>
         <p className="small" id="alias-hint">Start with a letter. Use 3–20 letters, numbers, underscores or dashes.
           Return with the same alias and method on this server.</p>
-        <p className="member-callout">Both sign-in methods are simulated. Use fictional details only.
-          Anyone who knows the alias and method can enter this local profile.</p>
-        <button className="action" type="submit" value="email" disabled={busy}>Continue with email</button>
-        <button className="option" type="submit" value="google" disabled={busy}>Continue with Google</button>
+        <p className="member-callout">Both methods are simulated. Anyone with the alias and method can access this demo profile.</p>
+        <label className="member-check"><input type="checkbox" required checked={ageConfirmed}
+          onChange={e => confirmAge(e.target.checked)}/>I am at least {participation.access.minimumAge} years old.</label>
+        <button className="action" type="submit" value="google" disabled={busy||!ageConfirmed}>Continue with Google</button>
+        <button className="option" type="submit" value="email" disabled={busy||!ageConfirmed}>Continue with email</button>
         <label className="member-check"><input type="checkbox" checked={recovery} onChange={e => recover(e.target.checked)}/>
           Recover an existing profile and sign out other sessions</label>
         {recovery && <p>Recovery ends other sessions and cancels previously issued demo codes.
           Verify your wallet again before claiming. Recovery cannot restore keys or change a payment destination.</p>}
-        <p className="small">One earning profile per person. Your alias and posts are public.
+        <p className="small">One earning profile per person. Worldwide participation is planned, subject to local review. Your alias and posts are public.
           {' '}<a href={doc('/safety/privacy/')}>Privacy guide ↗</a></p>
       </form>}
   </section>;
@@ -106,7 +110,7 @@ function FinancialProof({creator}: {creator: Creator | Member}) {
       {discovery.missing > 0 && <p>Some quantities or prices are stale or unavailable. They contribute no discovery weight.</p>}
       {!data.boost && <p>Stake weighting is paused. Discovery uses 1.00× for everyone.</p>}
       <p>Current verified positions use a shared seven-day price. The weight affects future For You recommendations only.
-        It cannot raise your score or staking rewards.</p>
+        It cannot raise your score or staking rewards. You can withdraw your stake at any time.</p>
     </details>
   </div>;
 }

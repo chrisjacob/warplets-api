@@ -202,6 +202,9 @@ function Feed(){
       {active==='following'&&!data.me?<a className="option" href={links.join(current())}>Sign in to see who you follow</a>:<List/>}
     </div><div className="side-feed">
       <Prompt tag={tag||'pico'}/><TopicList/>
+      {active==='you'&&<p className="small">{data.boost?
+        'Verified stake can influence future recommendations. You can withdraw at any time.':
+        'Stake weighting is paused. Everyone has the same discovery weight.'}</p>}
       <a className="link" href={doc('/social/discovery/')}>How discovery works ↗</a>
     </div></div>
   </>;

@@ -1,5 +1,6 @@
 import {randomUUID,randomInt} from 'node:crypto';
 import cfg from '../community-v2.json' with {type:'json'};
+import participation from '../participation-v3.json' with {type:'json'};
 import {DAY,initial,insist,digest,trust,streak,valuation,start} from './rules.mjs';
 import {weekStart,WEEK} from './earn.mjs';
 import {defaults,notify} from './notices.mjs';
@@ -35,12 +36,15 @@ export function challenges(store){
       if(wallet){
         insist(person&&fixtureWallets.includes(name)&&b.disclosed===true,'Review the public wallet association.');
       }else{
-        insist(!person&&['email','google'].includes(b.provider)&&typeof name==='string'&&
+        // Reconfirm for sign-in and recovery. No date of birth or location
+        // is requested or stored. This demo cannot verify a person's age.
+        insist(b.ageConfirmed===true,'Confirm you are at least '+participation.access.minimumAge+' years old.');
+        insist(!person&&participation.access.methods.includes(b.provider)&&typeof name==='string'&&
           /^[a-z][a-z0-9_-]{2,19}$/i.test(name),'Use a fictional alias of 3–20 letters, numbers or dashes.');
       }
       const id=randomUUID(),pin=String(randomInt(100000,1000000)),until=now+300000;
       const message=wallet?'10X local preview · Associate sample '+name+' with '+person.name+
-        ' publicly. No transaction or transfer. Challenge '+id:'Simulated '+b.provider+' verification for '+name;
+        ' publicly. No transaction or transfer. Challenge '+id:'Simulated '+(b.provider==='google'?'Google':'10X email')+' verification for '+name;
       const data={id,pin,until,message};
       // Pin both an existing profile and the absence of one. A code issued
       // before closure or registration cannot follow an alias to a new owner.

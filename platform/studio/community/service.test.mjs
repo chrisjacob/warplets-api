@@ -26,7 +26,7 @@ function setup(t,file,controls={}){
       assert.throws(()=>send('verify',b),/proof/);
       return result.me;
     };
-    const login=()=>prove('challenge',{provider,name,recovery});
+    const login=()=>prove('challenge',{provider,name,recovery,ageConfirmed:true});
     const link=wallet=>prove('challengeWallet',{wallet,disclosed:true});
     const write=(text,b={})=>send('publish',{tags:['pico'],cc0:true,text,...b});
     const me=name&&login();
@@ -34,6 +34,29 @@ function setup(t,file,controls={}){
   }
   return {db:service.db,http:service.http,client,advance:n=>now+=n};
 }
+test('participation v3 requires an explicit adult confirmation on entry and recovery for either fixture',t=>{
+  const {client,db}=setup(t);
+  const guest=client();
+  for(const provider of ['google','email']){
+    const name=provider==='google'?'VioletVale':'CedarHill';
+    for(const recovery of [false,true]){
+      const request={name,provider,recovery};
+      for(const ageConfirmed of [undefined,false,1,'true','18']){
+        assert.throws(()=>guest.send('challenge',{...request,ageConfirmed}),/at least 18/);
+      }
+    }
+    assert.equal(db.prepare('SELECT id FROM people WHERE name=?').get(name),undefined);
+    const signed=client(name,provider);
+    const recovered=client(name,provider,true);
+    assert.equal(signed.me.id,recovered.me.id);
+    assert.equal(signed.send('read').me,null);
+    const other=provider==='email'?'google':'email';
+    assert.throws(()=>client(name,other),/original sign-in method/);
+    assert.equal(JSON.stringify(recovered.me).includes('ageConfirmed'),false);
+  }
+  assert.throws(()=>client('TealLake','unsupported'),/fictional alias/);
+});
+
 test('T01–04 public post, free provider fixtures, stable history and one cross-topic result',t=>{
   const root=mkdtempSync(join(tmpdir(),'10x-community-test-'));
   const file=join(root,'community.sqlite');
@@ -262,7 +285,7 @@ test('T01, T04, T12 sharing counts stay private and never enter the score',t=>{
   for(let i=0;i<2;i++){
     const guest=client();
     guest.send('referredVisit',{id});
-    const {challenge}=guest.send('challenge',{name:'Stargazer',provider:'google'});
+    const {challenge}=guest.send('challenge',{ageConfirmed:true,name:'Stargazer',provider:'google'});
     guest.send('verify',{challenge:challenge.id,pin:challenge.pin,referred:id});
     assert.equal(guest.send('read',{}, {post:id}).referrals,undefined);
   }

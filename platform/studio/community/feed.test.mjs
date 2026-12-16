@@ -50,7 +50,7 @@ test('T02 and T17 empty cutoff shows current posts and recovery never creates a 
   const {db,read}=setup(t);
   assert.deepEqual(read({before:0}),read({}));
   const proofs=challenges();
-  const result=proofs.ask(null,{name:'missing',kind:'challenge',recovery:true,provider:'email'},now);
+  const result=proofs.ask(null,{name:'missing',kind:'challenge',ageConfirmed:true,recovery:true,provider:'email'},now);
   assert.throws(()=>proofs.verify(db,null,{challenge:result.id,pin:result.pin},now),/existing profile/);
   assert.equal(db.prepare('SELECT id FROM people WHERE name=?').get('missing'),undefined);
 });
@@ -65,6 +65,32 @@ test('T06 the current revision owns the Like and only the author receives its sc
   assert.ok(read(context,identity(db,author)).post.score.raw>0);
   db.prepare('UPDATE posts SET revision=2 WHERE id=?').run(context.post);
   assert.equal(read(context).post.liked,false);
+});
+
+test('participation v3 keeps stake in For You and a full exit removes the weight immediately',t=>{
+  const {db,read}=setup(t);
+  // Mature the fixtures out of the reserved newcomer slots and compare
+  // two authors with the same engagement at slightly different times.
+  db.prepare('UPDATE posts SET views=20').run();
+  db.prepare('UPDATE people SET wallet=?,linked=? WHERE id=?').run('Aurora',now,'studio-3');
+  const ids=q=>read(q).posts.map(p=>p.id);
+  const latest=ids({feed:'latest'});
+  const creator=identity(db,'studio-3');
+  const active=read({feed:'you'},creator);
+  assert.equal(active.boost,true);
+  const promoted=active.posts.find(p=>p.id==='planetarium');
+  assert.equal(promoted.author.discovery.weight,1.1);
+  assert.ok(active.posts.indexOf(promoted)<latest.indexOf('planetarium'));
+  const stake=JSON.parse(db.prepare('SELECT positions FROM wallets WHERE id=?').get('Aurora').positions);
+  db.prepare('UPDATE wallets SET positions=? WHERE id=?').run(
+    JSON.stringify(stake.map(p=>({...p,quantity:0,at:now}))),'Aurora');
+  const exited=read({feed:'you'},creator);
+  const ordinary=exited.posts.find(p=>p.id==='planetarium');
+  assert.equal(ordinary.author.discovery.weight,1);
+  assert.ok(exited.posts.indexOf(ordinary)>active.posts.indexOf(promoted));
+  assert.deepEqual(ids({feed:'latest'}),latest);
+  assert.ok(promoted.score);
+  assert.deepEqual(ordinary.score,promoted.score);
 });
 
 test('T09–11 one public Level, private availability, no stale boost and no implicit secondary ownership cap',t=>{

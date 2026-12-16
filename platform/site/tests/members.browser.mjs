@@ -60,6 +60,10 @@ async function fit(page) {
 
 async function signIn(page, alias, method = 'email', recover = false) {
   await page.getByLabel('Fictional alias').fill(alias);
+  const adult=page.getByRole('checkbox',{name:'I am at least 18 years old.'});
+  assert.equal(await adult.isChecked(),false);
+  for (const path of ['Google','email'])assert.equal(await button(page,'Continue with '+path).isDisabled(),true);
+  await adult.check();
   if (recover) await page.getByLabel(/Recover an existing/).check();
   await button(page,'Continue with ' + method).click();
   const confirm = button(page,'Confirm demo code');
@@ -223,6 +227,7 @@ test('T02, T17 · an unused demo code cannot reopen a recovered profile', async 
   const stale = await device();
   await stale.goto(join);
   await stale.getByLabel('Fictional alias').fill('CloudYard');
+  await stale.getByLabel('I am at least 18 years old.').check();
   await button(stale,'Continue with email').click();
   await button(stale,'Confirm demo code').waitFor();
   const recovery = await device();
