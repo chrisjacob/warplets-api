@@ -1,26 +1,23 @@
 import {topics,recommend,clean,insist} from './rules.mjs';
 import participation from '../participation-v3.json' with {type:'json'};
 import {profile,publicProfiles} from './identity.mjs';
-import {postById,scoreForAuthor} from './publish.mjs';
+import {scoreForAuthor} from './publish.mjs';
 import {prizes} from './prizes.mjs';
+
+// A preview needs one code point beyond the 350-character boundary. Cap
+// long ordinary bodies before SQLite hands them to JS. With escaped Unicode
+// (including a NUL or lone surrogate), defer to JSON.parse for exact fidelity.
+// Small bodies avoid the JSON work. Ranking still needs the full template.
+const previewBody=`CASE WHEN length(CAST(p.body AS BLOB))>1400 AND instr(p.body,'\\u')=0
+  THEN json_set(p.body,'$.text',substr(json_extract(p.body,'$.text'),1,351))
+  ELSE p.body END`;
 
 export function readCommunity(db,who,q,now,controls,session){
   const boost=participation.stake.discovery&&controls.boost!==false;
   const me=who&&profile(db,who,now,true,boost);
   const self=me?.id;
   const profiles=ids=>publicProfiles(db,ids,self,now,boost);
-  let creators,liked;
-  function prepare(rows,creator){
-    const ids=rows.map(p=>p.person);
-    if(creator)ids.push(creator);
-    creators=profiles(ids);
-    // Match this exact revision. A Like on an older revision must stay there.
-    const posts=rows.filter(row=>creators.has(row.person)).map(p=>p.id);
-    liked=new Set(self&&posts.length ? db.prepare(`SELECT p.id FROM posts p
-      WHERE p.id IN (${posts.map(()=>'?').join(',')}) AND EXISTS(
-        SELECT 1 FROM reactions r WHERE r.post=p.id AND r.revision=p.revision AND r.kind='like' AND r.person=?
-      )`).all(...posts,self).map(row=>row.id):[]);
-  }
+
   const data={now,me,topics,boost,paused:!!controls.paused,posts:[],notices:[],
     unread:self?!!db.prepare('SELECT 1 FROM inbox WHERE person=? AND seen=0 LIMIT 1').get(self):false};
   if(q.page==='earn')return {...data,...prizes(db,who,now,
@@ -45,23 +42,35 @@ export function readCommunity(db,who,q,now,controls,session){
       WHERE p.deleted=0 AND r.person=? AND r.kind IN ('mute','block') LIMIT 50`).all(self);
     if(q.page==='inbox')return data;
   }
+  // Project only the feed shape. Scoring evidence can dwarf the body on
+  // popular posts. Keep it inside SQLite unless the viewer owns this row.
+  // Check Likes on the selected revision, without fetching post IDs again.
+  const creator=q.page==='profile'?self:q.creator;
+  const ranked=!q.post&&!creator&&(!q.feed||q.feed==='you');
+  const select=body=>`SELECT p.id,p.person,p.at,p.original,p.revision,p.parent,${body} AS body,p.copies,p.likes,p.views,p.replies`+
+    (self?`,CASE WHEN p.person=? THEN p.candidate END AS candidate,
+      EXISTS(SELECT 1 FROM reactions r WHERE r.post=p.id AND r.revision=p.revision
+        AND r.kind='like' AND r.person=?) AS liked`:'');
+  const args=self?[self,self]:[];
+  const columns=select(ranked?'p.body':previewBody);
+  const available=' FROM posts p WHERE p.removed=0';
+  const live=columns+available;
+  let creators;
   function visible(row,direct=false){
     const author=row&&creators.get(row.person);
     return author&&(direct||!author.muted);
   }
   function present(p,full=false){
-    const body=JSON.parse(p.body);
-    // Keep the original revision intact. Only the canonical view and editor
-    // need the full article. Never cut an emoji in half in a feed preview.
-    if(!full&&body.text.length>350){
-      const letters=Array.from(body.text);
-      if(letters.length>350){
-        body.text=letters.slice(0,330).join('');
-        body.excerpt=true;
-      }
+    const body=typeof p.body==='string'?JSON.parse(p.body):p.body;
+    // Count up to 351 Unicode code points (including newlines). Keep 330
+    // only when over the limit, without allocating an array for a full article.
+    const preview=!full&&body.text.length>350&&/^(.{330}).{21}/su.exec(body.text);
+    if(preview){
+      body.text=preview[1];
+      body.excerpt=true;
     }
     return {...body,id:p.id,author:creators.get(p.person),at:p.at,original:p.original,revision:p.revision,parent:p.parent,
-      likes:p.likes,liked:liked.has(p.id),replies:p.replies,copies:JSON.parse(p.copies),
+      likes:p.likes,liked:!!p.liked,replies:p.replies,copies:JSON.parse(p.copies),
       score:self===p.person?scoreForAuthor(JSON.parse(p.candidate),now):null};
   }
   // Indexed time and ID ranges keep even large identical-time batches bounded.
@@ -75,11 +84,12 @@ export function readCommunity(db,who,q,now,controls,session){
     return rows;
   }
   if(q.post){
-    const p=postById(db,q.post);
+    const single=db.prepare(select('p.body')+available+' AND p.id=?');
+    const p=single.get(...args,q.post);
     if(!p)return data;
-    const source=p.parent&&postById(db,p.parent);
-    const replies=windowed('SELECT * FROM posts WHERE parent=? AND removed=0',[p.id],32);
-    prepare([p,source,...replies].filter(Boolean));
+    const source=p.parent&&single.get(...args,p.parent);
+    const replies=windowed(live+' AND p.parent=?',[...args,p.id],32);
+    creators=profiles([p,source,...replies].filter(Boolean).map(row=>row.person));
     if(!visible(p,true))return data;
     data.post=present(p,true);
     if(self===p.person)data.referrals=db.prepare('SELECT shares,visits,joins FROM attribution WHERE post=?').get(p.id)
@@ -91,26 +101,31 @@ export function readCommunity(db,who,q,now,controls,session){
   if(q.page==='compose')return data;
   const tag=q.tag;
   if(tag)insist(Object.hasOwn(topics,tag),'Choose an existing topic.');
-  const creator=q.page==='profile'?self:q.creator;
   let rows;
   if(creator){
-    rows=windowed('SELECT * FROM posts WHERE person=? AND removed=0',[creator],40);
+    rows=windowed(live+' AND p.person=?',[...args,creator],40);
   }else if(tag){
-    rows=windowed('SELECT p.* FROM topics t JOIN posts p ON t.post=p.id WHERE t.tag=?',[tag],40,'t.at','t.post');
-  }else rows=windowed('SELECT * FROM posts WHERE removed=0',[],40);
-  prepare(rows,creator);
+    rows=windowed(columns+' FROM topics t JOIN posts p ON t.post=p.id WHERE t.tag=?',[...args,tag],40,'t.at','t.post');
+  }else rows=windowed(live,args,40);
+  const ids=rows.map(row=>row.person);
+  if(creator)ids.push(creator);
+  creators=profiles(ids);
   if(creator){
     data.creator=creators.get(creator);
     if(!data.creator)return data;
   }
   const filtered=rows.filter(p=>visible(p)&&(q.feed!=='following'||creators.get(p.person).following));
+  const limit=q.page==='home'?3:40;
   let posts=filtered;
-  if(!creator&&(!q.feed||q.feed==='you')){
-    posts=recommend(filtered.map(p=>({...p,creatorId:p.person,
-      newcomer:p.views<10,template:clean(JSON.parse(p.body).text).slice(0,64),
-      priority:(1+Math.log2(1+p.likes+p.replies))/(1+Math.max(0,now-p.at)/86400000),
-      weight:creators.get(p.person).discovery.weight})),40);
+  if(ranked){
+    posts=recommend(filtered.map(p=>{
+      const body=JSON.parse(p.body);
+      return {...p,body,creatorId:p.person,
+        newcomer:p.views<10,template:clean(body.text).slice(0,64),
+        priority:(1+Math.log2(1+p.likes+p.replies))/(1+Math.max(0,now-p.at)/86400000),
+        weight:creators.get(p.person).discovery.weight};
+    }),limit);
   }
-  data.posts=posts.slice(0,q.page==='home'?3:40).map(p=>present(p));
+  data.posts=posts.slice(0,limit).map(p=>present(p));
   return data;
 }

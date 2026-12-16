@@ -34,6 +34,20 @@ async function fixture(t, rankingLaunchId='founding') {
   });
   return {get,post,accessFile,origin,advance:ms=>{time+=ms;}};
 }
+test('preview surfaces forbid device access and never persist dynamic responses',async t=>{
+  const {get}=await fixture(t);
+  for(const path of ['/','/social','/api/studio/status','/api/v1/me','/api/studio/community/home','/api/not-available']){
+    const result=await get(path);
+    const permissions=result.headers.get('permissions-policy');
+    for(const feature of ['geolocation','camera','microphone','payment','usb'])
+      assert.ok(permissions.split(', ').includes(feature+'=()'),path+' '+feature);
+    assert.equal(result.headers.get('x-frame-options'),'DENY');
+    assert.equal(result.headers.get('cross-origin-resource-policy'),'same-origin');
+    assert.equal(result.headers.get('referrer-policy'),'no-referrer');
+    assert.equal(result.headers.get('cache-control'),'no-store');
+    await result.arrayBuffer();
+  }
+});
 const check='/api/studio/eligibility';
 const challenge='/api/v1/auth/challenges';
 const verify='/api/v1/auth/verify';

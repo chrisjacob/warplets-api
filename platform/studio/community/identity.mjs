@@ -158,15 +158,22 @@ export function publicProfiles(db,ids,viewer,now,boost=true) {
   const result=new Map();
   if(!distinct.length)return result;
   insist(distinct.length<=40,'Reduce the number of creators.');
-  const rows=db.prepare(`SELECT p.id,p.name,p.stats,p.wallet,w.positions,w.sinceTime,
-      (SELECT level FROM cards WHERE owner=w.id AND active=1 ORDER BY level DESC,id LIMIT 1) AS highest,
+  // Guests have no relationship state. Omit all four relation lookups
+  // instead of issuing a probe for a NULL viewer on every author.
+  const signedIn=viewer!=null;
+  const social=signedIn?`,
       EXISTS(SELECT 1 FROM relations WHERE person=? AND kind='follow' AND other=p.id) AS following,
-      EXISTS(SELECT 1 FROM relations WHERE person=? AND kind='mute' AND other=p.id) AS muted
-    FROM people p LEFT JOIN wallets w ON w.id=p.wallet
-    WHERE p.deleted=0 AND p.id IN (${distinct.map(()=>'?').join(',')})
+      EXISTS(SELECT 1 FROM relations WHERE person=? AND kind='mute' AND other=p.id) AS muted`:'';
+  const blocks=signedIn?`
       AND NOT EXISTS(SELECT 1 FROM relations WHERE person=? AND kind='block' AND other=p.id)
-      AND NOT EXISTS(SELECT 1 FROM relations WHERE person=p.id AND kind='block' AND other=?)`)
-    .all(viewer??null,viewer??null,...distinct,viewer??null,viewer??null);
+      AND NOT EXISTS(SELECT 1 FROM relations WHERE person=p.id AND kind='block' AND other=?)`:'';
+  const rows=db.prepare(`SELECT p.id,p.name,p.stats,p.wallet,w.positions,w.sinceTime,
+      CASE WHEN w.id IS NOT NULL THEN
+        (SELECT level FROM cards WHERE owner=w.id AND active=1 ORDER BY level DESC,id LIMIT 1)
+      END AS highest${social}
+    FROM people p LEFT JOIN wallets w ON w.id=p.wallet
+    WHERE p.deleted=0 AND p.id IN (${distinct.map(()=>'?').join(',')})${blocks}`)
+    .all(...(signedIn?[viewer,viewer,...distinct,viewer,viewer]:distinct));
   const refs=rows.some(r=>r.positions)?prices(db):{};
   for(const row of rows) {
     const financial=positionInfo(row.positions?row:null,refs,now,boost);

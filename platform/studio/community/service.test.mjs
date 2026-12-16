@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,rmSync} from 'node:fs';
+import {mkdtempSync,rmSync,rmdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {community} from './service.mjs';
@@ -216,6 +216,54 @@ test('T02–05 media stays private until publication, strips source bytes, and w
   assert.deepEqual(b.send('read',{}, {post:id}).post.alt,alt);
   a.send('remove',{id});
   assert.equal((await request(path)).status,404);
+});
+
+test('T02 staging uses no writer reservation and validates every part before the one image write',t=>{
+  const {client,db,advance}=setup(t);
+  const a=client('ClearSky');
+  const sql=[],execute=db.exec.bind(db);
+  db.exec=statement=>{sql.push(statement);return execute(statement)};
+  t.after(()=>{delete db.exec});
+  const upload='00000000-0000-0000-0000-000000000001';
+  for(let index=0;index<5;index++){
+    const result=a.send('textPart',{upload,index,part:'🌎'.repeat(2000)});
+    assert.equal(result.compact,true);
+    assert.equal(result.part,index);
+  }
+  const data='A'.repeat(320*320*4);
+  const part=index=>a.send('pixels',{index,width:320,height:320,chunk:data.slice(index*28000,(index+1)*28000)});
+  assert.throws(()=>a.send('pixels',{index:0,width:320,height:320,chunk:'!'.repeat(28000)}),/pixel data/);
+  for(let index=0;index<14;index++)assert.equal(part(index).part,index);
+  assert.deepEqual(sql,[]);
+  assert.equal(db.prepare('SELECT count(*) n FROM images WHERE owner=?').get(a.me.id).n,0);
+  const last=part(14);
+  assert.deepEqual(sql,['BEGIN IMMEDIATE','COMMIT']);
+  assert.equal(db.prepare('SELECT owner FROM images WHERE id=?').get(last.image).owner,a.me.id);
+  assert.throws(()=>part(14),/Restart/);
+  const one=a.send('pixels',{width:100,height:70,index:0,chunk:'B'.repeat(28000)});
+  assert.equal(db.prepare('SELECT owner FROM images WHERE id=?').get(one.image).owner,a.me.id);
+  assert.deepEqual(sql.slice(-2),['BEGIN IMMEDIATE','COMMIT']);
+  part(0);
+  advance(120000);
+  a.send('read');
+  assert.throws(()=>part(1),/Restart/);
+  assert.throws(()=>a.write('',{upload,parts:5,article:true}),/article/);
+});
+
+test('T02 a new recovery generation cancels unfinished image and article parts across open connections',t=>{
+  const root=mkdtempSync(join(tmpdir(),'10x-parts-'));
+  const file=join(root,'draft.sqlite');
+  const old=setup(t,file),current=setup(t,file);
+  t.after(()=>{rmSync(file,{force:true});rmdirSync(root)});
+  const a=old.client('RestoredWriter');
+  const upload='00000000-0000-0000-0000-000000000002';
+  const part=index=>a.send('pixels',{width:210,height:100,index,chunk:'C'.repeat(28000)});
+  a.send('textPart',{upload,index:0,part:'A draft'});
+  part(0);
+  current.client('RestoredWriter','email',true);
+  assert.throws(()=>part(1),/profile changed/);
+  assert.throws(()=>a.send('textPart',{upload,index:1,part:'next'}),/profile changed/);
+  assert.equal(old.db.prepare('SELECT count(*) n FROM images WHERE owner=?').get(a.me.id).n,0);
 });
 
 test('T02–05 full Unicode articles reassemble only for the original session and within the time limit',t=>{

@@ -4,7 +4,7 @@ import {createAnnouncements} from './announcements/announcements.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {createHash, randomUUID} from 'node:crypto';
 import {existsSync, readFileSync, statSync} from 'node:fs';
-import {readFile, stat} from 'node:fs/promises';
+import {createBuildReader,versionedAsset} from './assets.mjs';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {createLocalServer} from '../server/start.mjs';
 import {handleAuth, currentSession, consumeQuota} from '../server/auth.mjs';
@@ -35,14 +35,14 @@ function acceptsBrotli(header) {
   return br>0&&br>=(weights.get('identity')??0);
 }
 
-async function serveStatic(request, path) {
+async function serveStatic(request, path, readBuild) {
   const match = /^\/assets\/[A-Za-z0-9_-]+\.(js|css|webp|ttf|svg)$/.exec(path);
   if (!match && !routes.has(path) && !/^\/social\/(post|creator|wallet)\/[a-zA-Z0-9_-]{1,64}$/.test(path) && !/^\/memes\/[a-z0-9-]{1,32}$/.test(path)) return missing();
   if (!['GET','HEAD'].includes(request.method)) return failure(405,'method','Use GET.');
   const url = new URL(match ? path.slice(1) : 'index.html',build);
   const compressible=match&&['js','css','ttf'].includes(match[1]);
   // HEAD negotiates the same representation without reading the entire asset.
-  const load=request.method==='HEAD' ? stat : readFile;
+  const load=file=>readBuild(file,request.method==='HEAD');
   let asset, encoded=false;
   if (compressible&&acceptsBrotli(request.headers.get('accept-encoding'))) {
     try { asset=await load(new URL(url.href+'.br')); encoded=true; }
@@ -55,10 +55,9 @@ async function serveStatic(request, path) {
     ...(encoded?{'Content-Encoding':'br'}:{}),
     'Content-Length':String(asset.length??asset.size),
     'Content-Type': match ? types[match[1]] : 'text/html; charset=utf-8',
-    'Cache-Control': match ? 'public,max-age=31536000,immutable' : 'no-store',
+    'Cache-Control': match && versionedAsset(path) ? 'public,max-age=31536000,immutable' : 'no-store',
     'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
-    'Referrer-Policy':'no-referrer', 'X-Content-Type-Options':'nosniff',
-    'Cross-Origin-Resource-Policy':'same-origin', 'X-Frame-Options':'DENY',
+    'X-Content-Type-Options':'nosniff',
   }});
 }
 
@@ -153,10 +152,15 @@ export function createStudio({communityFile=':memory:',controls={},accessFile=ac
     }
     return access ?? identity;
   }
+  const readBuild=createBuildReader(build);
   async function handler(raw, peer) {
     const url = new URL(raw.url), path = url.pathname;
-    if (!path.startsWith('/api/')) return serveStatic(raw,path);
-    const response=await handleApi(raw,peer,url);
+    const api=path.startsWith('/api/');
+    const response=api?await handleApi(raw,peer,url):await serveStatic(raw,path,readBuild);
+    // This preview never needs device sensors or the browser payment API.
+    response.headers.set('Permissions-Policy','camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+    response.headers.set('Referrer-Policy','no-referrer');
+    if(api)response.headers.set('Cache-Control','no-store');
     response.headers.set('Cross-Origin-Resource-Policy','same-origin');
     response.headers.set('X-Frame-Options','DENY');
     return response;

@@ -125,3 +125,86 @@ test('T09–11 one public Level, private availability, no stale boost and no imp
   assert.equal(missing.discovery.usd,null);
   assert.equal(missing.discovery.weight,1);
 });
+
+function tracedPage(db,who,query){
+  const statements=[],rows=[];
+  const trace={prepare(sql){
+    const s=db.prepare(sql);
+    const run=(method,...args)=>{
+      const plan=db.prepare('EXPLAIN QUERY PLAN '+sql).all(...args).map(p=>p.detail);
+      statements.push(plan);
+      const page=s[method](...args);
+      rows.push(...(method==='all'?page:page?[page]:[]));
+      return page;
+    };
+    return {all:(...args)=>run('all',...args),get:(...args)=>run('get',...args)};
+  }};
+  const result=readCommunity(trace,who,query,now,{},{});
+  const bytes=rows.flatMap(Object.values).reduce((n,v)=>n+(typeof v==='string'?Buffer.byteLength(v):0),0);
+  return {statements,rows,bytes,result};
+}
+
+test('T02 one indexed listing keeps large articles and other authors’ scoring evidence out of driver rows',t=>{
+  const {db,viewer,author,read}=setup(t);
+  const text='🪐'.repeat(10000);
+  const body=JSON.stringify({text,tags:['nova'],article:true,alt:['A ringed planet']});
+  const candidate=JSON.stringify({likes:Array.from({length:157},(_,i)=>'sample-'+String(i).padStart(32,'0'))});
+  const add=db.prepare(`INSERT INTO posts(id,person,original,at,revision,body,copies,candidate,fingerprint)
+    VALUES(?,?,?,?,2,?,'[]',?,?)`);
+  const react=db.prepare('INSERT INTO reactions VALUES(?,?,?,?,?)');
+  for(let i=0;i<41;i++){
+    const id='large-'+String(i).padStart(2,'0');
+    add.run(id,author,now,now,body,candidate,id);
+    react.run(id,i%2?1:2,'like',viewer.id,now);
+  }
+  const query={feed:'latest'};
+  const {result,statements,rows,bytes}=tracedPage(db,viewer,query);
+  assert.equal(result.posts.length,40);
+  assert.equal(result.after,'large-39');
+  assert.equal(read({...query,before:result.before,after:result.after}).posts[0].id,'large-40');
+  assert(result.posts.every((p,i)=>p.liked===(i%2===0)&&p.excerpt&&p.text==='🪐'.repeat(330)&&p.score===null));
+  assert.equal(read({post:'large-00'}).post.text,text);
+  assert.equal(db.prepare('SELECT body FROM posts WHERE id=?').get('large-00').body,body);
+  assert.equal(rows.filter(row=>row.body).length,40);
+  assert(rows.every(row=>row.candidate==null&&row.fingerprint==null));
+  assert(bytes<80*1024,'Bound SQLite string payload, including profiles and post previews');
+  const reads=statements.filter(plan=>plan.some(step=>/^SEARCH p USING INDEX stream/.test(step)));
+  assert.equal(reads.length,1);
+  assert(reads[0].some(step=>step.startsWith('SEARCH r USING PRIMARY KEY')));
+  assert.equal(statements.filter(plan=>plan.some(step=>step.includes('SEARCH r '))).length,1);
+  const guest=tracedPage(db,null,query);
+  assert(guest.bytes<80*1024);
+  assert(guest.result.posts.every(p=>!p.liked&&!p.author.following&&!p.author.muted));
+  assert(!guest.statements.flat().some(step=>/SEARCH (relations|r) /.test(step)));
+  assert(guest.rows.every(row=>!('candidate' in row)));
+});
+
+test('T02 preview boundaries preserve Unicode, article metadata, full text and ranking templates',t=>{
+  const {db,read}=setup(t);
+  const edit=db.prepare('UPDATE posts SET body=? WHERE id=?');
+  const id='lunar-relay';
+  const first='a'.repeat(327)+'\n🪐🌞';
+  const extra={article:true,tags:['ring'],media:['scene'],alt:['Orbit 🪐'],cc0:true};
+  for(const text of [
+    '🪐'.repeat(350),'🪐'.repeat(351),first+'🪐'.repeat(800),
+    '\u0000'+first+'b'.repeat(1800),'\ud800'+first+'c'.repeat(1800)
+  ]){
+    edit.run(JSON.stringify({text,...extra}),id);
+    const full=read({post:id}).post;
+    assert.equal(full.text,text);
+    assert.equal(full.excerpt,undefined);
+    const letters=Array.from(text);
+    const excerpt=letters.length>350;
+    for(const query of [{feed:'latest'},{feed:'you'},{tag:'ring',feed:'latest'},{creator:'studio-0'}]){
+      const post=read(query).posts.find(p=>p.id===id);
+      assert.equal(!!post.excerpt,excerpt);
+      assert.equal(post.text,excerpt?letters.slice(0,330).join(''):text);
+      for(const [field,value] of Object.entries(extra))assert.deepEqual(post[field],value);
+    }
+  }
+  // Truncating before normalization would make both templates identical.
+  for(const post of [id,'race-day'])edit.run(JSON.stringify({text:'.'.repeat(1600)+post,...extra}),post);
+  const ranked=read({feed:'you'}).posts;
+  assert(ranked.some(p=>p.id===id)&&ranked.some(p=>p.id==='race-day'));
+  assert.deepEqual(read({page:'home'}).posts,ranked.slice(0,3));
+});

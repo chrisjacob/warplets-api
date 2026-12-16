@@ -18,6 +18,20 @@ export function transaction(db,fn){
   catch(error){db.exec('ROLLBACK');throw error;}
 }
 
+const pixelChunk=28000;
+const compactActions=new Set(['view','share','referredVisit','pixels','textPart']);
+
+// The article buffer and non-final RGB slices live only in the signed-in
+// session. Avoid a SQLite writer reservation while they are in transit.
+// Every part still checks the durable profile generation. A final image
+// always needs a transaction, including a single-slice image.
+function stagingOnly(b){
+  if(b.kind==='textPart')return true;
+  if(b.kind!=='pixels')return false;
+  return Number.isSafeInteger(b.index)&&b.index>=0&&Number.isInteger(b.width)&&Number.isInteger(b.height)&&
+    (b.index+1)*pixelChunk<4*b.width*b.height;
+}
+
 function action(db,who,b,now,controls,session){
   const id=who.id;
   switch(b.kind){
@@ -97,11 +111,12 @@ function action(db,who,b,now,controls,session){
       insist(!controls.paused,'Media is paused. Keep your local draft.');
       const {width,height,index,chunk}=b;
       insist([width,height].every(n=>Number.isInteger(n)&&n>=1&&n<=320)&&Number.isInteger(index)&&
-        typeof chunk==='string'&&chunk.length<=28000,'Check your image dimensions.');
+        typeof chunk==='string'&&chunk.length>0&&chunk.length<=pixelChunk&&/^[A-Za-z0-9+/]+$/.test(chunk),
+        'Check your image dimensions and pixel data.');
       if(index===0)session.upload={width,height,next:0,data:'',expires:now+120000};
       const upload=session.upload;
       insist(upload&&upload.width===width&&upload.height===height&&upload.next===index&&now<upload.expires&&
-        chunk.length===Math.min(28000,4*width*height-upload.data.length),'Restart this image upload.');
+        chunk.length===Math.min(pixelChunk,4*width*height-upload.data.length),'Restart this image upload.');
       upload.data+=chunk;upload.next++;
       if(upload.data.length<4*width*height)return {part:index};
       session.upload=null;
@@ -110,9 +125,10 @@ function action(db,who,b,now,controls,session){
     // Only regenerated pixels may become local display assets.
     case 'image':{
       insist(!controls.paused,'Media is paused. Keep your local draft.');
+      insist(db.isTransaction,'Restart this image upload.');
+      insist(db.prepare('SELECT count(*) AS n FROM (SELECT 1 FROM images WHERE owner=? AND at>? LIMIT 40)').get(id,now-DAY).n<40,'Image allowance reached for today.');
       const png=pixelsToPNG(b.width,b.height,b.data);
       const key=digest([id,b.data,b.width,b.height]);
-      insist(db.prepare('SELECT count(*) AS n FROM (SELECT 1 FROM images WHERE owner=? AND at>? LIMIT 40)').get(id,now-DAY).n<40,'Image allowance reached for today.');
       db.prepare('INSERT OR IGNORE INTO images VALUES(?,?,?,?)').run(key,id,png,now);
       return {image:key};
     }
@@ -159,6 +175,8 @@ export function community(file=':memory:',now=Date.now,controls={}){
       // Invalidate cached drafts and quotes even on a read. A different
       // local process may have recovered or closed this profile.
       if(session&&!who)sessions.delete(token);
+      if(session?.article?.until<=t)session.article=null;
+      if(session?.upload?.expires<=t)session.upload=null;
       const q=b.context??{};
       let next=token,output={},actor=who;
 
@@ -190,20 +208,21 @@ export function community(file=':memory:',now=Date.now,controls={}){
         }else{
           insist(who,'Create a free profile to continue.');
           output=action(db,who,b,t,controls,session);
-          actor=identity(db,who.id);
+          // Compact acknowledgements never include a refreshed profile.
+          if(!compactActions.has(b.kind))actor=identity(db,who.id);
           if(!actor){
             for(const [key,old] of sessions)if(old.id===who.id)sessions.delete(key);
             next='';
           }
         }
       }
-      if(['view','share','referredVisit','pixels','textPart'].includes(b.kind))
+      if(compactActions.has(b.kind))
         return {token:next,data:{compact:true,revisionKey:sessions.get(next)?.key??null,...output}};
       const latest=sessions.get(next);
       const data=readCommunity(db,actor,q,t,controls,latest);
       return {token:next,data:{...data,...output,revisionKey:actor?latest.key:null,expires:actor?latest.until:null,notice,fixtureWallets}};
     };
-    return b.kind==='read'?run():transaction(db,run);
+    return b.kind==='read'||stagingOnly(b)?run():transaction(db,run);
   }
   async function http(request,url){
     const cookie='tenx_community_'+url.port+'=';
