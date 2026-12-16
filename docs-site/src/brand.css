@@ -62,6 +62,7 @@
 }
 .brand-green, .context-line a, .edition a { color: var(--sl-color-text-accent); }
 .context-line {
+  flex-wrap: wrap;
   justify-content: space-between;
   margin: .5rem 0 1.125rem;
 }
@@ -72,10 +73,11 @@
   font-weight: 700;
   text-transform: uppercase;
 }
+.title-block { container-type: inline-size; }
 .title-block h1 {
   margin: 0;
   font: var(--display);
-  font-size: clamp(2.65rem,6vw,4.3rem);
+  font-size: min(17cqi,clamp(2.65rem,6vw,4.3rem));
   text-transform: uppercase;
   line-height: .98;
   text-wrap: balance;
@@ -103,12 +105,27 @@
 .sl-markdown-content blockquote { border-color: var(--notice); color: var(--sl-color-white); }
 :focus-visible { outline: 3px solid var(--sl-color-text-accent); outline-offset: .2rem; }
 @media (max-width: 34rem) {
-  .wordmark > span { font-size: 1.7rem; }
+  /* Starlight clips the title first when the menu grows with text zoom. */
+  .header .title-wrapper { container: brand / inline-size; width: 10rem; }
+  .wordmark > span { font-size: min(1.7rem,26cqi); }
+  @container brand (max-width: 9.3rem) {
+    .wordmark strong { display: none; }
+  }
   .wordmark strong { padding-inline-start: .55rem; font-size: .72rem; }
   .wordmark { gap: .55rem; }
-  .intro { background-position: 73% 37%; }
-  .intro h1 { font-size: clamp(1.85rem, 8.6vw, 2.5rem); }
+  .intro {
+    background-image: linear-gradient(0deg,#010201e6,transparent 65%),
+      linear-gradient(90deg,#010201 12%,#01020191 52%,transparent 80%),url('/campaign.webp');
+    background-size: auto, auto, cover;
+    background-repeat: no-repeat;
+    background-position: 73% 37%;
+  }
+  .intro em { white-space: nowrap; }
+  .intro h1 { font-size: min(23cqi,clamp(1.85rem, 8.6vw, 2.5rem)); }
   .intro p { max-width: 60%; font-size: .94rem; }
+  @container (max-width: 12rem) {
+    .intro h1, .intro p { max-width: 100%; text-shadow: 0 1px 5px #000, 0 0 10px #000; }
+  }
   .sl-markdown-content > p:first-child { font-size: 1.06rem; }
   .edition a { margin-inline-start: 0; }
 }

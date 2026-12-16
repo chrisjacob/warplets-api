@@ -17,7 +17,7 @@ pnpm preview
 
 Open [the local guide](http://127.0.0.1:4321/), [its text index](http://127.0.0.1:4321/llms.txt) or [an exported guide](http://127.0.0.1:4321/markdown/standard/tokenomics.md). External canonical URLs in Markdown are for the intended domain. The local HTML shows **Open preview** links to the isolated [Studio server](http://127.0.0.1:4198/). There is no verified production application destination in this package. Stop the preview with Ctrl+C.
 
-With the preview running and the existing `platform/site` dependencies installed, run `node scripts/browser.mjs` from here. It uses Chrome or `BROWSER_EXE` and blocks non-preview requests. Set `STUDIO_SCREENSHOTS` to an ignored directory for captures. It checks search, keyboard access, theme switching, menus, link availability and overflow at five viewport widths. Use the built preview to test [Pagefind search](https://starlight.astro.build/guides/site-search/). The development server does not build the index.
+With the preview running and the existing `platform/site` dependencies installed, run `node scripts/browser.mjs` from here. It uses Chrome or `BROWSER_EXE` and blocks non-preview requests. Set `STUDIO_SCREENSHOTS` to an ignored directory for captures. It checks search, keyboard access, theme switching, menus, link availability and overflow at five viewport widths. At 320px it also checks the skip link and page layout with 200% text and reduced motion on the introduction, a Social guide, an Earn guide and the archive. Use the built preview to test [Pagefind search](https://starlight.astro.build/guides/site-search/). The development server does not build the index.
 
 ## Editing and versioning
 

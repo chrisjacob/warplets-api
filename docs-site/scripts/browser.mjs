@@ -74,6 +74,28 @@ try {
       if (out && width===390) await page.screenshot({path:out+'/docs-search-390.png'});
       await page.keyboard.press('Escape');
     }
+    if(width===320){
+      await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
+      for(const path of ['/','/social/notifications/','/earn/claims/','/archive/standard-v1/']){
+        await page.goto(origin+path);
+        await page.locator('[data-app-link]').waitFor();
+        await page.evaluate(()=>{ document.documentElement.style.fontSize='200%'; });
+        await page.evaluate(()=>document.fonts.ready);
+        const layout=await page.evaluate(()=>{
+          const mark=document.querySelector('.wordmark').getBoundingClientRect();
+          const wrapper=document.querySelector('.title-wrapper').getBoundingClientRect();
+          return {
+            clipped:mark.right>wrapper.right||mark.left<wrapper.left,
+            width:document.documentElement.scrollWidth,
+            reduced:matchMedia('(prefers-reduced-motion: reduce)').matches
+          };
+        });
+        assert.deepEqual(layout,{clipped:false,width,reduced:true},path+' at 200% text');
+        if(out&&path==='/')await page.screenshot({path:out+'/docs-doubled-320.png'});
+        await page.keyboard.press('Tab');
+        assert.match(await page.locator(':focus').innerText(),/Skip to content/i);
+      }
+    }
     await page.close();
     console.log('Pass: %dpx, %d routes and search',width,targets.length);
   }
