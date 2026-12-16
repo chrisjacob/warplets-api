@@ -43,6 +43,10 @@ test('footer opens an isolated 15-month catalogue and restores ordinary wallet h
   assert.equal(await page.locator('.month-row').count(),15);
   const ids=await page.locator('.month-row').evaluateAll(rows=>rows.map(a=>a.pathname));
   assert.equal(new Set(ids).size,15);
+  assert.equal(await page.locator('.poster-tile').count(),15);
+  await page.getByRole('button',{name:'List',exact:true}).click();
+  assert.equal(await page.locator('.month-thumb').count(),15);
+  assert.equal(new URL(page.url()).searchParams.get('view'),'list');
   assert.equal(ids.at(-1),'/memes/10x');
   await page.getByRole('button',{name:/^History/}).click();
   assert.equal(await page.locator('.month-row').count(),5);
@@ -81,7 +85,7 @@ test('footer opens an isolated 15-month catalogue and restores ordinary wallet h
   await click('Public view');
   await page.locator('.newest').waitFor();
   assert.deepEqual(requests,[]);
-  await page.goto(origin+'/memes/nova');
+  await page.goto(origin+'/memes/fries');
   await page.locator('.month-detail').waitFor();
   await demo.getByRole('button',{name:'First launch'}).click();
   await demo.getByRole('button',{name:'First launch',pressed:true}).waitFor();

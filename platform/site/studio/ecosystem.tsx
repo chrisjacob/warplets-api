@@ -179,7 +179,7 @@ export function PortfolioProvider({session,children}:{session:Session|null;child
 export function PersonalStatus(){
   const {state,retry}=usePortfolio();
   const {months}=useFeed();
-  if(months&&state==='disconnected')return <p>Choose <b>My portfolio</b> above to view your positions.</p>;
+  if(months&&state==='disconnected')return <p>Choose <b>My portfolio</b> in the footer to view your positions.</p>;
   if(state==='ready')return null;
   if(state==='disconnected')return <p>Check a public address without signing. You can sign in for a personal rank once a holder list is available. <a className="text" href="/eligibility">Check eligibility <Icon name="arrow"/></a></p>;
   if(state==='loading')return <p role="status">Checking your balances…</p>;

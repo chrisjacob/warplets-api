@@ -28,12 +28,12 @@ footer:has(.timeline-picker){flex-wrap:wrap;gap:14px 28px;padding-block:25px}
 #timeline-options button:focus-visible{outline-offset:1px}
 .timeline-account:hover{text-decoration:underline}
 .timeline-picker p{width:100%}
-@media(max-width:1160px){
+@media(max-width:1260px){
  footer .timeline-picker{width:100%;border-top:1px solid var(--line);padding-top:16px}
 }
 @media(max-width:540px){
  .timeline-picker{font-size:13px}
- #timeline-options{flex:1}
+ #timeline-options{flex:1 0 min(100%,263px)}
  #timeline-options button{flex:1;padding:0 6px}
  .timeline-account{width:100%;text-align:left}
 }

@@ -1,4 +1,6 @@
-import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from 'react';
+import {createContext,useContext,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
+import {count,demo} from './preview-mode';
+import {loadBriefs,topicBook,topicRoute,type Briefs,type Topics} from './community-topics';
 import type {Score} from '../../studio/community/earn.mjs';
 import type {ResultsData} from './results';
 import outrun from '../../studio/community/outrun.json';
@@ -21,6 +23,7 @@ export type Contribution={
   liked:boolean;likes:number;replies:number;score:Score|null;
 };
 export type Community={
+  releaseTags?:boolean;
   compact?:boolean;expires:number|null;now:number;me:Member|null;revisionKey:string|null;topics:Record<string,[string,string,string]>;boost:boolean;paused:boolean;
   posts:Contribution[];post?:Contribution;parent?:Contribution;creator?:Creator;owner?:Creator;notice:string;before?:number;after?:string;older?:number;
   unread:boolean;notices:{id:number;kind:string;target:string;label:string;at:number;seen:number;deliveries:Record<string,{status:string}>}[];
@@ -34,7 +37,7 @@ export const page=area==='social'?(part||'feed'):area||'home';
 export const context={page,score:page==='earn'&&/^#score-[a-z0-9-]{1,80}$/.test(location.hash)?location.hash.slice(7):undefined,post:page==='post'?id:page==='compose'?query.get('edit')||query.get('parent'):null,
   creator:page==='creator'?id:null,wallet:page==='wallet'?id:null,feed:query.get('feed'),
   tag:query.get('tag'),notice:Number(query.get('notice'))||undefined,after:query.get('after'),before:Number(query.get('before'))||undefined};
-type State={data:Community;send:(input:Record<string,unknown>)=>Promise<Community|null>;busy:boolean};
+type State={data:Community;topics:Topics;send:(input:Record<string,unknown>)=>Promise<Community|null>;busy:boolean};
 const CommunityContext=createContext<State|null>(null);
 export function useCommunity(){
   const state=useContext(CommunityContext);
@@ -66,9 +69,10 @@ async function request(input:Record<string,unknown>,revisionKey?:string|null){
   // A preview header outside Social only needs the bounded Home summary.
   const summary=area==='social'?null:page==='earn'?(context.score?null:'earn'):'home';
   const plainRead=input.kind==='read'&&summary;
+  const route=area==='social'&&context.tag?{...context,...await topicRoute(context.tag,count)}:context;
   const response=await fetch('/api/studio/community'+(plainRead?'/'+summary:''),
     plainRead?{credentials:'same-origin'}:{method:'POST',credentials:'same-origin',
-    headers:{'content-type':'application/json'},body:JSON.stringify({...input,context,revisionKey})});
+    headers:{'content-type':'application/json'},body:JSON.stringify({...input,context:route,revisionKey})});
   const json=await response.json();
   if(!response.ok)throw Error(serviceLabel(json.message||'Please try again shortly.'));
   // Older workspaces retain the first editorial posts. Update only their
@@ -88,6 +92,9 @@ export function CommunityProvider({children}:{children:ReactNode}){
 }
 function CommunitySession({children}:{children:ReactNode}){
   const [data,setData]=useState<Community|null>(null);
+  const [briefs,setBriefs]=useState<Briefs>([]);
+  const [length,setLength]=useState(count);
+  const topics=useMemo(()=>data&&topicBook(data.topics,briefs,length),[data,briefs,length]);
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const active=useRef(false);
@@ -129,8 +136,9 @@ function CommunitySession({children}:{children:ReactNode}){
   },[data?.expires]);
   useEffect(()=>{
     let cancelled=false;
-    void request({kind:'read'}).then(async result=>{
+    void Promise.all([request({kind:'read'}),loadBriefs(area==='social'||page==='home'?count:1)]).then(async ([result,items])=>{
       if(cancelled)return;
+      setBriefs(items);
       if(page==='post'&&result.post){
         if(query.get('via')==='share'){
           try{sessionStorage.setItem('10x-via',result.post.id);}catch{/* Optional conversion attribution. */}
@@ -142,15 +150,26 @@ function CommunitySession({children}:{children:ReactNode}){
       if(!cancelled)setData(result);
     }).catch(()=>{if(!cancelled)setError('Couldn’t load your feed. Please try again.');});
     const resume=(e:PageTransitionEvent)=>{if(e.persisted)location.reload();};
+    function timeline(e:Event){
+      const n=(e as CustomEvent).detail;
+      if(n!==1&&n!==15&&n!==60)return;
+      setLength(n);
+      if(n>1)void loadBriefs(n).then(items=>{if(!cancelled)setBriefs(items);})
+        .catch(()=>{if(!cancelled)setError('Couldn’t load the Meme topics.');});
+    }
+    if(demo&&area==='social')window.addEventListener('studio:timeline',timeline);
     const channel='BroadcastChannel' in window?new BroadcastChannel('10x-profile'):null;
     updates.current=channel;
     if(channel)channel.onmessage=()=>{setData(null);location.reload();};
     window.addEventListener('pageshow',resume);
-    return ()=>{cancelled=true;channel?.close();window.removeEventListener('pageshow',resume);};
+    return ()=>{
+      cancelled=true;channel?.close();window.removeEventListener('pageshow',resume);
+      window.removeEventListener('studio:timeline',timeline);
+    };
   },[]);
   return <>
     {error&&<div className="community-error" role="alert">{error} <button onClick={()=>location.reload()}>Reload</button></div>}
-    {data?<CommunityContext.Provider value={{data,send,busy}}>{children}</CommunityContext.Provider>:
+    {data&&topics?<CommunityContext.Provider value={{data,topics,send,busy}}>{children}</CommunityContext.Provider>:
       !error&&<p role="status" className="reading-community">Opening community…</p>}
   </>;
 }

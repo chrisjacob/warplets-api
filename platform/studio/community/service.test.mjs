@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {community} from './service.mjs';
 import {DAY,initial} from './rules.mjs';
+import memes from './memes.json' with {type:'json'};
 import {delivery,defaults} from './notices.mjs';
 import {weekStart} from './earn.mjs';
 
@@ -34,6 +35,35 @@ function setup(t,file,controls={}){
   }
   return {db:service.db,http:service.http,client,advance:n=>now+=n};
 }
+test('release tags preserve original topic feeds, exact matching and compact Home responses',t=>{
+  const {client}=setup(t);
+  const author=client('ForecastClub');
+  const guest=client();
+  const read=context=>guest.send('read',{},context);
+  const home=read({page:'home'});
+  assert.equal(home.releaseTags,true);
+  assert.equal(Object.keys(home.topics).length,15);
+  assert.equal(home.topics.pico[2],'Outrun the drone.');
+  const ids=new Set();
+  for(const brief of memes){
+    const key=brief.ticker.toLowerCase();
+    assert.ok(Object.hasOwn(home.topics,brief.tag),brief.ticker);
+    assert.ok(!ids.has(key));
+    ids.add(key);
+    if(key!=='10x')assert.ok(!Object.hasOwn(home.topics,key));
+    const feed=read({tag:brief.tag,meme:key});
+    assert.ok(feed.posts.every(p=>p.tags.includes(key)));
+  }
+  const post=author.write('A drone lands on a moving train and trades delivery routes with the driver.',{tags:['fries']});
+  assert.ok(post.id);
+  assert.deepEqual(read({tag:'puff',meme:'fries'}).posts.map(p=>p.id),[post.id]);
+  assert.deepEqual(read({tag:'fries'}).posts.map(p=>p.id),[post.id]);
+  assert.equal(read({tag:'puff'}).posts.some(p=>p.id===post.id),false);
+  assert.throws(()=>read({tag:'pico',meme:'fries'}),/existing topic/);
+  assert.throws(()=>read({tag:'pico',meme:'unlisted'}),/existing topic/);
+  assert.throws(()=>author.write('What if drones migrate like swallows?',{tags:['fries','unlisted']}),/different Memes/);
+  assert.ok(read({tag:'pico'}).posts.some(p=>p.id==='lunar-relay'));
+});
 test('participation v3 requires an explicit adult confirmation on entry and recovery for either fixture',t=>{
   const {client,db}=setup(t);
   const guest=client();

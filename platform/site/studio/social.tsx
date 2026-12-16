@@ -1,6 +1,9 @@
 import {lazy,useEffect,useState} from 'react';
 import {CommunityProvider,useCommunity,page,query,type Contribution,type Creator} from './community';
 import {links} from './community-links';
+import {matchesTopic} from './community-topics';
+import {useFeed} from './ecosystem';
+import {Deferred} from './deferred';
 import {CreatorActions} from './creator-actions';
 const Members=lazy(()=>import('./members').then(m=>({default:m.Members})));
 import {doc} from './guide';
@@ -10,6 +13,7 @@ import outrun from '../../studio/community/outrun.json';
 import './social.css';
 
 const Composer=lazy(()=>import('./composer'));
+const SeriesArt=lazy(()=>import('./series-art').then(m=>({default:m.SeriesArt})));
 const current=()=>location.pathname+location.search;
 const moment=(t:number)=>new Date(t).toISOString().slice(5,16).replace('T',' · ')+' UTC';
 const tone=(key:string)=>[...key].reduce((n,x)=>n+x.charCodeAt(0),0)%5;
@@ -20,8 +24,9 @@ function Author({author,at}:{author:Creator;at:number}){
   </a>;
 }
 function Tags({tags}:{tags:string[]}){
-  const {data}=useCommunity();
-  return <div className="idea-tags">{tags.map(t=><a key={t} href={links.feed(t)}>#{data.topics[t]?.[1]??t}</a>)}</div>;
+  const {topics}=useCommunity();
+  return <div className="idea-tags">{tags.map(t=>topics.titles[t]?
+    <a key={t} href={links.feed(t)}>#{topics.titles[t][1]}</a>:<span key={t}>${t.toUpperCase()}</span>)}</div>;
 }
 function Share({post,close}:{post:Contribution;close:()=>void}){
   const {send}=useCommunity();
@@ -115,16 +120,22 @@ function Story({post,detail=false}:{post:Contribution;detail?:boolean}){
   </article>;
 }
 function Prompt({tag}:{tag:string}){
-  const {data}=useCommunity();
-  const [name,topic,prompt]=data.topics[tag];
+  const {topics}=useCommunity();
+  const {releases}=useFeed();
+  const [name,topic,prompt]=topics.titles[tag];
   const featured=tag==='pico';
+  const release=topics.monthly&&topics.choices.includes(tag)&&releases.find(r=>r.id===tag);
   return <aside className={'creative-brief'+(featured?' race-brief':'')} aria-label="Creative challenge">
     {featured&&<img className="race-photo" src={descent} width="1536" height="1024"
       loading="lazy" alt="A downhill rider leans into a loose turn with a racing drone in pursuit"/>}
+    {release&&<a href={'/memes/'+tag} aria-label={'Explore '+name}>
+      <Deferred label="Artwork"><SeriesArt release={release} className="race-photo"/></Deferred>
+    </a>}
     <div>
       <span className="kicker">{topic} · {name}</span>
       <h3>{prompt}</h3>
       {featured&&<p>{outrun.brief}</p>}
+      {release&&<p>{release.story}</p>}
       <div className="brief-actions">
         <a className="link" href={links.compose(tag)}>Add your take <Icon name="arrow"/></a>
         {featured&&<a className="starter-art" href={descent} download="outrun-the-drone.webp">
@@ -135,12 +146,19 @@ function Prompt({tag}:{tag:string}){
   </aside>;
 }
 function TopicList(){
-  const {data}=useCommunity();
+  const {topics}=useCommunity();
   const [search,setSearch]=useState('');
-  const results=Object.entries(data.topics).filter(([key,a])=>(key+' '+a.join(' ')).toLowerCase().includes(search.toLowerCase()));
+  const [expanded,setExpanded]=useState(false);
+  const results=topics.choices.filter(id=>matchesTopic(topics,id,search));
+  const limit=topics.monthly&&!expanded?10:results.length;
   return <div className="choose-topic">
     <label>Discover topics<input type="search" placeholder="Search topics or Memes" value={search} onChange={e=>setSearch(e.target.value)}/></label>
-    {results.map(([tag,[name,topic]])=><a key={tag} href={links.feed(tag)}><strong>{topic}</strong><span>{name}</span></a>)}
+    {results.slice(0,limit).map(tag=>{
+      const [name,topic]=topics.titles[tag];
+      return <a key={tag} href={links.feed(tag)}><strong>{topic}</strong><span>{name}</span></a>;
+    })}
+    {topics.monthly&&results.length>10&&<button type="button" className="topic-expand" aria-expanded={expanded}
+      onClick={()=>setExpanded(!expanded)}>{expanded?'Show fewer topics':'Show all '+results.length+' topics'}</button>}
     {!results.length&&<p>Try another topic or <a href={links.feed('10x')}>10X Everything</a>.</p>}
   </div>;
 }
@@ -161,16 +179,24 @@ function List(){
   </>;
 }
 function Feed(){
-  const {data}=useCommunity();
-  const tag=query.get('tag')||undefined;
+  const {data,topics}=useCommunity();
+  const requested=query.get('tag')||'';
+  const tag=Object.hasOwn(data.topics,requested)||topics.choices.includes(requested)?requested:undefined;
   const active=query.get('feed')||'you';
-  const topic=tag?data.topics[tag]:null;
+  const topic=tag?topics.titles[tag]:null;
+  const parentTag=tag&&!data.releaseTags&&topics.byId.get(tag)?.tag;
+  if(requested&&!tag)return <div className="empty-feed">
+    <h1>Social<span>.</span></h1>
+    <p>This topic is unavailable.</p>
+    <a className="link" href="/social">See all posts <Icon name="arrow"/></a>
+  </div>;
   return <>
     <div className="social-heading">
       <div><p className="kicker">Community</p><h1>{topic?topic[1]:'Social'}<span>.</span></h1></div>
       <Actions/>
     </div>
-    {topic&&<div className="topic-context"><a href="/social">All posts</a> / {topic[0]} · Always open to new work</div>}
+    {topic&&<div className="topic-context"><a href="/social">All posts</a> / {topic[0]} · {parentTag&&parentTag!==tag?
+      'Shared feed with #'+topics.titles[parentTag][1]:'Always open to new work'}</div>}
     <div className="social-grid"><div className="stream">
       <div className="stream-tabs" aria-label="Feed order">
         {['For You','Following','Latest'].map((label,i)=>{

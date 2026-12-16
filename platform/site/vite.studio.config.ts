@@ -7,7 +7,7 @@ import react from '@vitejs/plugin-react';
 // optional vendor SDKs and the original application. Review shared imports
 // deliberately, including lazy chunks and modules removed by tree shaking.
 const shared = new Set([
-  'studio/community/outrun.json',
+  'studio/community/outrun.json', 'studio/community/memes.json',
   'site/src/wallet-adapters.ts', 'site/studio/preview-v1.json', 'domain/collections/policy.mjs',
   'security/canonical.mjs', 'server/base58.mjs',
   'earn/supported-post.mjs', 'earn/validation.mjs', 'studio/standard-v1.json', 'studio/community-v2.json', 'studio/participation-v3.json',
@@ -17,7 +17,16 @@ const shared = new Set([
   'studio/market/example.mjs', 'studio/market/market.mjs',
   'studio/rewards/pool.mjs', 'studio/rewards/practice/session.mjs',
 ]);
+// Only the approved atlas exports and their small variants.
+const editions=[
+  '10x','ooo','grave','dust','backseat','rent','npc','both','ghost','grid','specs','irl',
+  'fan','take','fries','laps','hold','lane','loop','fix','lift','high','why','whale',
+  'think','rare','reach','bars','gulp','deep','carry','petal','copy','plow','replay','roll',
+  'pulse','walk','skin','brew','reef','ghostnet','snooze','touch','blur','twin','starjar','chance',
+  'hop','ping','remote','mane','kicks','second','fake','stack','float','vent','ink','again',
+];
 const artwork = new Set([
+  ...editions.flatMap(id=>['assets/memes/'+id+'.webp','assets/memes/'+id+'-sm.webp']),
   'assets/warplet-exponential.webp', 'assets/cards-campaign.webp', 'assets/outrun.webp', 'mark.svg',
   'assets/BarlowCondensed-BlackItalic-Studio.ttf',
 ]);
@@ -31,7 +40,7 @@ function browserBoundary(): Plugin {
       return /^(?:react|react-dom|scheduler|@wallet-standard\/app)\/[\w./-]+\.js(?:\?commonjs-[\w-]+)?$/
         .test(packagePath.at(-1)!);
     }
-    const ui=normalizePath(relative(root,path));
+    const ui=normalizePath(relative(root,path.replace(/\.webp\?url$/,'.webp')));
     return ui==='index.html'||/^[\w-]+\.(tsx|css)$/.test(ui)||artwork.has(ui)||
       shared.has(normalizePath(relative(resolve(root,'../..'),path)));
   };

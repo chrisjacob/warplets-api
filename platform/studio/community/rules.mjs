@@ -1,6 +1,7 @@
 // Offline policy. Nothing here requests a price, a provider token or wallet access.
 import cfg from '../community-v2.json' with {type:'json'};
 import outrun from './outrun.json' with {type:'json'};
+import memes from './memes.json' with {type:'json'};
 import {createHash} from 'node:crypto';
 export const DAY=86_400_000;
 export const date=at=>new Date(at).toISOString().slice(0,10);
@@ -26,6 +27,19 @@ export const topics={
   puff:['Cloud Nine','Flight','Imagine a park above the clouds.'],
   nova:['Supernova','Astronomy','Write a postcard from another star.']
 };
+// Keep the original topic keys stable for existing posts, replies and receipts.
+// A release has its own indexed tag. Its larger creative brief stays out of
+// the API payload, including the Home and Earn summaries.
+const releases=new Map(memes.map(m=>[m.ticker.toLowerCase(),m.tag]));
+export const knownTopic=tag=>typeof tag==='string'&&(Object.hasOwn(topics,tag)||releases.has(tag));
+export function topicFilter({tag,meme}){
+  if(meme!==undefined){
+    insist(releases.has(meme)&&releases.get(meme)===tag,'Choose an existing topic.');
+    return meme;
+  }
+  if(tag)insist(knownTopic(tag),'Choose an existing topic.');
+  return tag;
+}
 export function tier(percent) {
   insist(Number.isInteger(percent)&&percent>=0&&percent<=100,'Check Trust.');
   const [,title,limit]=cfg.trust.tiers.findLast(([min])=>percent>=min);
@@ -132,7 +146,7 @@ export function submission(input){
   insist(cc0===true,'Read and accept the CC0 dedication.');
   insist(size&&clean(text)&&size<=max,'Include your own work, up to '+max+' characters.');
   insist(Array.isArray(tags)&&tags.length>=1&&tags.length<=cfg.publishing.tags&&
-    new Set(tags).size===tags.length&&tags.every(t=>typeof t==='string'&&Object.hasOwn(topics,t)),
+    new Set(tags).size===tags.length&&tags.every(knownTopic),
     'Choose one to three different Memes.');
   const media=input.media??[];
   insist(Array.isArray(media)&&media.length<=cfg.publishing.images&&new Set(media).size===media.length&&

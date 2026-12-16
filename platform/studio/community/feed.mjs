@@ -1,4 +1,4 @@
-import {topics,recommend,clean,insist} from './rules.mjs';
+import {topics,recommend,clean,topicFilter} from './rules.mjs';
 import participation from '../participation-v3.json' with {type:'json'};
 import {profile,publicProfiles} from './identity.mjs';
 import {scoreForAuthor} from './publish.mjs';
@@ -18,7 +18,7 @@ export function readCommunity(db,who,q,now,controls,session){
   const self=me?.id;
   const profiles=ids=>publicProfiles(db,ids,self,now,boost);
 
-  const data={now,me,topics,boost,paused:!!controls.paused,posts:[],notices:[],
+  const data={now,me,topics,releaseTags:true,boost,paused:!!controls.paused,posts:[],notices:[],
     unread:self?!!db.prepare('SELECT 1 FROM inbox WHERE person=? AND seen=0 LIMIT 1').get(self):false};
   if(q.page==='earn')return {...data,...prizes(db,who,now,
     who&&session?.quote&&{...session.quote,id:session.quoteId},q.score)};
@@ -99,8 +99,7 @@ export function readCommunity(db,who,q,now,controls,session){
     return data;
   }
   if(q.page==='compose')return data;
-  const tag=q.tag;
-  if(tag)insist(Object.hasOwn(topics,tag),'Choose an existing topic.');
+  const tag=topicFilter(q);
   let rows;
   if(creator){
     rows=windowed(live+' AND p.person=?',[...args,creator],40);

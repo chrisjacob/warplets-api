@@ -4,6 +4,7 @@ import {Claims, doc, positive, standard, useFeed, usePortfolio, type Collectible
 import {links} from './community-links';
 import {pathFor, type Release} from './release-data';
 import {SeriesArt} from './series-art';
+import {conceptFor} from './meme-catalogue';
 import './series-cards.css';
 
 const levels=standard.levels.length;
@@ -28,6 +29,7 @@ function CollectionDetail({release,age}:Edition){
       <div>
         <p className="kicker">{month.format(release.activatedAt)} · {legacy?'Legacy Collection':'Active collection'}</p>
         <h2>{release.name}<span>.</span></h2>
+        <p>{conceptFor(release.ticker)?.character} · {conceptFor(release.ticker)?.topic}</p>
         <p className="lead">{standard.cardCount.toLocaleString('en-US')} Cards · {age===0?'Latest release':age+' successful '+(age===1?'launch':'launches')+' since activation'}</p>
         <div className="level-grid" role="group" aria-label="Explore utility by Level">
           {standard.levels.map((_,i)=><button key={i} aria-pressed={level===i+1} onClick={()=>select(i+1)}>{i+1}X</button>)}
@@ -75,7 +77,8 @@ function Gallery({items,mine}:{items:Edition[];mine:boolean}){
   const phrase=query.trim().toLowerCase();
   const matches=items.filter(item=>{
     const {release:r,card}=item;
-    const keywords=[r.name,'$'+r.ticker,month.format(r.activatedAt),longMonth.format(r.activatedAt),card?.id].join(' ');
+    const concept=conceptFor(r.ticker);
+    const keywords=[r.name,concept?.topic,concept?.character,'$'+r.ticker,month.format(r.activatedAt),longMonth.format(r.activatedAt),card?.id].join(' ');
     return (filter==='All'||active(item)===(filter==='Active'))&&keywords.toLowerCase().includes(phrase);
   });
   return <>
@@ -87,7 +90,7 @@ function Gallery({items,mine}:{items:Edition[];mine:boolean}){
       <label>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
         <input ref={searchInput} type="search" aria-label={mine?'Search My Cards':'Search collections'} value={query} autoComplete="off"
-          placeholder={mine?'Card ID, ticker or month':'Name, ticker or month'} maxLength={48} onChange={e=>change(filter,e.target.value)}/>
+          placeholder={mine?'Card ID, ticker or month':'Topic, name, ticker or month'} maxLength={48} onChange={e=>change(filter,e.target.value)}/>
       </label>
     </div>
     <p role="status" className="edition-caption">{matches.length} {mine?(matches.length===1?'Card':'Cards'):(matches.length===1?'collection':'collections')}

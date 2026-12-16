@@ -37,6 +37,48 @@ test('Stake and Earn public projections use exact token math and validated post 
       {week: '2026-11-01T00:00:00Z'}, {settled: 'true'}, {author: ''}]) assert.equal(isPost({...post, ...patch}), false);
   });
 
+  await t.test('15 and 60 months share a launch history and retain collectible identities', async t => {
+    // The Studio entry checks the location on import. No browser or network is needed.
+    globalThis.location = new URL('https://studio.invalid');
+    t.after(() => {delete globalThis.location;});
+    const {monthlySnapshot} = await vite.ssrLoadModule('/studio/months.tsx');
+    const cutoff = Date.UTC(2024, 2, 1, 15);
+    const earlier = monthlySnapshot(false, 15, cutoff - 1);
+    assert.equal(earlier.feed.releases[0].activatedAt, Date.UTC(2024, 1, 1, 15));
+    const short = monthlySnapshot(true, 15, cutoff);
+    const full = monthlySnapshot(true, 60, Date.UTC(2027, 11, 1, 15));
+    const identities = ({feed}) => feed.releases.map(r => [r.id, r.ticker, r.name, r.activatedAt, r.market.openFdv]);
+    assert.deepEqual(identities(full).slice(-15), identities(short));
+    for (const {ticker, market} of short.feed.releases) {
+      const later = full.feed.releases.find(r => r.ticker === ticker);
+      assert.ok(BigInt(later.market.highFdv) >= BigInt(market.highFdv));
+      const keepsake = short.balances.cards.find(c => c.collection === ticker);
+      const archived = full.balances.cards.find(c => c.collection === ticker);
+      assert.equal(archived.id, keepsake.id);
+      assert.equal(archived.level, keepsake.level);
+      assert.equal(archived.active, false);
+    }
+    for (const [{feed, balances}, count, latest] of [[short, 15, 'FRIES'], [full, 60, 'AGAIN']]) {
+      assert.equal(feed.releases[0].ticker, latest);
+      assert.equal(feed.releases.at(-1).ticker, '10X');
+      assert.equal(new Set(feed.releases.map(r => r.id)).size, count);
+      assert.equal(feed.releases.filter(r => r.phase === 'active').length, 10);
+      assert.equal(feed.releases.filter(r => r.phase === 'historical').length, count - 10);
+      assert.equal(balances.positions.length, count);
+      assert.equal(new Set(balances.cards.map(c => c.id)).size, count + 2);
+      const archive = feed.posts;
+      assert.equal(feed.posts, archive);
+      assert.ok(archive.length && archive.every(p => p.excerpt.length > 0 && p.excerpt.length <= 500 && !p.url));
+      const totals = new Map();
+      for (const card of balances.cards) {
+        const number = Number(card.id.split('#')[1]);
+        assert.ok(number >= 1 && number <= 1000);
+        for (const {ticker, amount} of card.rewards) totals.set(ticker, (totals.get(ticker) ?? 0n) + BigInt(amount));
+      }
+      for (const p of balances.positions) assert.equal(BigInt(p.cards), totals.get(p.ticker) ?? 0n);
+    }
+  });
+
   await t.test('rate at a snapshot is distinct from earnings through the finite end', () => {
     assert.equal(isPool(pool), true);
     assert.deepEqual(poolStats(pool), {apr: '36.50%', throughEnd: '1.00%', supplyShare: '10.00%', timeLeft: '10d 0h'});

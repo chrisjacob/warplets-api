@@ -15,7 +15,7 @@
 .latest-head h2{font-size:clamp(36px,4vw,62px)}
 .latest-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px}
 .latest-grid a{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
-.latest-grid svg{width:100%;height:auto;border-radius:16px;margin-bottom:6px}
+.latest-grid img{width:100%;height:auto;border-radius:16px;margin-bottom:6px}
 .latest-grid strong{font-size:20px;margin-right:auto}
 .latest-grid span{font-size:14px;color:var(--muted)}
 .hold-filters{display:flex;gap:6px;margin:20px 0;flex-wrap:wrap}

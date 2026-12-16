@@ -6,6 +6,7 @@
 .social-heading,.author-line{justify-content:space-between}
 .social-heading{margin-bottom:32px}
 .social-heading .kicker{margin-bottom:8px;color:var(--green)}
+.social-heading:has(+.topic-context) h1{font-size:clamp(38px,6vw,76px);text-wrap:balance}
 .social-tools{font-weight:650;font-size:15px}
 .social-tools a:not(.action),.personal-action a:not(.action){display:inline-flex;align-items:center;min-height:44px}
 .community :is(.social-tools,.reaction-row,.personal-action) a:not(.action):hover,.reaction-row button:hover,.byline:hover strong,.choose-topic a:hover strong,.native:hover .read-on{color:var(--green)}
@@ -62,7 +63,7 @@
 .race-brief h3{font-size:clamp(38px,14cqw,62px);line-height:.91;text-wrap:balance}
 .race-brief .kicker{display:inline-flex;position:relative;transform:translateY(-50%) skew(-8deg);background:var(--green);color:var(--black);padding:4px 9px;font-size:10px;letter-spacing:.11em}
 :root[data-daylight] .community .race-brief .kicker{color:#fff}
-.race-brief p{font-size:15px;line-height:1.45}
+.creative-brief p{font-size:15px;line-height:1.45}
 .brief-actions{display:flex;align-items:center;gap:4px 15px;flex-wrap:wrap;margin:12px 0 -8px}
 .brief-actions .source-line{display:flex;margin:0;min-height:42px;align-items:center;font-weight:600}
 .brief-actions .link{font-size:14px;min-height:42px}
@@ -71,6 +72,10 @@
 .choose-topic label{margin-top:0}
 .choose-topic a{display:flex;align-items:center;justify-content:space-between;min-height:46px;border-bottom:1px solid var(--edge);font-size:15px;gap:16px}
 .choose-topic a span{font-size:13px;color:var(--muted);text-align:right}
+.choose-topic a>*{min-width:0;overflow-wrap:anywhere}
+.topic-expand{display:block;font-size:14px;color:var(--green);font-weight:650;min-height:44px}
+.idea-tags>span{font-size:14px;color:var(--muted)}
+.tag-picker button{max-width:100%;overflow-wrap:anywhere}
 .single-story,.write-post{width:min(100%,740px);margin:auto}
 .single-story h2,.write-post h1{margin:34px 0 16px}
 .single-story h2{font-size:42px}
@@ -96,6 +101,7 @@
  .social-grid{row-gap:0}
  .social-grid .stream,.social-grid .side-feed{display:contents}
  .social-grid .creative-brief{grid-row:3;margin-block:16px}
+ .social-grid .creative-brief:has(>a){grid-row:2}
  .social-grid .side-feed>.small{margin-top:24px}
  .social-heading{margin-bottom:18px}
  .mobile-topics{display:block;margin:0 0 0 auto;border:0;padding:0}

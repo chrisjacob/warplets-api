@@ -86,7 +86,7 @@ async function exercise(page,origin) {
     assert.doesNotMatch(await page.locator('body').innerText(),/local preview|demo (sign-in|code|profile)|sample (wallet|collector)|[♡♥↗↓→←↩]/i);
     assert.equal(await header.locator('a[href="/"]').count(),1);
     assert.equal(await page.locator('header .timeline-picker,.months-bar').count(),0);
-    assert.equal(await timeline.getByRole('button').count(),2);
+    assert.equal(await timeline.getByRole('button').count(),3);
     assert.equal(await timeline.getByRole('button',{pressed:true}).count(),1);
     await page.evaluate(()=>document.fonts.ready);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),page.viewportSize().width,page.url());
@@ -114,7 +114,7 @@ async function exercise(page,origin) {
   await choose('15 months');
   await holding.first().waitFor();
   assert.equal(await holding.count(),15);
-  assert.equal(await page.locator('#timeline-options button').last().getAttribute('aria-pressed'),'true');
+  assert.equal(await timeline.getByRole('button',{name:'15 months'}).getAttribute('aria-pressed'),'true');
   await page.getByText('Welcome back, '+alias,{exact:false}).waitFor();
   await width();
   for(const [path,selector,count] of [['/memes','.month-row',15],['/cards#mine','.edition-tile',17],
@@ -132,6 +132,32 @@ async function exercise(page,origin) {
       await page.locator(selector).first().waitFor();
     }
   }
+  // The weekly archive loads after the current results and moves the footer.
+  await page.locator('#results-meme').waitFor();
+  assert.equal(await page.locator('#results-meme optgroup option').count(),15);
+  await choose('60 months');
+  for(const [path,selector,count] of [['/','.sample-holding',60],['/memes','.month-row',60],['/cards#mine','.edition-tile',62],
+      ['/stake#my-stakes','.pool-record',6],['/earn','.earn-results',1]]){
+    await page.goto(origin+path);
+    await page.locator(selector).first().waitFor();
+    assert.equal(await page.locator(selector).count(),count,path);
+    await profile.waitFor();
+    await width();
+    if(path==='/memes'){
+      const filter=page.getByRole('searchbox',{name:'Search memes'});
+      await filter.fill('quantum');
+      assert.equal(await page.locator('.month-row').count(),1);
+      assert.equal(await page.locator('.month-row').getAttribute('id'),'release-both');
+      await filter.fill('Fork');
+      await page.locator('#release-grave').click();
+      await page.locator('.month-detail .remix').waitFor();
+      assert.match(await page.locator('.month-detail .remix').innerText(),/Fork/);
+      await page.locator('.month-art').evaluate(image=>image.decode());
+      assert.equal(await page.locator('.month-art').evaluate(image=>image.naturalWidth),500);
+    }
+  }
+  await page.locator('#results-meme').waitFor();
+  assert.equal(await page.locator('#results-meme optgroup option').count(),60);
   await page.goto(origin+'/social');
   await page.getByRole('link',{name:alias,exact:true}).first().waitFor();
   await page.goto(origin+'/social/compose');
@@ -150,7 +176,7 @@ async function exercise(page,origin) {
   await choose('15 months');
   await holding.first().waitFor();
   assert.equal(await holding.count(),15);
-  await page.goto(origin+'/memes/nova');
+  await page.goto(origin+'/memes/fries');
   await page.locator('.month-detail').waitFor();
   await choose('First launch');
   await page.waitForURL(origin+'/memes');

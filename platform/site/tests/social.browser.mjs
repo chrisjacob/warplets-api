@@ -5,6 +5,7 @@ import {join} from 'node:path';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 import {createStudio} from '../../studio/server.mjs';
+import briefs from '../../studio/community/memes.json' with {type:'json'};
 
 async function setup(t){
   const server=createStudio({accessFile:null});
@@ -112,6 +113,68 @@ test('T01–04, 73 · follow a shared post into a topic, publish once, return fr
   await page.goto(origin+'/social?tag=pico');
   await page.locator('.idea').filter({hasText:'an orchestra of satellites'}).waitFor();
   await page.reload();await page.locator('.idea').filter({hasText:'an orchestra of satellites'}).waitFor();
+});
+
+for(const legacy of [false,true])test('Monthly topics and single publication on '+(legacy?'an existing subject feed':'a release feed'),async t=>{
+  const {page,origin}=await setup(t);
+  const item=briefs[14],id=item.ticker.toLowerCase(),later=briefs.at(-1);
+  const reads=[],writes=[];
+  await page.route('**/api/studio/community',async route=>{
+    const input=route.request().postDataJSON();
+    if(input.context.meme)reads.push([input.context.tag,input.context.meme]);
+    if(input.kind==='publish')writes.push(input.tags);
+    if(!legacy)return route.fallback();
+    // A long-lived session knows the original subjects only. It neither
+    // reads the new filter field nor advertises release-specific writes.
+    delete input.context.meme;
+    const response=await route.fetch({postData:JSON.stringify(input)});
+    const json=await response.json();
+    delete json.releaseTags;
+    return route.fulfill({response,json});
+  });
+  await page.goto(origin+'/social');
+  const timeline=page.locator('footer');
+  await timeline.getByRole('button',{name:'15 months',exact:true}).click();
+  await timeline.getByRole('button',{name:'15 months',pressed:true}).waitFor();
+  await page.goto(origin+'/social?tag='+id);
+  await get(page,'heading',item.topic+'.').waitFor();
+  await page.locator('.mobile-topics summary').click();
+  const topics=page.locator('.mobile-topics');
+  await topics.getByRole('searchbox').fill('$'+later.ticker);
+  assert.equal(await topics.locator('a[href="/social?tag='+later.ticker.toLowerCase()+'"]').count(),0);
+  await topics.getByRole('searchbox').fill(item.character);
+  await topics.locator('a[href="/social?tag='+id+'"]').waitFor();
+  await topics.locator('summary').click();
+  await fit(page,390,'creative-topic');
+  await page.locator('.creative-brief .link').click();
+  await page.getByRole('link',{name:/Create profile or sign in/}).click();
+  await page.getByLabel('Username').fill('SkyParcel');
+  await page.getByLabel('I am at least 18 years old.').check();
+  await get(page,'button','Continue with email').click();
+  await get(page,'button','Confirm code').click();
+  const body=page.getByLabel('Your contribution');
+  await body.waitFor();
+  assert.equal(await body.getAttribute('placeholder'),item.prompt);
+  assert.equal(await get(page,'button',item.topic).getAttribute('aria-pressed'),'true');
+  await page.getByRole('searchbox',{name:'Find a Meme'}).fill('$'+briefs[1].ticker);
+  await get(page,'button',briefs[1].topic).waitFor();
+  assert.equal(await page.locator('.tag-picker [aria-pressed=true]').count(),1);
+  const text='Somewhere above the city, the last delivery drone is waiting for a traffic light to turn green.';
+  await body.fill(text);
+  await page.locator('.assent input').check();
+  await get(page,'button','Publish post').click();
+  await page.waitForURL(/\/social\/post\/.+#share$/);
+  await get(page,'button','Dismiss').click();
+  assert.deepEqual(writes,[[legacy?item.tag:id]]);
+  await page.goto(origin+'/social?tag='+id);
+  await page.locator('.idea').filter({hasText:text}).waitFor();
+  assert.ok(reads.length>0&&reads.every(([tag,key])=>key===id&&tag===item.tag));
+  await timeline.getByRole('button',{name:'60 months',exact:true}).click();
+  await timeline.getByRole('button',{name:'60 months',pressed:true}).waitFor();
+  await page.goto(origin+'/social?tag='+later.ticker.toLowerCase());
+  await get(page,'heading',later.topic+'.').waitFor();
+  await page.locator('.creative-brief .link').click();
+  assert.equal(await get(page,'button',later.topic).getAttribute('aria-pressed'),'true');
 });
 
 test('T02, T05, T22 · linked Earn composer, exact Unicode limit, safe native still and no external embed request',async t=>{

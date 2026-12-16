@@ -2,6 +2,7 @@ import {Icon} from './icon';
 import {useEffect,useState,type FormEvent} from 'react';
 import {links} from './community-links';
 import {context,query,serviceLabel,useCommunity,type Community} from './community';
+import {matchesTopic} from './community-topics';
 import config from '../../studio/community-v2.json';
 import {doc} from './guide';
 
@@ -73,13 +74,20 @@ export default function Composer(){
   return <WritePost draft={draft}/>;
 }
 function WritePost({draft}:{draft?:Community['draft']}){
-  const {data,busy,send}=useCommunity();
+  const {data,busy,send,topics}=useCommunity();
   const me=data.me!;
   const edit=draft?.edit||query.get('edit'),parent=draft?.parent||query.get('parent');
   const original=draft||(edit?data.post:undefined);
   const [text,setText]=useState(original?.text||'');
   const [article,setArticle]=useState(!!original?.article);
-  const [tags,setTags]=useState(original?.tags??(parent?data.post?.tags:undefined)??[...new Set(query.getAll('tag').filter(t=>Object.hasOwn(data.topics,t)))].slice(0,limits.tags));
+  const [tags,setTags]=useState(()=>original?.tags??(parent?data.post?.tags:undefined)??
+    [...new Set(query.getAll('tag').filter(t=>topics.choices.includes(t)||Object.hasOwn(data.topics,t)))].slice(0,limits.tags));
+  const [search,setSearch]=useState('');
+  const [expanded,setExpanded]=useState(false);
+  const options=topics.choices.filter(id=>!tags.includes(id)&&(!topics.monthly||matchesTopic(topics,id,search)));
+  const visible=topics.monthly&&!expanded?options.slice(0,8):options;
+  const publishTags=data.releaseTags?tags:[...new Set(tags.map(id=>topics.byId.get(id)?.tag??id))];
+  const shared=tags.some(id=>!publishTags.includes(id));
   const [source,setSource]=useState(original?.source||'');
   const [credit,setCredit]=useState(original?.credit||'');
   const [video,setVideo]=useState(original?.video?'https://youtu.be/'+original.video.id:'');
@@ -112,14 +120,19 @@ function WritePost({draft}:{draft?:Community['draft']}){
   const choose=(id:string)=>setTags(old=>old.includes(id)?old.filter(t=>t!==id):[...old,id]);
   const suggest=()=>{
     const words=text.toLowerCase();
-    const result=Object.entries(data.topics).filter(([id,[,topic]])=>id!=='10x'&&
-      (words.includes(topic.toLowerCase().slice(0,5))||words.includes(id)||
-      (id==='ring'&&/moon|mars|orbit/.test(words))||(id==='nova'&&/stars?|galaxy/.test(words))));
-    setTags(result.length?result.slice(0,limits.tags).map(([id])=>id):['10x']);
+    const tokens=new Set(words.split(/[^a-z0-9]+/));
+    const result=topics.choices.filter(id=>{
+      const [name,topic]=topics.titles[id];
+      const match=topics.monthly?topic.toLowerCase().split(/[^a-z]+/).some(word=>word.length>=5&&tokens.has(word)):
+        words.includes(topic.toLowerCase().slice(0,5));
+      return id!=='10x'&&(match||tokens.has(id)||words.includes(name.toLowerCase())||words.includes(topic.toLowerCase())||
+        (id==='ring'&&/moon|mars|orbit/.test(words))||(id==='nova'&&/stars?|galaxy/.test(words)));
+    });
+    setTags(result.length?result.slice(0,limits.tags):['10x']);
   };
   async function submit(event:FormEvent){
     event.preventDefault();setMessage('');
-    const value=await send({kind:'publish',text,tags,article,source,video,credit,cc0,parent,edit,
+    const value=await send({kind:'publish',text,tags:publishTags,article,source,video,credit,cc0,parent,edit,
       revision:draft?draft.revision-1:original?.revision,media:media.map(m=>m.id),alt:media.map(m=>m.alt),retry:query.get('retry'),
       copies:copies.split('\n').map(x=>x.trim()).filter(Boolean)});
     if(value?.action==='approve'&&value.id)location.assign(links.post(value.id)+(!edit&&!copies.trim()?'#share':''));
@@ -139,11 +152,19 @@ function WritePost({draft}:{draft?:Community['draft']}){
         <span className={count>max?'warning':''}>{count} / {max.toLocaleString('en-US')}</span>
       </div>
       <label>Your contribution<textarea required rows={article?12:5} dir="auto" value={text} onChange={e=>setText(e.target.value)}
-        placeholder={tags.length?data.topics[tags[0]]?.[2]:'What future can you imagine?'} /></label>
-      <fieldset><legend>Choose 1–3 Memes</legend><div className="tag-picker">
-        {Object.entries(data.topics).map(([id,[name,topic]])=><button type="button" key={id} title={name}
-          aria-pressed={tags.includes(id)} disabled={tags.length===limits.tags&&!tags.includes(id)}
-          onClick={()=>choose(id)}>{topic}</button>)}</div>
+        placeholder={tags.length?topics.titles[tags[0]]?.[2]:'What future can you imagine?'} /></label>
+      <fieldset><legend>Choose 1–3 Memes</legend>
+        {topics.monthly&&<input type="search" aria-label="Find a Meme" placeholder="Topic, character or ticker" maxLength={80}
+          value={search} onKeyDown={e=>{if(e.key==='Enter')e.preventDefault();}} onChange={e=>setSearch(e.target.value)}/>}
+        <div className="tag-picker">
+          {[...tags,...visible].map(id=><button type="button" key={id} title={topics.titles[id]?.[0]}
+            aria-pressed={tags.includes(id)} disabled={tags.length===limits.tags&&!tags.includes(id)}
+            onClick={()=>choose(id)}>{topics.titles[id]?.[1]??'$'+id.toUpperCase()}</button>)}
+        </div>
+        {shared&&<p>Publishing to the shared {publishTags.length===1?'topic':'topics'} {publishTags.map(id=>'#'+topics.titles[id][1]).join(', ')}.</p>}
+        {topics.monthly&&search&&!options.length&&<p>No more matches. Try another name or ticker.</p>}
+        {topics.monthly&&options.length>8&&<button type="button" className="topic-expand" aria-expanded={expanded}
+          onClick={()=>setExpanded(!expanded)}>{expanded?'Show fewer topics':'Show all topics'}</button>}
         <button className="link" type="button" onClick={suggest}>Suggest tags</button>
       </fieldset>
       <details open={!!original?.media.length||!!source||!!video||!!credit}>

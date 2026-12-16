@@ -6,7 +6,7 @@ import {Deferred} from './deferred';
 import {doc, featured, FeedProvider, PortfolioProvider, useFeed} from './ecosystem';
 import {LaunchBanner} from './release-data';
 import {Home} from './home';
-import {demo,mode,DemoTimeline} from './preview-mode';
+import {count,demo,mode,DemoTimeline} from './preview-mode';
 import {links as communityLinks} from './community-links';
 import {Icon} from './icon';
 import './studio.css';
@@ -102,6 +102,6 @@ function App({alias}:{alias?:string}){
 }
 createRoot(document.getElementById('studio')!).render(InvitedPreview?
   <Deferred label="10X"><InvitedPreview>{alias=>mode?
-    <Months collector><App alias={alias}/></Months>:<App alias={alias}/>}</InvitedPreview></Deferred>:mode?
-  <Deferred label="15-month history"><Months collector={mode==='collector'}><App/></Months></Deferred>:
+    <Months collector count={count===60?60:15}><App alias={alias}/></Months>:<App alias={alias}/>}</InvitedPreview></Deferred>:mode?
+  <Deferred label="Release history"><Months count={count===60?60:15} collector={mode==='collector'}><App/></Months></Deferred>:
   <FeedProvider><App/></FeedProvider>);
