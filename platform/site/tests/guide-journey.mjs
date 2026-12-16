@@ -32,7 +32,8 @@ test('keyboard navigation, archived terms, and the two-way public guide journey'
     assert.equal(await page.evaluate(()=>document.activeElement.id),'main');
     await page.getByRole('link',{name:'Documentation'}).click();
     await page.waitForURL(guide+'/');
-    await page.getByText(/Open preview/).first().click();
+    const openApp=page.getByRole('link',{name:'Open 10X',exact:true});
+    await openApp.click();
     await page.waitForURL(app+'/');
     const header=page.locator('header');
     const logo=header.getByRole('link',{name:'10X.meme home',exact:true});
@@ -55,7 +56,7 @@ test('keyboard navigation, archived terms, and the two-way public guide journey'
     await page.waitForURL(guide+'/archive/standard-v1/');
     assert.match(await page.locator('h1').innerText(),/10X Standard v1/i);
     await page.goto(guide+'/start/wallet/');
-    await page.getByText(/Open preview/).first().click();
+    await openApp.click();
     await page.waitForURL(app+'/eligibility');
     await page.getByLabel('Public wallet address').waitFor();
     await page.getByText('What can 10X ask me to sign?').click();
@@ -69,6 +70,23 @@ test('keyboard navigation, archived terms, and the two-way public guide journey'
     await page.getByText(/person claiming pays the network fee/).first().waitFor();
     await page.goto(guide+'/standard/fees/');
     await page.getByText(/0\.89999992 SOL/).first().waitFor();
+    await page.goto(guide+'/start/first-steps/');
+    await page.getByText(/First launch.*15 months.*60 months/).first().waitFor();
+    await openApp.click();
+    await page.waitForURL(app+'/');
+    await page.locator('footer').getByRole('button',{name:'60 months',exact:true}).click();
+    await page.locator('.newest').waitFor();
+    await page.locator('footer').getByRole('button',{name:'60 months',pressed:true}).waitFor();
+    await page.goto(guide+'/memes/releases/');
+    await page.getByText(/Graveyard Shift.*Fork/).first().waitFor();
+    await openApp.click();
+    await page.waitForURL(app+'/memes');
+    await page.locator('.month-row').first().waitFor();
+    assert.equal(await page.locator('.month-row').count(),60);
+    await page.getByRole('searchbox',{name:'Search memes'}).fill('Fork');
+    await page.locator('#release-grave').click();
+    await page.locator('.month-detail .remix').waitFor();
+    assert.match(await page.locator('.month-detail .remix').innerText(),/Fork/);
     assert.deepEqual(issues,[]);
     await page.close();
   }
