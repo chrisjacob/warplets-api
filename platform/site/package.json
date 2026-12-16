@@ -11,7 +11,7 @@
     "dev": "vite --host 127.0.0.1",
     "measure:studio": "node tests/studio-load.mjs",
     "build:studio": "tsc --noEmit -p tsconfig.studio.json && vite build --config vite.studio.config.ts",
-    "test:studio": "node --test --test-concurrency=1 tests/studio-assets.mjs tests/studio.browser.mjs tests/studio-session.browser.mjs tests/ecosystem.browser.mjs tests/participate-data.mjs tests/participate.browser.mjs tests/releases.browser.mjs tests/months.browser.mjs tests/social.browser.mjs tests/members.browser.mjs tests/appearance.browser.mjs tests/invited-preview.browser.mjs",
+    "test:studio": "node --test --test-concurrency=1 tests/studio-assets.mjs tests/studio.browser.mjs tests/studio-session.browser.mjs tests/ecosystem.browser.mjs tests/participate-data.mjs tests/participate.browser.mjs tests/releases.browser.mjs tests/months.browser.mjs tests/social.browser.mjs tests/members.browser.mjs tests/appearance.browser.mjs tests/invited-preview.browser.mjs tests/smooth-navigation.browser.mjs",
     "review:studio": "node tests/ecosystem-review.mjs",
     "typecheck": "tsc --noEmit",
     "build": "pnpm run typecheck && vite build",

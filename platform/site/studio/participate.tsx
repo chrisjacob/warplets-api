@@ -195,6 +195,6 @@ export function Stake() {
   const {months} = useFeed();
   return <>
     <StakeIntro/>
-    {months ? <Deferred label="monthly pools"><MonthlyPools/></Deferred> : <><StakeDiscovery/><Practice section="stake"/></>}
+    {months ? <Deferred label="monthly pools" blocking><MonthlyPools/></Deferred> : <><StakeDiscovery/><Practice section="stake"/></>}
   </>;
 }

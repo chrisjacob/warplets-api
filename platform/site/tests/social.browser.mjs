@@ -102,6 +102,7 @@ test('T01–04, 73 · follow a shared post into a topic, publish once, return fr
   await get(page,'button','Dismiss').click();
   await page.getByRole('link',{name:/Inbox/}).first().click();
   await page.locator('a[href="/social/post/'+id+'"]').first().click();
+  await page.waitForURL(permalink);
   assert.equal(page.url(),permalink);
   await page.getByRole('link',{name:'View score'}).click();
   await page.locator('#score-'+id).waitFor();
@@ -109,6 +110,7 @@ test('T01–04, 73 · follow a shared post into a topic, publish once, return fr
   await page.goto(origin+'/memes/10x');
   await page.getByRole('link',{name:/See all posts about/}).click();
   await page.locator('a[href="/social/post/'+id+'"]').first().click();
+  await page.waitForURL(permalink);
   assert.equal(page.url(),permalink);
   await page.goto(origin+'/social?tag=pico');
   await page.locator('.idea').filter({hasText:'an orchestra of satellites'}).waitFor();
@@ -181,6 +183,7 @@ test('T02, T05, T22 · linked Earn composer, exact Unicode limit, safe native st
   const {page,origin}=await setup(t);
   await page.goto(origin+'/earn?meme=pico#submit');
   await page.locator('.earn-opening .action').click();
+  await page.waitForURL(origin+'/social/compose?tag=pico');
   assert.equal(new URL(page.url()).search,'?tag=pico');
   await page.getByRole('link',{name:/Create profile or sign in/}).click();
   await page.getByLabel('Username').fill('StarSurvey');
@@ -219,6 +222,7 @@ test('T02, T05, T22 · linked Earn composer, exact Unicode limit, safe native st
   await page.goto(origin+'/social?feed=latest');
   const tile=page.locator('.idea').filter({hasText:'StarSurvey'}).first();
   await tile.getByText('Read article').click();
+  await page.waitForURL(permalink);
   assert.equal(page.url(),permalink);
   await page.locator('.native span').first().waitFor();
   assert.equal(Array.from(await page.locator('.native span').first().textContent()).length,10000);

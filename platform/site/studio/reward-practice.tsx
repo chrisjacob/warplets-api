@@ -1,7 +1,7 @@
 import {lazy,useState,useEffect} from 'react';
 import {Deferred} from './deferred';
 import {useFeed} from './ecosystem';
-import './participate.css';
+import './reward-practice.css';
 const StakePractice = lazy(() => import('./stake-practice').then(m => ({default: m.StakePractice})));
 const ExamplePanel = lazy(() => import('./examples').then(m => ({default: m.ExamplePanel})));
 

@@ -169,7 +169,7 @@ export function Cards(){
       <div className="shelf"><a href={months?'/cards':'#collections'} aria-current={!mine?'page':undefined}>Collections</a><a href={months?'/cards#mine':'#mine'} aria-current={mine?'page':undefined}>My Cards</a></div>
     </div>
     <div id={mine?'mine':'collections'} tabIndex={-1}>
-      {months?<Deferred label="Card gallery"><SeriesCards key={String(mine)} mine={mine} Inspect={InspectCard}/></Deferred>:
+      {months?<Deferred label="Card gallery" blocking><SeriesCards key={String(mine)} mine={mine} Inspect={InspectCard}/></Deferred>:
         mine?<Mine/>:<Collection/>}
     </div>
     {!months&&<details id="card-examples" open={show} onToggle={e=>expand(e.currentTarget.open)}>

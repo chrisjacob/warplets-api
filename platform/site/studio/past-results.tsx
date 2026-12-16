@@ -4,6 +4,7 @@ import {Claims,doc,format,positive,standard,useFeed,usePortfolio} from './ecosys
 import type {Post} from './participate-data';
 import {parseLink} from './post-data';
 import {useLinkedMeme} from './reward-practice';
+import './past-results.css';
 function MyEntries() {
   const {data} = usePortfolio();
   const {months} = useFeed();

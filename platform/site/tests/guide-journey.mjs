@@ -45,7 +45,10 @@ test('keyboard navigation, archived terms, and the two-way public guide journey'
     for(const tab of ['Social','Memes','Cards','Stake','Earn','Home']){
       const target=tab==='Home'?logo:nav.getByRole('link',{name:tab,exact:true});
       await target.click();
-      await page.locator('h1').waitFor();
+      // Same-document transitions keep the previous heading visible until
+      // the requested route commits. Wait for that route, not any heading.
+      await header.locator('a[aria-current="page"][href="'+await target.getAttribute('href')+'"]').waitFor();
+      await page.locator('main h1').first().waitFor();
       assert.equal(await target.getAttribute('aria-current'),'page');
       assert.equal(await header.locator('[aria-current="page"]').count(),1);
     }

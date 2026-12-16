@@ -1,7 +1,8 @@
 import {Icon} from './icon';
-import {useEffect,useState,type FormEvent} from 'react';
+import {useLayoutEffect,useRef,useState,type FormEvent} from 'react';
 import {links} from './community-links';
-import {context,query,serviceLabel,useCommunity,type Community} from './community';
+import {navigate} from './navigation';
+import {serviceLabel,useCommunity,type Community} from './community';
 import {matchesTopic} from './community-topics';
 import config from '../../studio/community-v2.json';
 import {doc} from './guide';
@@ -61,26 +62,52 @@ async function prepare(file:File){
   }finally{image.close();}
 }
 type Asset={id:string;src:string;alt:string};
+
+// Only the current tab can revisit an unsent composition. Never persist the
+// text, images or session key in browser storage, or restore CC0 consent.
+type WorkingCopy={text:string;article:boolean;tags:string[];source:string;credit:string;video:string;copies:string;media:Asset[]};
+const drafts=new Map<string,WorkingCopy>();
+let session:string|null=null;
+let expiry:number|undefined;
+function forget(){
+  drafts.clear();
+  session=null;
+  window.clearTimeout(expiry);
+}
+window.addEventListener('studio:community-clear',forget);
+function remember(data:Community,key:string,copy:WorkingCopy){
+  if(!data.revisionKey||!data.expires||data.expires<=Date.now())return;
+  if(session!==data.revisionKey){
+    forget();
+    session=data.revisionKey;
+    expiry=window.setTimeout(forget,data.expires-Date.now());
+  }
+  drafts.delete(key);
+  if(copy.text||copy.media.length||copy.source||copy.credit||copy.video||copy.copies)drafts.set(key,copy);
+  if(drafts.size>3)drafts.delete(drafts.keys().next().value!);
+}
 export default function Composer(){
-  const {data,send}=useCommunity();
+  const {data,query,context,url}=useCommunity();
   const retry=query.get('retry');
-  const [draft,setDraft]=useState<Community['draft']>();
-  useEffect(()=>{if(retry&&data.me)void send({kind:'queued',id:retry}).then(r=>setDraft(r?.draft));},[retry]);
+  const [draft]=useState(data.draft);
   if(!data.me)return <div className="write-post"><p className="kicker">Create on 10X</p><h1>Join in<span>.</span></h1>
     <p>A free profile is enough to publish and compete. You can add a wallet later.</p>
-    <a className="action" href={links.join(location.pathname+location.search)}>Create profile or sign in <Icon name="arrow"/></a></div>;
+    <a className="action" href={links.join(url.pathname+url.search)}>Create profile or sign in <Icon name="arrow"/></a></div>;
   if(context.post&&!data.post)return <p>That contribution is unavailable. <a href="/social">Back to Social</a></p>;
-  if(retry&&!draft)return <p>Checking the saved submission…</p>;
+  if(retry&&!draft)return <p>This draft is unavailable. <a href={links.profile}>Back to profile</a></p>;
   return <WritePost draft={draft}/>;
 }
 function WritePost({draft}:{draft?:Community['draft']}){
-  const {data,busy,send,topics}=useCommunity();
+  const {data,busy,send,topics,query,url}=useCommunity();
   const me=data.me!;
   const edit=draft?.edit||query.get('edit'),parent=draft?.parent||query.get('parent');
   const original=draft||(edit?data.post:undefined);
-  const [text,setText]=useState(original?.text||'');
-  const [article,setArticle]=useState(!!original?.article);
-  const [tags,setTags]=useState(()=>original?.tags??(parent?data.post?.tags:undefined)??
+  const key=url.search+'@'+(original?.revision??data.post?.revision??0);
+  const [copy]=useState(()=>session&&session===data.revisionKey?drafts.get(key):undefined);
+  const dirty=useRef(!!copy);
+  const [text,setText]=useState(copy?.text??original?.text??'');
+  const [article,setArticle]=useState(copy?.article??!!original?.article);
+  const [tags,setTags]=useState(()=>copy?.tags??original?.tags??(parent?data.post?.tags:undefined)??
     [...new Set(query.getAll('tag').filter(t=>topics.choices.includes(t)||Object.hasOwn(data.topics,t)))].slice(0,limits.tags));
   const [search,setSearch]=useState('');
   const [expanded,setExpanded]=useState(false);
@@ -88,14 +115,17 @@ function WritePost({draft}:{draft?:Community['draft']}){
   const visible=topics.monthly&&!expanded?options.slice(0,8):options;
   const publishTags=data.releaseTags?tags:[...new Set(tags.map(id=>topics.byId.get(id)?.tag??id))];
   const shared=tags.some(id=>!publishTags.includes(id));
-  const [source,setSource]=useState(original?.source||'');
-  const [credit,setCredit]=useState(original?.credit||'');
-  const [video,setVideo]=useState(original?.video?'https://youtu.be/'+original.video.id:'');
-  const [copies,setCopies]=useState(original?.copies.join('\n')??'');
+  const [source,setSource]=useState(copy?.source??original?.source??'');
+  const [credit,setCredit]=useState(copy?.credit??original?.credit??'');
+  const [video,setVideo]=useState(copy?.video??(original?.video?'https://youtu.be/'+original.video.id:''));
+  const [copies,setCopies]=useState(copy?.copies??original?.copies.join('\n')??'');
   const [cc0,setCc0]=useState(false);
   const [message,setMessage]=useState('');
   const [uploading,setUploading]=useState(false);
-  const [media,setMedia]=useState<Asset[]>((original?.media||[]).map((id,i)=>({id,alt:original?.alt?.[i]||'',src:'/api/studio/community/image/'+id})));
+  const [media,setMedia]=useState<Asset[]>(copy?.media??(original?.media||[]).map((id,i)=>({id,alt:original?.alt?.[i]||'',src:'/api/studio/community/image/'+id})));
+  useLayoutEffect(()=>{
+    if(dirty.current)remember(data,key,{text,article,tags,source,credit,video,copies,media});
+  },[key,text,article,tags,source,credit,video,copies,media]);
   async function upload(files:File[]){
     setUploading(true);setMessage('');
     try{
@@ -135,7 +165,11 @@ function WritePost({draft}:{draft?:Community['draft']}){
     const value=await send({kind:'publish',text,tags:publishTags,article,source,video,credit,cc0,parent,edit,
       revision:draft?draft.revision-1:original?.revision,media:media.map(m=>m.id),alt:media.map(m=>m.alt),retry:query.get('retry'),
       copies:copies.split('\n').map(x=>x.trim()).filter(Boolean)});
-    if(value?.action==='approve'&&value.id)location.assign(links.post(value.id)+(!edit&&!copies.trim()?'#share':''));
+    if(value?.action==='approve'&&value.id){
+      dirty.current=false;
+      drafts.delete(key);
+      navigate(links.post(value.id)+(!edit&&!copies.trim()?'#share':''));
+    }
     else if(value?.reason)setMessage(serviceLabel(value.reason));
   }
   return <div className="write-post">
@@ -145,7 +179,7 @@ function WritePost({draft}:{draft?:Community['draft']}){
     {edit?<p>Edits are open for 15 minutes from first publication. Reassessment replaces your Card snapshot, time and scoring engagement.</p>:
       parent&&data.post?<blockquote>{data.post.author.name} · {data.post.text.slice(0,240)}</blockquote>:
       <p>Tell the whole story here. Each eligible post or response enters Earn automatically.</p>}
-    <form onSubmit={submit}>
+    <form onSubmit={submit} onChangeCapture={()=>{dirty.current=true;}} onClickCapture={()=>{dirty.current=true;}}>
       <div className="idea-row">
         <button type="button" aria-pressed={!article} onClick={()=>setArticle(false)}>Post</button>
         <button type="button" aria-pressed={article} onClick={()=>setArticle(true)}>Article</button>

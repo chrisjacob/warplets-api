@@ -1,10 +1,10 @@
 import {Appearance} from './appearance';
-import {lazy, useEffect, useState, type ReactNode} from 'react';
+import {lazy, useLayoutEffect, useState} from 'react';
+import {committed,install,navigate,summary} from './navigation';
 import {createRoot} from 'react-dom/client';
 import {EligibilityPage, Wallet, type Session} from './wallet';
 import {Deferred} from './deferred';
-import {doc, featured, FeedProvider, PortfolioProvider, useFeed} from './ecosystem';
-import {LaunchBanner} from './release-data';
+import {doc, featured, FeedProvider, useFeed} from './ecosystem';
 import {Home} from './home';
 import {count,demo,mode,DemoTimeline} from './preview-mode';
 import {links as communityLinks} from './community-links';
@@ -12,28 +12,14 @@ import {Icon} from './icon';
 import './studio.css';
 import './ecosystem.css';
 
-// Navigation is a full document load. Mount a ready page immediately instead
-// of making its first read wait for a Suspense retry. Keep Deferred around
-// each route for nested tools, missing chunks and the existing reload action.
-function route<P extends object>(load:()=>Promise<(props:P)=>ReactNode>){
-  return function Page(props:P){
-    const [module,setModule]=useState<{View:(props:P)=>ReactNode}|null|'failed'>(null);
-    useEffect(()=>{
-      let active=true;
-      load().then(View=>{if(active)setModule({View});},()=>{if(active)setModule('failed');});
-      return ()=>{active=false;};
-    },[]);
-    if(module==='failed')throw Error('Route unavailable');
-    if(!module)return <p className="small loading" role="status">Loading {page}…</p>;
-    return <module.View {...props}/>;
-  };
-}
-const Social=route(async()=>(await import('./social')).default);
+const LaunchBanner=lazy(()=>import('./launch-banner'));
+const Social=lazy(()=>import('./social'));
 const Selections=lazy(()=>import('./social').then(m=>({default:m.Selections})));
-const Memes=route(async()=>(await import('./releases')).Memes);
-const Cards=route(async()=>(await import('./cards')).Cards);
-const Stake=route(async()=>(await import('./participate')).Stake);
-const Earn=route(async()=>(await import('./earn-page')).Earn);
+const Memes=lazy(()=>import('./releases').then(m=>({default:m.Memes})));
+const Cards=lazy(()=>import('./cards').then(m=>({default:m.Cards})));
+const Stake=lazy(()=>import('./participate').then(m=>({default:m.Stake})));
+const Earn=lazy(()=>import('./earn-page').then(m=>({default:m.Earn})));
+const PortfolioProvider=lazy(()=>import('./portfolio'));
 const Dashboard=lazy(()=>import('./dashboard').then(m=>({default:m.Dashboard})));
 const Months=lazy(()=>import('./months'));
 const MonthHome=lazy(()=>import('./month-home'));
@@ -46,26 +32,32 @@ const links=[
   ['/stake','Stake','M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5'],
   ['/earn','Earn','M7 3h10v6c0 8-10 8-10 0ZM7 5H3q0 7 5 7M17 5h4q0 7-5 7M12 15v6m-5 0h10'],
 ];
-const path=location.pathname;
-const slug=path.startsWith('/memes/')?path.slice(7):undefined;
-const section=slug?'/memes':path.startsWith('/social/')?'/social':path;
-const page=section==='/'?'Home':links.find(([url])=>url===section)?.[1]??'Eligibility';
-document.title=(slug?'$'+slug.toUpperCase()+' · ':'')+page+' · 10X.meme';
-
-function Logo(){return <a className="logo" aria-label="10X.meme home" href="/" aria-current={section==='/'?'page':undefined}>10X<span>.</span>meme</a>;}
-function App({alias}:{alias?:string}){
+function Logo({home}:{home:boolean}){return <a className="logo" aria-label="10X.meme home" href="/" aria-current={home?'page':undefined}>10X<span>.</span>meme</a>;}
+function App({alias,url,revision,y}:{alias?:string;url:URL;revision:number;y?:number}){
+  const path=url.pathname;
+  const slug=path.startsWith('/memes/')?path.slice(7):undefined;
+  const section=slug?'/memes':path.startsWith('/social/')?'/social':path;
+  const page=section==='/'?'Home':links.find(([url])=>url===section)?.[1]??'Eligibility';
   const [canRank,setCanRank]=useState(false);
   const [session,setSession]=useState<Session|null>(null);
   const wallet=session?.wallet??null;
+  useLayoutEffect(()=>{
+    document.title=(slug?'$'+slug.toUpperCase()+' · ':'')+page+' · 10X.meme';
+    if(section!=='/eligibility')setCanRank(false);
+    committed(url,revision,y);
+  },[url,revision]);
   const {releases,months,collector,simulation}=useFeed();
+  const highlight=featured(releases);
   const marketing=section==='/'&&!wallet&&!collector&&!alias;
   // Discovery, the address checker and the standard upcoming release
   // have no portfolio surface. Keep the header session for sign-out.
   const detail=slug&&releases.find(r=>r.id===slug);
   const personal=section!=='/social'&&section!=='/eligibility'&&(section!=='/memes'||
     (detail&&(detail.phase!=='upcoming'||detail.deviations)));
-  const content=<main id="main" tabIndex={-1} data-simulation={simulation||undefined} data-months={months} className={marketing?'':'wrap inner'}>
-    <Deferred label={page}>
+  // Reset address fields and drafts synchronously on every identity change,
+  // including public routes that do not need the private portfolio reader.
+  const content=<main key={revision+':'+(session?.revision??'')} id="main" tabIndex={-1} data-simulation={simulation||undefined} data-months={months} className={marketing?'':'wrap inner'}>
+    <Deferred label={page} blocking>
       {marketing?(months?<MonthHome/>:<Home/>):section==='/'?<Dashboard alias={alias}/>:
         section==='/social'?<Social/>:section==='/memes'?<Memes releases={releases} slug={slug}/>:
         section==='/cards'?<Cards/>:section==='/stake'?<Stake/>:section==='/earn'?<Earn/>:
@@ -79,29 +71,40 @@ function App({alias}:{alias?:string}){
   </main>;
   return <>
     <a className="skip" href="#main">Skip to content</a>
-    <header><div className="wrap mast"><Logo/>
+    <header><div className="wrap mast"><Logo home={section==='/'}/>
       <nav aria-label="Main">{links.map(([url,label,icon])=><a key={url} href={url} aria-current={url===section?'page':undefined}>
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={icon}/></svg>{label}</a>)}</nav>
       <a className="manual" aria-label="Documentation" href={doc('/')}>
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span>Docs</span></a>
       {demo?<a className="wallet" href={alias?communityLinks.profile:communityLinks.join('/')}>{alias?'My profile':'Sign in'}</a>:
-        !months&&<Wallet wallet={wallet} setWallet={setSession} canRank={canRank}/>}
+        !months&&<Wallet wallet={wallet} setWallet={setSession} canRank={section==='/eligibility'&&canRank}/>}
     </div></header>
-    <LaunchBanner release={featured(releases)}/>
-    {months||demo?content:<PortfolioProvider key={session?.revision??'public'} session={personal?session:null}>{content}</PortfolioProvider>}
-    <footer className="wrap"><Logo/>
+    {(highlight.phase==='launch'||highlight.phase==='presale')&&
+      <Deferred label="Launch event"><LaunchBanner release={highlight}/></Deferred>}
+    {!months&&!demo&&personal&&session?<Deferred label="Portfolio" blocking key={session.revision}>
+      <PortfolioProvider session={session}>{content}</PortfolioProvider>
+    </Deferred>:content}
+    <footer className="wrap"><Logo home={section==='/'}/>
       <div className="utility">
         <Appearance/>
         <a href="/eligibility">Eligibility</a><a href={doc('/')}>Docs</a>
         <a href={doc('/safety/support/')}>Support</a><a href={doc('/safety/risks/')}>Risks</a>
         <a href={doc('/safety/terms/')}>Terms</a><a href={doc('/safety/privacy/')}>Privacy</a>
       </div>
-      <DemoTimeline/>
+      <DemoTimeline key={count} switchView={navigate}/>
     </footer>
   </>;
 }
-createRoot(document.getElementById('studio')!).render(InvitedPreview?
-  <Deferred label="10X"><InvitedPreview>{alias=>mode?
-    <Months collector count={count===60?60:15}><App alias={alias}/></Months>:<App alias={alias}/>}</InvitedPreview></Deferred>:mode?
-  <Deferred label="Release history"><Months count={count===60?60:15} collector={mode==='collector'}><App/></Months></Deferred>:
-  <FeedProvider><App/></FeedProvider>);
+const root=createRoot(document.getElementById('studio')!);
+install((url,revision,y)=>{
+  const screen=(alias?:string)=>{
+    const page=<App alias={alias} url={url} revision={revision} y={y}/>;
+    return mode?<Months count={count===60?60:15} collector={mode==='collector'}>{page}</Months>:page;
+  };
+  // A single Suspense boundary survives transitions. The old page stays
+  // interactive until the target and its above-the-fold panels are ready.
+  root.render(<Deferred label="page">
+    {InvitedPreview?<InvitedPreview key={summary(url.pathname)?'summary-'+count:revision}>{screen}</InvitedPreview>:
+      mode?screen():<FeedProvider>{screen()}</FeedProvider>}
+  </Deferred>);
+});

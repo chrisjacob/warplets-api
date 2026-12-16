@@ -1,0 +1,7 @@
+.participation-example {
+  margin-top:clamp(32px, 4vw, 56px);
+  border-top:1px solid var(--line);
+  padding:16px 0 0;
+}
+.participation-example>summary {padding:10px 0;line-height:1.55}
+.participation-example>.block {border-top:0;padding-bottom:0}

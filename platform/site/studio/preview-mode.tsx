@@ -14,14 +14,22 @@ function read(){
   }catch{/* Storage disabled. The standard view still works. */}
   return null;
 }
-const stored=read();
-export const count:Length=!stored?1:stored.endsWith('60')?60:15;
-export const mode:View=!stored?null:stored.startsWith('collector')?'collector':'public';
+let stored=read();
+export let count:Length=!stored?1:stored.endsWith('60')?60:15;
+export let mode:View=!stored?null:stored.startsWith('collector')?'collector':'public';
 if(local||demo)window.addEventListener('pageshow',e=>{
   if(e.persisted&&stored!==read())location.replace(location.pathname.startsWith('/memes/')?'/memes':location.pathname);
 });
 
-export function DemoTimeline(){
+// A Social editor can stay open during a switch. Use the new timeline
+// when transitioning away, without swapping the tree beneath that editor.
+export function syncTimeline(){
+  if(!demo)return;
+  stored=read();
+  count=!stored?1:stored.endsWith('60')?60:15;
+  mode=stored?'collector':null;
+}
+export function DemoTimeline({switchView}:{switchView:(url:string,replace:boolean)=>void}){
   const [failed,setFailed]=useState(false);
   const [selected,setSelected]=useState<Length>(count);
   useEffect(()=>{
@@ -43,12 +51,16 @@ export function DemoTimeline(){
       window.dispatchEvent(new CustomEvent('studio:timeline',{detail:length}));
       return;
     }
+    const target=path.startsWith('/memes/')?'/memes':path;
+    if(demo){
+      switchView(target,true);
+      return;
+    }
+    // The loopback switch can cross a real wallet-session boundary.
     history.scrollRestoration='manual';
     if(length===count)location.reload();
-    else if(path.startsWith('/memes/'))location.replace('/memes');
-    else if(local)location.assign(path);
-    else if(['/cards','/stake','/earn'].includes(path)&&location.search)location.replace(path+location.hash);
-    else location.reload();
+    else if(target!==path)location.replace(target);
+    else location.assign(path);
   }
 
   return <div className="timeline-picker">

@@ -165,6 +165,21 @@ async function exercise(page,origin) {
   await editor.fill('Keep this draft');
   await choose('First launch');
   assert.equal(await editor.inputValue(),'Keep this draft');
+  // The same tab can return to unfinished work. Publication consent must
+  // be explicit again, and the change of timeline must survive navigation.
+  await page.locator('.assent input').check();
+  await header.locator('a[href="/memes"]').click();
+  await page.waitForURL(origin+'/memes');
+  await page.locator('main h1').first().waitFor();
+  await timeline.getByRole('button',{name:'First launch',pressed:true}).waitFor();
+  assert.equal(await page.locator('.month-row').count(),0);
+  await page.goBack();
+  await editor.waitFor();
+  assert.equal(await editor.inputValue(),'Keep this draft');
+  assert.equal(await page.locator('.assent input').isChecked(),false);
+  await page.reload();
+  await editor.waitFor();
+  assert.equal(await editor.inputValue(),'');
   await page.goto(origin);
   await empty.waitFor();
   await profile.click();

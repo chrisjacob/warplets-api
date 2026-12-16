@@ -1,4 +1,5 @@
-import {createContext,useContext,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
+import {createContext,useContext,useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react';
+import {Placeholder} from './deferred';
 import {count,demo} from './preview-mode';
 import {loadBriefs,topicBook,topicRoute,type Briefs,type Topics} from './community-topics';
 import type {Score} from '../../studio/community/earn.mjs';
@@ -31,13 +32,18 @@ export type Community={
   challenge?:{id:string;pin:string;message:string;until:number};fixtureWallets:string[];closed?:boolean;more?:boolean;
   referrals?:{shares:number;visits:number;joins:number};action?:string;id?:string;receipt?:string;reason?:string;draft?:Contribution&{edit?:string};image?:string;
 }&Partial<Omit<ResultsData,'now'|'me'>>;
-export const query=new URLSearchParams(location.search);
-const [,area,part,id]=location.pathname.split('/');
-export const page=area==='social'?(part||'feed'):area||'home';
-export const context={page,score:page==='earn'&&/^#score-[a-z0-9-]{1,80}$/.test(location.hash)?location.hash.slice(7):undefined,post:page==='post'?id:page==='compose'?query.get('edit')||query.get('parent'):null,
-  creator:page==='creator'?id:null,wallet:page==='wallet'?id:null,feed:query.get('feed'),
-  tag:query.get('tag'),notice:Number(query.get('notice'))||undefined,after:query.get('after'),before:Number(query.get('before'))||undefined};
-type State={data:Community;topics:Topics;send:(input:Record<string,unknown>)=>Promise<Community|null>;busy:boolean};
+function communityRoute(url:URL){
+  const query=url.searchParams;
+  const [,area,part,id]=url.pathname.split('/');
+  const page=area==='social'?(part||'feed'):area||'home';
+  const context={page,score:page==='earn'&&/^#score-[a-z0-9-]{1,80}$/.test(url.hash)?url.hash.slice(7):undefined,
+    post:page==='post'?id:page==='compose'?query.get('edit')||query.get('parent'):null,
+    creator:page==='creator'?id:null,wallet:page==='wallet'?id:null,feed:query.get('feed'),
+    tag:query.get('tag'),notice:Number(query.get('notice'))||undefined,after:query.get('after'),before:Number(query.get('before'))||undefined};
+  return {url,query,area,page,context,length:count};
+}
+type Route=ReturnType<typeof communityRoute>;
+type State=Route&{data:Community;topics:Topics;send:(input:Record<string,unknown>)=>Promise<Community|null>;busy:boolean};
 const CommunityContext=createContext<State|null>(null);
 export function useCommunity(){
   const state=useContext(CommunityContext);
@@ -65,13 +71,13 @@ const serviceLabels=new Map([
 ]);
 export const serviceLabel=(message:string)=>serviceLabels.get(message)??message;
 
-async function request(input:Record<string,unknown>,revisionKey?:string|null){
+async function request({area,page,context,length}:Route,input:Record<string,unknown>,revisionKey?:string|null,signal?:AbortSignal){
   // A preview header outside Social only needs the bounded Home summary.
   const summary=area==='social'?null:page==='earn'?(context.score?null:'earn'):'home';
   const plainRead=input.kind==='read'&&summary;
-  const route=area==='social'&&context.tag?{...context,...await topicRoute(context.tag,count)}:context;
+  const route=area==='social'&&context.tag?{...context,...await topicRoute(context.tag,length)}:context;
   const response=await fetch('/api/studio/community'+(plainRead?'/'+summary:''),
-    plainRead?{credentials:'same-origin'}:{method:'POST',credentials:'same-origin',
+    plainRead?{credentials:'same-origin',signal}:{method:'POST',credentials:'same-origin',signal,
     headers:{'content-type':'application/json'},body:JSON.stringify({...input,context:route,revisionKey})});
   const json=await response.json();
   if(!response.ok)throw Error(serviceLabel(json.message||'Please try again shortly.'));
@@ -85,22 +91,89 @@ async function request(input:Record<string,unknown>,revisionKey?:string|null){
   }
   return json as Community;
 }
+
+type Snapshot={data:Community;briefs:Briefs};
+async function readCommunity(route:Route,signal?:AbortSignal):Promise<Snapshot>{
+  const [data,briefs]=await Promise.all([request(route,{kind:'read'},null,signal),
+    loadBriefs(route.area==='earn'?1:route.length)]);
+  signal?.throwIfAborted();
+  const retry=route.page==='compose'&&route.query.get('retry');
+  if(data.me&&retry){
+    try{
+      const saved=await request(route,{kind:'queued',id:retry},data.revisionKey,signal);
+      if(saved.revisionKey===data.revisionKey)data.draft=saved.draft;
+    }catch(error){
+      // A resolved moderation entry has no draft any more. Keep the profile
+      // link available in the composer instead of failing the entire page.
+      if(!(error instanceof Error&&error.message==='This draft is no longer in the queue.'))throw error;
+    }
+  }
+  signal?.throwIfAborted();
+  if(data.expires&&Date.now()>=data.expires)throw Error('Your profile session expired.');
+  return {data,briefs};
+}
+
+// Keep one committed navigation only. The next route consumes this read on
+// mount. A speculative import must never record a visit or an eligible view.
+let epoch=0;
+let staged:{href:string;length:number;value:Snapshot}|undefined;
+let pendingAction:Promise<Community>|undefined;
+function discard(){
+  ++epoch;
+  staged=undefined;
+}
+export async function preloadCommunity(url:URL,signal?:AbortSignal){
+  signal?.throwIfAborted();
+  const route=communityRoute(new URL(url.href));
+  discard();
+  const id=epoch;
+  // A navigation immediately following e.g. a like or sign-out must read
+  // the state after that action. An action failure belongs to its own page.
+  if(pendingAction)await pendingAction.catch(()=>null);
+  signal?.throwIfAborted();
+  if(id!==epoch)return;
+  const value=await readCommunity(route,signal);
+  if(signal?.aborted||id!==epoch)return;
+  staged={href:route.url.href,length:route.length,value};
+  signal?.addEventListener('abort',()=>{if(id===epoch)discard();},{once:true});
+}
+function clearProfile(){
+  discard();
+  window.dispatchEvent(new Event('studio:community-clear'));
+}
+window.addEventListener('pagehide',clearProfile);
+
 export function CommunityProvider({children}:{children:ReactNode}){
   // In the invited preview the mast and the current page share one read.
   const inherited=useContext(CommunityContext);
   return inherited?<>{children}</>:<CommunitySession>{children}</CommunitySession>;
 }
 function CommunitySession({children}:{children:ReactNode}){
-  const [data,setData]=useState<Community|null>(null);
-  const [briefs,setBriefs]=useState<Briefs>([]);
-  const [length,setLength]=useState(count);
+  // Snapshot URL and query on each keyed navigation. In a transition the
+  // previous view can still be mounted after the browser URL has changed.
+  const [route]=useState(()=>communityRoute(new URL(location.href)));
+  const {url,area,page,query}=route;
+  const snapshot=staged?.href===url.href&&staged.length===route.length?staged.value:undefined;
+  const ready=snapshot?.data.expires&&Date.now()>=snapshot.data.expires?undefined:snapshot;
+  const [data,setData]=useState<Community|null>(()=>ready?.data??null);
+  const [briefs,setBriefs]=useState<Briefs>(()=>ready?.briefs??[]);
+  const [length,setLength]=useState(route.length);
+  const life=useRef<AbortController|null>(null);
+  const current=()=>!!life.current&&!life.current.signal.aborted&&(area==='social'||area==='earn'?
+    url.pathname===location.pathname&&url.search===location.search:
+    !/^\/(?:social|earn)(?:\/|$)/.test(location.pathname));
+  useLayoutEffect(()=>{
+    if(snapshot&&staged?.value===snapshot)discard();
+  },[]);
   const topics=useMemo(()=>data&&topicBook(data.topics,briefs,length),[data,briefs,length]);
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const active=useRef(false);
   const updates=useRef<BroadcastChannel|null>(null);
   async function send(input:Record<string,unknown>){
-    if(active.current)return null;
+    if(active.current||!life.current||!current()||data?.expires&&Date.now()>=data.expires)return null;
+    const {signal}=life.current;
+    let action:Promise<Community>|undefined;
     active.current=true;setBusy(true);setError('');
     try{
       // Preserve the server-wide 32 KiB transport limit even for a 10,000
@@ -109,67 +182,99 @@ function CommunitySession({children}:{children:ReactNode}){
         const upload=crypto.randomUUID(),text=input.text;
         let parts=0;
         for(let i=0;i<text.length;i+=4000){
-          await request({kind:'textPart',upload,index:parts++,part:text.slice(i,i+4000)},data?.revisionKey);
+          if(!current())return null;
+          await request(route,{kind:'textPart',upload,index:parts++,part:text.slice(i,i+4000)},data?.revisionKey,signal);
         }
         input={...input,upload,parts,text:''};
       }
-      const next=await request(input,data?.revisionKey);
-      if(!next.compact)setData(next);
-      if(['verify','logout','deleteAccount'].includes(String(input.kind))&&'BroadcastChannel' in window){
-        updates.current?.postMessage('changed');
+      if(!current())return null;
+      const changesSession=['verify','logout','deleteAccount'].includes(String(input.kind));
+      discard();
+      // Let a requested account change finish even if the user leaves the
+      // profile. A new route must not keep showing the previous identity.
+      action=pendingAction=request(route,input,data?.revisionKey,changesSession?undefined:signal);
+      const next=await action;
+      if(changesSession){
+        clearProfile();
+        if(updates.current)updates.current.postMessage('changed');
+        else if('BroadcastChannel' in window){
+          const channel=new BroadcastChannel('10x-profile');
+          channel.postMessage('changed');channel.close();
+        }
+        if(!current()){location.reload();return null;}
       }
+      if(!current())return null;
+      if(!next.compact)setData(next);
       return next;
     }catch(e){
-      setError(e instanceof Error?e.message:'Please try again.');
+      if(current())setError(e instanceof Error?e.message:'Please try again.');
       return null;
-    }finally{active.current=false;setBusy(false);}
+    }finally{
+      if(pendingAction===action)pendingAction=undefined;
+      active.current=false;setBusy(false);
+    }
   }
   useEffect(()=>{
     const end=data?.expires;
     if(!end)return;
     function expire(){
-      if(Date.now()>=end!){setData(null);setError('Your profile session expired. Reload to sign in again.');}
+      if(Date.now()>=end!){clearProfile();life.current?.abort();setData(null);setError('Your profile session expired. Reload to sign in again.');}
     }
     const timer=setTimeout(expire,Math.max(0,end-Date.now()));
     window.addEventListener('focus',expire);
     return ()=>{clearTimeout(timer);window.removeEventListener('focus',expire);};
   },[data?.expires]);
   useEffect(()=>{
-    let cancelled=false;
-    void Promise.all([request({kind:'read'}),loadBriefs(area==='social'||page==='home'?count:1)]).then(async ([result,items])=>{
-      if(cancelled)return;
-      setBriefs(items);
-      if(page==='post'&&result.post){
-        if(query.get('via')==='share'){
-          try{sessionStorage.setItem('10x-via',result.post.id);}catch{/* Optional conversion attribution. */}
-          await request({kind:'referredVisit',id:result.post.id},result.revisionKey).catch(()=>null);
-        }
-        if(result.me&&result.me.id!==result.post.author.id)
-          await request({kind:'view',id:result.post.id,revision:result.post.revision},result.revisionKey).catch(()=>result);
+    // A Suspense boundary can hide and reveal a mounted composer. Dispose
+    // the session only on unmount, never on layout-effect cleanup.
+    const controller=life.current=new AbortController();
+    const {signal}=controller;
+    function record(result:Community){
+      if(!current()||page!=='post'||!result.post)return;
+      const {id,revision,author}=result.post;
+      if(query.get('via')==='share'){
+        try{sessionStorage.setItem('10x-via',id);}catch{/* Optional conversion attribution. */}
+        void request(route,{kind:'referredVisit',id},result.revisionKey,signal).catch(()=>null);
       }
-      if(!cancelled)setData(result);
-    }).catch(()=>{if(!cancelled)setError('Couldn’t load your feed. Please try again.');});
-    const resume=(e:PageTransitionEvent)=>{if(e.persisted)location.reload();};
+      if(result.me&&result.me.id!==author.id)
+        void request(route,{kind:'view',id,revision},result.revisionKey,signal).catch(()=>null);
+    }
+    if(ready)record(ready.data);
+    else void readCommunity(route,signal).then(({data:result,briefs:items})=>{
+      if(signal.aborted||!current())return;
+      setBriefs(items);
+      setData(result);
+      record(result);
+    }).catch(()=>{if(!signal.aborted&&current())setError('Couldn’t load your feed. Please try again.');});
+    function invalidate(){
+      clearProfile();
+      controller.abort();
+      setData(null);
+      location.reload();
+    }
+    const resume=(e:PageTransitionEvent)=>{if(e.persisted)invalidate();};
     function timeline(e:Event){
       const n=(e as CustomEvent).detail;
       if(n!==1&&n!==15&&n!==60)return;
       setLength(n);
-      if(n>1)void loadBriefs(n).then(items=>{if(!cancelled)setBriefs(items);})
-        .catch(()=>{if(!cancelled)setError('Couldn’t load the Meme topics.');});
+      if(n>1)void loadBriefs(n).then(items=>{if(current())setBriefs(items);})
+        .catch(()=>{if(current())setError('Couldn’t load the Meme topics.');});
     }
     if(demo&&area==='social')window.addEventListener('studio:timeline',timeline);
     const channel='BroadcastChannel' in window?new BroadcastChannel('10x-profile'):null;
     updates.current=channel;
-    if(channel)channel.onmessage=()=>{setData(null);location.reload();};
+    if(channel)channel.onmessage=invalidate;
     window.addEventListener('pageshow',resume);
     return ()=>{
-      cancelled=true;channel?.close();window.removeEventListener('pageshow',resume);
+      controller.abort();
+      updates.current=null;
+      channel?.close();window.removeEventListener('pageshow',resume);
       window.removeEventListener('studio:timeline',timeline);
     };
   },[]);
   return <>
     {error&&<div className="community-error" role="alert">{error} <button onClick={()=>location.reload()}>Reload</button></div>}
-    {data&&topics?<CommunityContext.Provider value={{data,topics,send,busy}}>{children}</CommunityContext.Provider>:
-      !error&&<p role="status" className="reading-community">Opening community…</p>}
+    {data&&topics?<CommunityContext.Provider value={{...route,data,topics,send,busy}}>{children}</CommunityContext.Provider>:
+      !error&&<Placeholder/>}
   </>;
 }

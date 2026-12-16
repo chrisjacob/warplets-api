@@ -4,10 +4,17 @@
 .checking-session body:before{position:fixed;inset:0;display:grid;place-items:center;content:"Checking session…";color:var(--muted)}
 html{scroll-padding-block:16px 36px}
 main:focus{outline:none}
-/* Keep the footer below the fold while the top-level page chunk loads. */
-main.inner:has(>.loading,>.reading-community){min-height:100svh}
-/* Keep optional exercises below the arriving results, including on slow reads. */
-main.inner>.reading-community:has(~#earn-example){min-height:100svh}
+/* A direct visit can start cold. In-app navigation keeps the previous
+   screen in place while code and data arrive. Never fade through black. */
+.route-shell{display:grid;gap:18px;align-content:start;padding-block:44px;pointer-events:none}
+#studio>.route-shell,main>.route-shell{min-height:100svh}
+.route-shell i{background:var(--line);border-radius:8px;height:1em;width:66%}
+.route-shell i:first-child{height:5px;width:52px;background:var(--green)}
+.route-shell i:nth-child(2){height:clamp(48px,6vw,86px);width:42%}
+@media(prefers-reduced-motion:no-preference){
+  @keyframes studio-reveal{from{opacity:.92}to{opacity:1}}
+  main{animation:studio-reveal .12s ease-out}
+}
 .mast .manual,.utility,.billboard,.sendoff,.next,.cycle-grid a>span{display:flex;align-items:center}
 .manual{margin-left:auto;color:#cbd0cd;gap:8px;font-weight:600;font-size:14px;min-height:44px;justify-content:center}
 .manual svg,nav svg{width:20px;height:20px}

@@ -3,7 +3,7 @@ import {useEffect, useRef, useState, type FormEvent} from 'react';
 import config from '../../studio/community-v2.json';
 import participation from '../../studio/participation-v3.json';
 import {destination, links} from './community-links';
-import {page, query, serviceLabel, useCommunity, type Community, type Creator, type Member} from './community';
+import {serviceLabel, useCommunity, type Community, type Creator, type Member} from './community';
 import {doc} from './guide';
 import {demo} from './preview-mode';
 import './members.css';
@@ -16,14 +16,14 @@ import {CreatorActions} from './creator-actions';
 type Challenge = NonNullable<Community['challenge']>;
 
 function Join() {
-  const {data,send,busy} = useCommunity();
+  const {data,send,busy,page,query,url} = useCommunity();
   const dashboard=demo&&page==='join'&&query.get('next')==='/';
   const [alias, name] = useState(()=>dashboard?'Orbit'+crypto.randomUUID().slice(0,6):'');
   const [ageConfirmed, confirmAge] = useState(false);
   const [recovery, recover] = useState(false);
   const [challenge, show] = useState<Challenge | null>(null);
   const code = useRef<HTMLButtonElement>(null);
-  const next = dashboard?'/':destination(query.get('next') ?? (page === 'inbox' || page === 'profile' ? location.pathname+location.search+location.hash : null));
+  const next = dashboard?'/':destination(query.get('next') ?? (page === 'inbox' || page === 'profile' ? url.pathname+url.search+url.hash : null));
   useEffect(() => {
     if (challenge) code.current?.focus();
   }, [challenge]);
@@ -358,7 +358,7 @@ function Personal({me}: {me: Member}) {
 }
 
 function Inbox({me}: {me: Member}) {
-  const {data,busy,send} = useCommunity();
+  const {data,busy,send,url} = useCommunity();
   return <>
     <p className="kicker">Notifications</p>
     <h1>Inbox<span>.</span></h1>
@@ -378,7 +378,7 @@ function Inbox({me}: {me: Member}) {
         <span key={key}> · {key} {v.status==='simulated'?'not sent':v.status}</span>)}</p>
     </li>)}</ol>
     <div className="member-tools">
-      {location.search && <a className="link" href={links.inbox}>Latest notices</a>}
+      {url.search && <a className="link" href={links.inbox}>Latest notices</a>}
       {data.older && <a className="link" href={links.inbox+'?notice='+data.older}>Older notices <Icon name="arrow"/></a>}
     </div>
     <p className="small">Open Earn directly for current deadlines. Never sign or send funds from a notification.</p>
@@ -386,7 +386,7 @@ function Inbox({me}: {me: Member}) {
 }
 
 export function Members() {
-  const {data} = useCommunity();
+  const {data,page} = useCommunity();
   const {me,creator,owner} = data;
   useEffect(() => {
     const open = () => {

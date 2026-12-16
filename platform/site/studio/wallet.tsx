@@ -1,8 +1,8 @@
 import {Icon} from './icon';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import type { Adapter, Connection } from '../src/wallet-adapters';
 import { decode58 } from '../../server/base58.mjs';
-import { AnnouncementDemo } from './announcements';
+import {Deferred} from './deferred';
 import { doc } from './guide';
 import { readJson, requestSignal } from './response';
 import type { Challenge } from '../../contracts/client.mjs';
@@ -308,25 +308,22 @@ type RankingAvailability={setCanRank:(ready:boolean)=>void};
 type Board={eligibilityLaunchId:string;eligibilityVersion:number;snapshotMs:number|null;snapshotKey:string|null;hasMore:boolean;
   items:{rank:number;addressLabel:string;score:number}[];own:{rank:number;score:number}|null};
 
-function AccessRules() {
-  return <>
-    <details><summary>How eligibility works</summary>
-      <p><strong>Founding sale.</strong> The team reviews and selects wallets from Solana communities. The list can grow beyond 10,000 wallets. Everyone has the same price and caps.</p>
-      <p><strong>Regular sales.</strong> The plan gives active Cards from previous collections priority. Holder rankings fill the remaining places toward a target of 10,000 wallets. Multiple Cards or routes give no extra allowance.</p>
-      <p>Until first funding, Card access moves with the Card. Once used, it cannot qualify a second wallet for that sale. If it’s your only route, keep the same Card active and in your wallet for further deposits and at close. You can still withdraw before close if you lose access.</p>
-    </details>
-    <details><summary>How holder scores work</summary>
-      <p>Hold at least 10,000 tokens of one meme for 10 straight days. A dip below 10,000 resets that clock. Claimed tokens in your wallet and staked tokens count together. Unvested tokens don’t count.</p>
-      <p>A registered wallet can count verified history from before registration. Only its best meme score counts. Multiply full days held, capped at 1,000, by the tier reached by the lowest balance in the last 10 days.</p>
-      <dl>
-        <div><dt>10,000 or more</dt><dd>1×</dd></div>
-        <div><dt>100,000 or more</dt><dd>1.25×</dd></div>
-        <div><dt>1 million or more</dt><dd>1.5×</dd></div>
-        <div><dt>10 million or more</dt><dd>1.75×</dd></div>
-      </dl>
-      <p>Ties favour the wallet that qualified first. A fixed hash of the wallet address breaks any remaining ties.</p>
-    </details>
-  </>;
+// Keep the contents of closed disclosures off the critical path. The
+// wallet safety notice and all session checks remain available immediately.
+const loadHelp=()=>import('./announcements');
+const help={
+  'How eligibility works':lazy(()=>loadHelp().then(m=>({default:m.EligibilityRules}))),
+  'How holder scores work':lazy(()=>loadHelp().then(m=>({default:m.HolderRules}))),
+  'Launch updates':lazy(()=>loadHelp().then(m=>({default:m.AnnouncementDemo}))),
+};
+function Disclosure({title}:{title:keyof typeof help}){
+  const [opened,show]=useState(false);
+  const Body=help[title];
+  return <details className={title==='Launch updates'?'announcements':undefined}
+    onToggle={e=>{if(e.currentTarget.open)show(true);}}>
+    <summary>{title}</summary>
+    {opened&&<Deferred label={title}><Body/></Deferred>}
+  </details>;
 }
 
 function HolderRanking({wallet,launchId,onLaunch,setCanRank}:RankingAvailability&{wallet:string|null;launchId:string;onLaunch:(id:string,v?:number)=>void}) {
@@ -476,10 +473,11 @@ export function EligibilityPage({wallet,setCanRank}:RankingAvailability&{wallet:
         <div className="actions"><a className="link" href={doc('/start/wallet/')}>Wallet guide <Icon name="external"/></a>
           <a className="link" href={doc('/resources/contracts/')}>Verify contracts <Icon name="external"/></a></div>
       </details>
-      <AccessRules/>
+      <Disclosure title="How eligibility works"/>
+      <Disclosure title="How holder scores work"/>
       <HolderRanking wallet={wallet} launchId={launchId} onLaunch={onLaunch} setCanRank={setCanRank}/>
       <p className="small">Wallet sign-in becomes available when the holder rankings are ready. Your dashboard uses the same session.</p>
-      <AnnouncementDemo/>
+      <Disclosure title="Launch updates"/>
     </div>
   </section>;
 }

@@ -1,20 +1,27 @@
 import {lazy,useEffect,useState} from 'react';
-import {CommunityProvider,useCommunity,page,query,type Contribution,type Creator} from './community';
+import {CommunityProvider,useCommunity,type Contribution,type Creator} from './community';
 import {links} from './community-links';
+import {navigate} from './navigation';
 import {matchesTopic} from './community-topics';
 import {useFeed} from './ecosystem';
 import {Deferred} from './deferred';
 import {CreatorActions} from './creator-actions';
-const Members=lazy(()=>import('./members').then(m=>({default:m.Members})));
 import {doc} from './guide';
 import {Icon} from './icon';
 import descent from './assets/outrun.webp';
 import outrun from '../../studio/community/outrun.json';
 import './social.css';
 
-const Composer=lazy(()=>import('./composer'));
+const loadComposer=()=>import('./composer');
+const loadMembers=()=>import('./members').then(m=>({default:m.Members}));
+const Members=lazy(loadMembers);
+const Composer=lazy(loadComposer);
+export async function preloadSocial(url:URL){
+  const part=url.pathname.split('/')[2];
+  if(part==='compose')await loadComposer();
+  else if(part&&part!=='post')await loadMembers();
+}
 const SeriesArt=lazy(()=>import('./series-art').then(m=>({default:m.SeriesArt})));
-const current=()=>location.pathname+location.search;
 const moment=(t:number)=>new Date(t).toISOString().slice(5,16).replace('T',' · ')+' UTC';
 const tone=(key:string)=>[...key].reduce((n,x)=>n+x.charCodeAt(0),0)%5;
 function Author({author,at}:{author:Creator;at:number}){
@@ -67,7 +74,7 @@ function Manage({post,own}:{post:Contribution;own:boolean}){
       }}>Save copies</button><button className="text" onClick={()=>setDeleting(!deleting)}>{deleting?'Cancel':'Delete post'}</button></div>
       {deleting&&<><p>Deletion removes your unsettled result. It cannot revoke the CC0 dedication.</p>
         <button className="danger-button" disabled={busy} onClick={async()=>{
-          if(await send({kind:'remove',id}))location.assign(links.feed());
+          if(await send({kind:'remove',id}))navigate(links.feed());
         }}>Confirm deletion</button></>}</>:<>
       <p>Flag safety, rights or a factual mistake for review. Subjective scores aren’t appealable.</p>
       <label>Reason<select value={reason} onChange={e=>setReason(e.target.value)}>
@@ -80,9 +87,9 @@ function Manage({post,own}:{post:Contribution;own:boolean}){
   </details>;
 }
 function Story({post,detail=false}:{post:Contribution;detail?:boolean}){
-  const {data,send,busy}=useCommunity();
+  const {data,send,busy,url:route}=useCommunity();
   const own=data.me?.id===post.author.id;
-  const [share,setShare]=useState(own&&detail&&!post.copies.length&&location.hash==='#share');
+  const [share,setShare]=useState(own&&detail&&!post.copies.length&&route.hash==='#share');
   const url=links.post(post.id);
   const respond=links.compose(undefined,post.id);
   const truncated=!detail&&post.excerpt;
@@ -163,23 +170,23 @@ function TopicList(){
   </div>;
 }
 function Actions(){
-  const {data}=useCommunity();
+  const {data,query,url}=useCommunity();
   return <div className="idea-row social-tools">
     {data.me?<><a href={links.profile}>{data.me.name}</a>
-      <a href={links.inbox}><Icon name="inbox"/> Inbox{data.unread&&<span className="inbox-unread" aria-label="Unread messages"/>}</a></>:<a href={links.join(current())}>Create profile</a>}
+      <a href={links.inbox}><Icon name="inbox"/> Inbox{data.unread&&<span className="inbox-unread" aria-label="Unread messages"/>}</a></>:<a href={links.join(url.pathname+url.search)}>Create profile</a>}
     <a className="action" href={links.compose(query.get('tag')||undefined)}><Icon name="plus"/> New post</a>
   </div>;
 }
 function List(){
-  const {data}=useCommunity();
+  const {data,page,query,url}=useCommunity();
   return <>{data.posts.map(p=><Story key={p.id} post={p}/>)}
     {!data.posts.length&&<p className="empty-feed">{page==='post'?'Be first to respond.':query.get('feed')==='following'?
       'Follow a creator to see their work here.':'No posts yet. Start the conversation.'}</p>}
-    {data.before&&<a className="option" href={location.pathname+'?'+new URLSearchParams([...query.entries()].filter(([k])=>!['before','after','via'].includes(k)).concat([['before',String(data.before)],['after',data.after!]]))}>{page==='post'?'Older responses':'Older posts'} <Icon name="arrow"/></a>}
+    {data.before&&<a className="option" href={url.pathname+'?'+new URLSearchParams([...query.entries()].filter(([k])=>!['before','after','via'].includes(k)).concat([['before',String(data.before)],['after',data.after!]]))}>{page==='post'?'Older responses':'Older posts'} <Icon name="arrow"/></a>}
   </>;
 }
 function Feed(){
-  const {data,topics}=useCommunity();
+  const {data,topics,query,url}=useCommunity();
   const requested=query.get('tag')||'';
   const tag=Object.hasOwn(data.topics,requested)||topics.choices.includes(requested)?requested:undefined;
   const active=query.get('feed')||'you';
@@ -205,7 +212,7 @@ function Feed(){
         })}
         <details className="mobile-topics"><summary>Topics <Icon name="chevron"/></summary><TopicList/></details>
       </div>
-      {active==='following'&&!data.me?<a className="option" href={links.join(current())}>Sign in to see who you follow</a>:<List/>}
+      {active==='following'&&!data.me?<a className="option" href={links.join(url.pathname+url.search)}>Sign in to see who you follow</a>:<List/>}
     </div><div className="side-feed">
       <Prompt tag={tag||'pico'}/><TopicList/>
       {active==='you'&&<p className="small">{data.boost?
@@ -227,9 +234,9 @@ function Detail(){
   </div>;
 }
 function Surface(){
-  const {data}=useCommunity();
+  const {data,page,url}=useCommunity();
   useEffect(()=>{
-    const id=location.hash.slice(1);
+    const id=url.hash.slice(1);
     if(id==='like')document.getElementById(id)?.focus();
     if(/^follow-[a-z0-9-]+$/.test(id))document.querySelector<HTMLButtonElement>('[data-creator="'+id.slice(7)+'"] .member-follow')?.focus();
   },[data.me?.id]);
