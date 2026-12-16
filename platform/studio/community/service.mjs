@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto';
 import {json} from '../../server/api.mjs';
 import {DAY,insist,Refusal,notice,digest} from './rules.mjs';
 import {identity,counter,challenges,fixtureWallets} from './identity.mjs';
-import {postById,publish,remove,interact,blocked,moderate,mine,copyLinks} from './publish.mjs';
+import {postReference,publish,remove,interact,blocked,moderate,mine,copyLinks} from './publish.mjs';
 import {handlePrize} from './prizes.mjs';
 import {auditLedger} from './claims.mjs';
 import {pixelsToPNG} from './media.mjs';
@@ -88,7 +88,7 @@ function action(db,who,b,now,controls,session){
       break;
     }
     case 'report':{
-      const p=postById(db,b.id);
+      const p=postReference(db,b.id);
       insist(p&&['Rights','Impersonation','Safety','Factual error','Technical issue'].includes(b.reason),'Choose a factual report.');
       const receipt=moderate(db,id,now,'report',b.reason,{post:p.id,revision:p.revision});
       return {receipt};
@@ -192,7 +192,7 @@ export function community(file=':memory:',now=Date.now,controls={}){
             actor=identity(db,id);
             next=randomUUID();
             sessions.set(next,{id,key:randomUUID(),until:t+DAY,recovered:actor.recovered,stamp:actor.recoveryStamp});
-            if(typeof b.referred==='string'&&created&&postById(db,b.referred)){
+            if(typeof b.referred==='string'&&created&&postReference(db,b.referred)){
               const result=db.prepare('UPDATE attribution SET joins=joins+1 WHERE post=? AND visits>joins').run(b.referred);
               if(result.changes)counter(db,t,'referredJoin');
             }
@@ -200,7 +200,7 @@ export function community(file=':memory:',now=Date.now,controls={}){
         }else if(b.kind==='logout'){
           sessions.delete(token);actor=null;next='';
         }else if(b.kind==='share'||b.kind==='referredVisit'){
-          insist(postById(db,b.id),'Post unavailable.');
+          insist(postReference(db,b.id),'Post unavailable.');
           counter(db,t,b.kind);
           const sharing=b.kind==='share';
           db.prepare('INSERT INTO attribution(post,shares,visits) VALUES(?,?,?) ON CONFLICT(post) DO UPDATE SET shares=shares+excluded.shares,visits=visits+excluded.visits')

@@ -6,6 +6,8 @@ import {identity,snapshot,profile,counter} from './identity.mjs';
 import {notify} from './notices.mjs';
 
 export const postById=(db,id)=>db.prepare('SELECT * FROM posts WHERE id=? AND removed=0').get(id);
+// Reports, attribution and response admission only need this live reference.
+export const postReference=(db,id)=>db.prepare('SELECT id,person,revision FROM posts WHERE id=? AND removed=0').get(id);
 export const relation=(db,person,kind,other)=>!!person&&!!db.prepare(
   'SELECT 1 FROM relations WHERE person=? AND kind=? AND other=?').get(person,kind,other);
 export const blocked=(db,a,b)=>!!a&&!!b&&(relation(db,a,'block',b)||relation(db,b,'block',a));
@@ -87,7 +89,7 @@ export function publish(db,person,b,now,controls={}){
     insist(now>=old.original&&now<old.original+cfg.publishing.editMinutes*60000,'The original edit window has closed.');
   }
   const parentId=old?old.parent:b.parent||null;
-  const parent=parentId&&postById(db,parentId);
+  const parent=parentId&&postReference(db,parentId);
   insist(!parentId||(parent&&!blocked(db,person.id,parent.person)),'This response is unavailable.');
   const native=submission(b);
   for(const id of native.media)insist(db.prepare('SELECT 1 FROM images WHERE id=? AND owner=?').get(id,person.id),'Upload your own media.');
@@ -216,32 +218,41 @@ function trackLike(db,p,c,person,undo) {
   }else c.likes=[...likes];
 }
 export function interact(db,person,b,now){
-  const p=postById(db,b.id);
+  // No interaction needs article content or media. Once the scoring window
+  // closes, the social count remains reversible without decoding or writing
+  // the frozen candidate.
+  const p=db.prepare(`SELECT id,person,at,revision,
+    CASE WHEN at<=? AND at>? THEN candidate END AS candidate
+    FROM posts WHERE id=? AND removed=0`).get(now,now-DAY,b.id);
   insist(p&&!blocked(db,person.id,p.person)&&b.revision===p.revision,'Reopen this post to see its current revision.');
   if(p.person===person.id){
     insist(b.kind==='view','You cannot Like your own work.');return;
   }
-  const c=JSON.parse(p.candidate),like=b.kind==='like';
+  const like=b.kind==='like';
   const args=[p.id,p.revision,b.kind,person.id];
   const undo=like&&b.active===false;
   const open=now>=p.at&&now<p.at+DAY;
+  const c=open?JSON.parse(p.candidate):null;
   if(!like&&(!open||c.views.length>=cfg.earn.viewers))return;
   const changed=undo?db.prepare('DELETE FROM reactions WHERE post=? AND revision=? AND kind=? AND person=?').run(...args):
     db.prepare('INSERT OR IGNORE INTO reactions VALUES(?,?,?,?,?)').run(...args,now);
   if(!changed.changes)return;
-  const previous=open?scorePost(c,now).raw:null;
-  if(open){
-    if(like)trackLike(db,p,c,person.id,undo);
-    else{
-      c.views.push(person.id);
-      // A reader can Like from a listing before opening the full post.
-      if(c.likeCount>c.likes.length&&!c.likes.includes(person.id)&&db.prepare(
-        "SELECT 1 FROM reactions WHERE post=? AND revision=? AND kind='like' AND person=?"
-      ).get(p.id,p.revision,person.id))c.likes.push(person.id);
-    }
+  if(!open){
+    if(!undo)counter(db,now,b.kind);
+    db.prepare('UPDATE posts SET likes=likes+? WHERE id=?').run(undo?-1:1,p.id);
+    return;
+  }
+  const previous=scorePost(c,now).raw;
+  if(like)trackLike(db,p,c,person.id,undo);
+  else{
+    c.views.push(person.id);
+    // A reader can Like from a listing before opening the full post.
+    if(c.likeCount>c.likes.length&&!c.likes.includes(person.id)&&db.prepare(
+      "SELECT 1 FROM reactions WHERE post=? AND revision=? AND kind='like' AND person=?"
+    ).get(p.id,p.revision,person.id))c.likes.push(person.id);
   }
   if(!undo)counter(db,now,b.kind);
   db.prepare('UPDATE posts SET likes=likes+?,views=views+?,candidate=? WHERE id=?')
     .run(like?(undo?-1:1):0,like?0:1,JSON.stringify(c),p.id);
-  if(open&&scorePost(c,now).raw!==previous)refresh(db,p.person,p.at,now);
+  if(scorePost(c,now).raw!==previous)refresh(db,p.person,p.at,now);
 }

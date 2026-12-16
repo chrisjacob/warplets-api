@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {community} from './service.mjs';
 import {account,identity} from './identity.mjs';
 import {DAY,scorePost} from './earn.mjs';
-import {interact,publish,postById,remove,scoreForAuthor} from './publish.mjs';
+import {interact,publish,postById,postReference,remove,scoreForAuthor} from './publish.mjs';
 import {readCommunity} from './feed.mjs';
 
 const at=Date.UTC(2026,11,17,1);
@@ -19,6 +19,30 @@ function setup(t){
   const read=()=>JSON.parse(postById(db,id).candidate);
   return {db,owner,person,body,id,read};
 }
+
+test('T12 late social counts are reversible without reading article text or rewriting closed scoring records',t=>{
+  const {db,owner,person,id}=setup(t);
+  const viewer=person('reader');
+  const click=(active,time)=>interact(db,viewer,{id,revision:1,kind:'like',active},time);
+  assert.deepEqual({...postReference(db,id)},{id,person:owner.id,revision:1});
+  click(true,at+DAY-1);
+  const frozen=postById(db,id).candidate;
+  db.exec(`CREATE TEMP TRIGGER keep_candidate BEFORE UPDATE OF candidate ON posts
+    BEGIN SELECT RAISE(ABORT,'closed scoring'); END`);
+  click(false,at+DAY);
+  assert.equal(postById(db,id).likes,0);
+  click(true,at+DAY+1);
+  click(true,at+DAY+2);
+  const after=postById(db,id);
+  assert.equal(after.likes,1);
+  assert.equal(after.candidate,frozen);
+  assert.equal(db.prepare('SELECT count(*) n FROM reactions WHERE post=?').get(id).n,1);
+  db.prepare("INSERT INTO relations VALUES(?,?,'block')").run(owner.id,viewer.id);
+  assert.throws(()=>click(false,at+DAY+3),/Reopen/);
+  assert.equal(postById(db,id).likes,1);
+  db.prepare('UPDATE posts SET removed=1 WHERE id=?').run(id);
+  assert.equal(postReference(db,id),undefined);
+});
 
 test('T12–13 exact scores and reversible Like totals remain bounded under heavy viewer activity',t=>{
   const {db,owner,person,id,read}=setup(t);
