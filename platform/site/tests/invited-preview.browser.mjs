@@ -55,6 +55,7 @@ test('invited demo keeps one profile across timelines and never connects a walle
   await other.goto('https://studio.invalid/?months=15');
   await other.locator('.hero').waitFor();
   assert.equal(await other.locator('.timeline-picker,.sample-holding').count(),0);
+  assert.equal(await other.locator('header .manual').getAttribute('href'),'https://docs.10x.meme/');
   for(const width of [320,390,1366]){
     const page=await device(width,origin);
     await page.goto(origin);
@@ -83,6 +84,8 @@ async function exercise(page,origin) {
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),page.viewportSize().width,page.url());
   };
   await login.waitFor();
+  assert.equal(await header.getByRole('link',{name:'Documentation'}).getAttribute('href'),'https://docs-local.10x.meme/');
+  assert.equal(await page.locator('footer').getByRole('link',{name:'Terms',exact:true}).getAttribute('href'),'https://docs-local.10x.meme/safety/terms/');
   await width();
   await login.click();
   const alias=await page.getByLabel('Username').inputValue();
