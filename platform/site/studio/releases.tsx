@@ -1,3 +1,4 @@
+import {links} from './community-links';
 import {lazy, useEffect, useState} from 'react';
 import {Deferred} from './deferred';
 import preview from './preview-v1.json';
@@ -10,6 +11,7 @@ const LaunchExamples=lazy(()=>import('./launch').then(m=>({default:m.LaunchExamp
 const Archive=lazy(()=>import('./archive').then(m=>({default:m.Archive})));
 const ReleaseEvent=lazy(()=>import('./release-event').then(m=>({default:m.ReleaseEvent})));
 const StakePanel=lazy(()=>import('./participate').then(m=>({default:m.StakePanel})));
+const MonthlyReleases=lazy(()=>import('./monthly-releases'));
 
 const phases={upcoming:'Upcoming',presale:'Presale',launch:'Public launch',active:'Active',historical:'Reward Period Complete'};
 const action={upcoming:'Explore',presale:'Review presale',launch:'Review launch',active:'View',historical:'Revisit'};
@@ -120,7 +122,8 @@ function Position({ticker}:{ticker:string}) {
 function TradingHistory({release:r}:{release:Release}) {
   const now=useReleaseTime(r);
   const {market}=r;
-  const {posts}=useFeed();
+  const {posts,months}=useFeed();
+  const earn=months?'/earn?meme='+r.id:'/earn';
   const highlights=posts.filter(p=>p.ticker===r.ticker&&p.settled).slice(0,2);
   const legacy=r.phase==='historical';
   return <>
@@ -137,9 +140,9 @@ function TradingHistory({release:r}:{release:Release}) {
         <a className="link" href={doc('/memes/holders/')}>Long-Term Holder rankings ↗</a>
       </div>
       <div className="box"><p className="kicker">Community</p><h3>Creator highlights</h3>
-        {highlights.length?highlights.map(p=><p key={p.url}><strong>{p.author}</strong> · {p.excerpt}</p>):<p>No settled creator highlights yet.</p>}
-        <div className="actions"><a className="link" href="/earn#weekly">Weekly results →</a>
-          {!legacy&&<a className="link" href="/earn#submit">Explore Earn →</a>}</div>
+        {highlights.length?highlights.map(p=><p key={p.url||p.week+'-'+p.rank}><strong>{p.author}</strong> · {p.excerpt}</p>):<p>No settled creator highlights yet.</p>}
+        <div className="actions"><a className="link" href={earn+'#weekly'}>Weekly results →</a>
+          <a className="link" href={earn+'#submit'}>Explore Earn →</a></div>
       </div>
     </section>
     <Deferred label="staking"><StakePanel ticker={r.ticker} embedded/></Deferred>
@@ -148,9 +151,17 @@ function TradingHistory({release:r}:{release:Release}) {
 
 function Detail({release:r}:{release:Release}) {
   const upcoming=r.phase==='upcoming';
+  const {months}=useFeed();
   return <>
-    <a href="/memes" className="link release-back">← All memes</a>
-    <ReleaseCover release={r} detail/>
+    <div className="topic-actions">
+      <a className="link" href={links.feed(r.id)}>See all posts about {r.name} →</a>
+      <a className="option" href={links.compose(r.id)}>Post about ${r.ticker}</a>
+      {r.phase==='historical'&&<p>This topic stays open. New work can qualify for current rewards.</p>}
+    </div>
+    {!months&&<>
+      <a href="/memes" className="link release-back">← All memes</a>
+      <ReleaseCover release={r} detail/>
+    </>}
     {r.deviations&&<p className="event-warning"><strong>Changes from the 10X Standard</strong> · {r.deviations}</p>}
     {hasEvent(r)&&<Deferred label="launch window" anchors="event"><ReleaseEvent release={r}/></Deferred>}
     <section className="split block release-info">
@@ -158,10 +169,12 @@ function Detail({release:r}:{release:Release}) {
         <p className="kicker">Release guide</p>
         <h2>{upcoming?'Before launch':'Launch record'}</h2>
         {upcoming&&<p>{r.id==='10x'?'Founding access uses a curated list of Solana wallets. A Card alone does not guarantee entry.':'Check the published eligibility rules before committing.'}</p>}
-        {!r.deviations&&<p>Under the plan, presale tokens vest over {standard.vestingDays} days from actual public launch. Community rewards run for {standard.rewardMonths} months.</p>}
+        {!r.deviations&&(months?
+          <p>In this simulation, presale vesting lasts {standard.vestingDays} days and community rewards run for {standard.rewardMonths} months from launch.</p>:
+          <p>Under the plan, presale tokens vest over {standard.vestingDays} days from actual public launch. Community rewards run for {standard.rewardMonths} months.</p>)}
         <Facts items={[
           ['Public launch',r.activatedAt?date(r.activatedAt):'Unconfirmed'],
-          ['Token address',r.mint??'Not published'],
+          ['Token address',months?'No real token':r.mint??'Not published'],
         ]}/>
         <div className="actions">
           <a className="link" href={doc('/archive/'+r.spec+'/')}>{r.deviations?'Baseline rules':'Launch rules'} ↗</a>
@@ -172,7 +185,7 @@ function Detail({release:r}:{release:Release}) {
       {upcoming&&!r.deviations?<Supply release={r}/>:<Position key={r.id} ticker={r.ticker}/>}
     </section>
     {(r.phase==='active'||r.phase==='historical')&&!r.deviations&&<TradingHistory release={r}/>}
-    {r.id==='10x'&&!r.deviations&&<Examples/>}
+    {!months&&r.id==='10x'&&!r.deviations&&<Examples/>}
   </>;
 }
 
@@ -198,7 +211,11 @@ function Examples() {
 }
 
 export function Memes({releases,slug}:{releases:Release[];slug?:string}) {
-  if(!slug)return <Discovery releases={releases}/>;
+  const {months}=useFeed();
   const selected=releases.find(r=>r.id===slug);
+  if(months&&(!slug||selected))return <MonthlyReleases releases={releases} release={selected}>
+    {selected&&<Detail release={selected}/>}
+  </MonthlyReleases>;
+  if(!slug)return <Discovery releases={releases}/>;
   return selected?<Detail release={selected}/>:<><h1>Meme unavailable</h1><a className="link" href="/memes">← All memes</a></>;
 }

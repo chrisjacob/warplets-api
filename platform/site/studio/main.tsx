@@ -5,17 +5,23 @@ import {Deferred} from './deferred';
 import {doc, featured, FeedProvider, PortfolioProvider, useFeed} from './ecosystem';
 import {LaunchBanner} from './release-data';
 import {Home} from './home';
+import {mode,PreviewButton} from './preview-mode';
 import './studio.css';
 import './ecosystem.css';
 
+const Social=lazy(()=>import('./social'));
+const Selections=lazy(()=>import('./social').then(m=>({default:m.Selections})));
 const Memes=lazy(()=>import('./releases').then(m=>({default:m.Memes})));
 const Cards=lazy(()=>import('./cards').then(m=>({default:m.Cards})));
 const Stake=lazy(()=>import('./participate').then(m=>({default:m.Stake})));
-const Earn=lazy(()=>import('./participate').then(m=>({default:m.Earn})));
+const Earn=lazy(()=>import('./earn-page').then(m=>({default:m.Earn})));
 const Dashboard=lazy(()=>import('./dashboard').then(m=>({default:m.Dashboard})));
+const Months=lazy(()=>import('./months'));
+const MonthHome=lazy(()=>import('./month-home'));
 
 const links=[
   ['/','Home','M3 10 12 3l9 7v11h-6v-7H9v7H3Z'],
+  ['/social','Social','M4 4h16v12H9l-5 4V4ZM8 8h8M8 12h5'],
   ['/memes','Memes','M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM8 14q4 5 8 0M9 9v1m6-1v1'],
   ['/cards','Cards','M9 4h11v15H9zM6 6l-3 14 12 2M13 9l3 5m0-5-3 5'],
   ['/stake','Stake','M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5'],
@@ -23,7 +29,7 @@ const links=[
 ];
 const path=location.pathname;
 const slug=path.startsWith('/memes/')?path.slice(7):undefined;
-const section=slug?'/memes':path;
+const section=slug?'/memes':path.startsWith('/social/')?'/social':path;
 const page=links.find(([url])=>url===section)?.[1]??'Eligibility';
 document.title=(slug?'$'+slug.toUpperCase()+' · ':'')+page+' · 10X.meme';
 
@@ -32,35 +38,42 @@ function App(){
   const [canRank,setCanRank]=useState(false);
   const [session,setSession]=useState<Session|null>(null);
   const wallet=session?.wallet??null;
-  const {releases}=useFeed();
-  const marketing=section==='/'&&!wallet;
+  const {releases,months,collector}=useFeed();
+  const marketing=section==='/'&&!wallet&&!collector;
   // Discovery, the address checker and the standard upcoming release
   // have no portfolio surface. Keep the header session for sign-out.
   const detail=slug&&releases.find(r=>r.id===slug);
-  const personal=section!=='/eligibility'&&(section!=='/memes'||
+  const personal=section!=='/social'&&section!=='/eligibility'&&(section!=='/memes'||
     (detail&&(detail.phase!=='upcoming'||detail.deviations)));
+  const content=<main id="main" tabIndex={-1} className={marketing?'':'wrap inner'}>
+    <Deferred label={page}>
+      {marketing?(months?<MonthHome/>:<Home/>):section==='/'?<Dashboard/>:
+        section==='/social'?<Social/>:section==='/memes'?<Memes releases={releases} slug={slug}/>:
+        section==='/cards'?<Cards/>:section==='/stake'?<Stake/>:section==='/earn'?<Earn/>:
+        months?<section><p className="kicker">Sample access</p><h1>Eligibility<span>.</span></h1>
+          <p>No presale is open in this scenario. Address checks are off while viewing sample launches.</p>
+          <a className="link" href="/memes">Explore releases →</a></section>:
+        <><EligibilityPage wallet={wallet} setCanRank={setCanRank}/>
+          <a href={doc('/memes/eligibility/')} className="link">How presale access works →</a></>}
+    </Deferred>
+    {section==='/'&&(months||!marketing)&&<Deferred label="Community"><Selections/></Deferred>}
+  </main>;
   return <>
     <a className="skip" href="#main">Skip to content</a>
+    {months&&<aside className="months-bar" aria-label="Local preview"><div className="wrap">
+      <span>15 months · {collector?'Sample wallet':'Simulated launches'}</span><PreviewButton position="bar"/></div></aside>}
     <header><div className="wrap mast"><Logo/>
       <nav aria-label="Main">{links.map(([url,label,icon])=><a key={url} href={url} aria-current={url===section?'page':undefined}>
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={icon}/></svg>{label}</a>)}</nav>
+      <a className="mobile-home" href="/" aria-current={section==='/'?'page':undefined}>Home</a>
       <a className="manual" aria-label="Documentation" href={doc('/')}>
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span>Docs</span></a>
-      <Wallet wallet={wallet} setWallet={setSession} canRank={canRank}/>
+      {months?<PreviewButton position="wallet"/>:<Wallet wallet={wallet} setWallet={setSession} canRank={canRank}/>}
     </div></header>
     <LaunchBanner release={featured(releases)}/>
-    <PortfolioProvider key={session?.revision??'public'} session={personal?session:null}>
-      <main id="main" tabIndex={-1} className={marketing?'':'wrap inner'}>
-        <Deferred label={page}>
-          {marketing?<Home/>:section==='/'?<Dashboard/>:
-            section==='/memes'?<Memes releases={releases} slug={slug}/>:
-            section==='/cards'?<Cards/>:section==='/stake'?<Stake/>:section==='/earn'?<Earn/>:
-            <><EligibilityPage wallet={wallet} setCanRank={setCanRank}/>
-              <a href={doc('/memes/eligibility/')} className="link">How presale access works →</a></>}
-        </Deferred>
-      </main>
-    </PortfolioProvider>
-    <footer className="wrap"><Logo/><p>Local preview · No live sales, trades or claims.</p>
+    {months?content:<PortfolioProvider key={session?.revision??'public'} session={personal?session:null}>{content}</PortfolioProvider>}
+    <footer className="wrap"><Logo/><div className="local-tools"><p>Local preview · No live sales, trades or claims.</p>
+      <PreviewButton position="footer"/></div>
       <div className="utility">
         <a href="/eligibility">Eligibility</a><a href={doc('/')}>Docs</a>
         <a href={doc('/safety/support/')}>Support</a><a href={doc('/safety/risks/')}>Risks</a>
@@ -69,4 +82,6 @@ function App(){
     </footer>
   </>;
 }
-createRoot(document.getElementById('studio')!).render(<FeedProvider><App/></FeedProvider>);
+createRoot(document.getElementById('studio')!).render(mode?
+  <Deferred label="15-month preview"><Months collector={mode==='collector'}><App/></Months></Deferred>:
+  <FeedProvider><App/></FeedProvider>);

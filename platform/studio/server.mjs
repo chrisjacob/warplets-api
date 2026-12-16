@@ -1,3 +1,5 @@
+import {community} from './community/service.mjs';
+import {mkdirSync} from 'node:fs';
 import {createAnnouncements} from './announcements/announcements.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {createHash, randomUUID} from 'node:crypto';
@@ -10,7 +12,7 @@ import {json, failure} from '../server/api.mjs';
 import {lookupEligibility, holderLeaderboard, ownHolderRank, initWhitelistReader} from './access/whitelist.mjs';
 import {id, integer, walletKey} from './access/validation.mjs';
 
-const routes = new Set(['/','/memes','/cards','/stake','/earn','/eligibility']);
+const routes = new Set(['/','/memes','/cards','/stake','/earn','/eligibility','/social','/social/compose','/social/profile','/social/join','/social/inbox']);
 const types = {js:'text/javascript',css:'text/css',webp:'image/webp',ttf:'font/ttf',svg:'image/svg+xml'};
 const build = new URL('../site/dist-studio/',import.meta.url);
 const accessPath = fileURLToPath(new URL('../.local/studio.sqlite',import.meta.url));
@@ -35,7 +37,7 @@ function acceptsBrotli(header) {
 
 async function serveStatic(request, path) {
   const match = /^\/assets\/[A-Za-z0-9_-]+\.(js|css|webp|ttf|svg)$/.exec(path);
-  if (!match && !routes.has(path) && !/^\/memes\/[a-z0-9-]{1,32}$/.test(path)) return missing();
+  if (!match && !routes.has(path) && !/^\/social\/(post|creator|wallet)\/[a-zA-Z0-9_-]{1,64}$/.test(path) && !/^\/memes\/[a-z0-9-]{1,32}$/.test(path)) return missing();
   if (!['GET','HEAD'].includes(request.method)) return failure(405,'method','Use GET.');
   const url = new URL(match ? path.slice(1) : 'index.html',build);
   const compressible=match&&['js','css','ttf'].includes(match[1]);
@@ -121,12 +123,13 @@ export function identityCleanup(db) {
 
 // The operator may display a reviewed regular holder snapshot alongside the
 // founding eligibility checker. Neither launch is selectable by the caller.
-export function createStudio({accessFile=accessPath, launchId='founding', rankingLaunchId=launchId, now=Date.now}={}) {
+export function createStudio({communityFile=':memory:',controls={},accessFile=accessPath, launchId='founding', rankingLaunchId=launchId, now=Date.now}={}) {
   id(launchId);
   id(rankingLaunchId);
   const identity = new DatabaseSync(':memory:');
   identity.exec(readFileSync(new URL('../storage/001-identity.sql',import.meta.url),'utf8'));
   const cleanup=identityCleanup(identity);
+  let social;
   const announcements=createAnnouncements();
   // One promise per independent simulation, even on concurrent first reads.
   // A failed example stays unavailable until restart without affecting sign-in.
@@ -165,6 +168,14 @@ export function createStudio({accessFile=accessPath, launchId='founding', rankin
     if ((site!==null && site!=='same-origin' && site!=='none') ||
         (raw.headers.has('origin') && raw.headers.get('origin') !== url.origin)) return denied();
     if (url.search || url.hash) return missing();
+    if(path==='/api/studio/community'||/^\/api\/studio\/community\/(home|earn)$/.test(path)||path.startsWith('/api/studio/community/image/')){
+      if(raw.method==='POST'){
+        const limited=consumeQuota(identity,'community:'+peer,now(),120);
+        if(limited)return limited;
+      }
+      social??=community(communityFile,now,controls);
+      return social.http(raw,url);
+    }
     // The reviewed announcement is part of the client build. No live sources.
     if (path==='/api/studio/ecosystem' && raw.method==='GET')
       return json({simulation:false,releases:[],pools:[],posts:[]});
@@ -293,7 +304,7 @@ export function createStudio({accessFile=accessPath, launchId='founding', rankin
     }
   }
   const server=createLocalServer(handler);
-  server.once('close',()=>{identity.close();access?.close();});
+  server.once('close',()=>{identity.close();access?.close();social?.close();});
   return server;
 }
 
@@ -302,5 +313,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   if (!Number.isInteger(port)||port<1024||port>65535) throw Error('Invalid local port');
   if (!existsSync(new URL('index.html',build))) throw Error('Run pnpm --dir platform/site build:studio first.');
   // node platform/studio/server.mjs [port] [reviewed regular ranking launch ID]
-  createStudio({rankingLaunchId:process.argv[3]}).listen(port,'127.0.0.1',()=>console.log('Local preview at http://127.0.0.1:'+port));
+  mkdirSync(new URL('../.local/',import.meta.url),{recursive:true});
+  const communityFile=fileURLToPath(new URL('../.local/community-v2.sqlite',import.meta.url));
+  createStudio({rankingLaunchId:process.argv[3],communityFile}).listen(port,'127.0.0.1',()=>console.log('Local preview at http://127.0.0.1:'+port));
 }

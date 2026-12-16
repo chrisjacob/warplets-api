@@ -1,0 +1,59 @@
+/* Monthly comparison. Keep the term with the rate at every width. */
+.monthly-pools {padding-top:24px;margin-top:26px}
+.monthly-pools .participation-switch {margin:0}
+.monthly-pools>.small {max-width:none;margin:14px 0 20px}
+.pool-record {border-top:1px solid var(--line);scroll-margin-top:12px}
+.pool-record:last-of-type {border-bottom:1px solid var(--line)}
+.pool-list-row {
+  display:grid;
+  width:100%;
+  grid-template-columns:1.5fr 1.2fr 1fr 1fr 18px;
+  align-items:center;
+  padding:15px 0;
+  gap:clamp(12px,3vw,42px);
+  font-variant-numeric:tabular-nums;
+  text-align:right;
+}
+.pool-list-row>span {min-width:0;overflow-wrap:anywhere}
+.pool-list-row .pool-name {display:flex;align-items:center;gap:16px;text-align:left}
+.pool-name>span {min-width:0}
+.pool-name .pool-art {width:52px;height:52px;flex:none;border-radius:10px;overflow:hidden}
+.pool-name b {font-size:20px}
+.pool-list-row small {display:block;font-size:14px;color:var(--muted);margin-top:4px}
+.pool-list-row[aria-expanded="true"] .pool-name b,
+.pool-list-row:hover .pool-name b,
+.pool-list-row .pool-highlight {color:var(--green)}
+.pool-list-row[aria-expanded="true"]>svg {transform:rotate(180deg);color:var(--green)}
+.pool-record .stake-panel {margin-bottom:16px}
+.pool-record .stake-panel .stake-body:has(>div,>p) {margin-top:16px}
+.pool-record .stake-panel .stake-body+p {margin-top:12px}
+.pool-list-row .pool-finish {grid-column:2 / -2}
+.monthly-pools>.link {margin-top:14px}
+@media(max-width:850px) {
+  .pool-list-row {gap:16px}
+  .pool-list-row .pool-name {gap:12px}
+  .pool-name .pool-art {width:44px;height:44px}
+  .pool-name b {font-size:17px}
+  .monthly-pools .stake-panel>a+a {margin-left:0;display:flex}
+}
+@media(max-width:640px) {
+  .monthly-pools .participation-switch {display:flex}
+  .monthly-pools .participation-switch button {flex:1;padding:0 3px;font-size:14px}
+  .pool-list-row {grid-template-columns:1.7fr 1fr 1fr 16px;gap:8px;font-size:14px}
+  .pool-list-row .pool-total {display:none}
+  .pool-list-row small {font-size:12px}
+  .pool-list-row .pool-name {gap:8px}
+  .pool-name b {font-size:15px}
+  .pool-name .pool-art {width:36px;height:36px;border-radius:7px}
+  .pools-mine .pool-list-row {grid-template-columns:1fr 1fr 16px;row-gap:14px}
+  .pools-mine .pool-list-row .pool-name {grid-column:1;grid-row:1}
+  .pools-mine .pool-list-row>span:nth-child(2) {grid-column:1;grid-row:2;text-align:left}
+  .pools-mine .pool-list-row>span:nth-child(3) {grid-column:2;grid-row:2}
+  .pools-mine .pool-list-row>span:nth-child(4) {grid-column:2;grid-row:1}
+  .pools-mine .pool-list-row>svg {grid-column:3;grid-row:1}
+}
+@media(max-width:359px) {
+  .pool-name .pool-art {width:30px;height:30px}
+  .pool-name b, .pool-list-row {font-size:13px}
+  .pool-list-row {gap:5px}
+}

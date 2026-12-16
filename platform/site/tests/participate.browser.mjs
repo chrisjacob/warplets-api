@@ -86,17 +86,10 @@ test('Stake and Earn keep public examples separate from scoped wallet views', as
     assert.equal(await page.locator('.manage-stake').count(), 0);
 
     await page.goto(origin + '/earn');
-    const url = page.locator('#post-url');
-    await url.waitFor();
+    await page.locator('#submit a[href="/social/compose"]').first().waitFor();
     await fit('earn-before-launch');
-    assert.equal(await page.locator('#report').count(), 0);
-    await url.fill('https://x.com.evil.invalid/paste-example/status/1');
-    assert.equal(await url.getAttribute('aria-invalid'), 'true');
-    await url.fill('https://x.com/paste_example/status/111');
-    await page.getByText(/X link recognized/).waitFor();
-    await url.fill('https://farcaster.xyz/paste-example/0xabcdef12');
-    await page.getByText(/Farcaster link recognized/).waitFor();
-
+    assert.equal(await page.locator('#report,#post-url,#choose-meme').count(),0);
+    assert.doesNotMatch(await page.locator('body').innerText(),/staked at submission|one entry per wallet/i);
     feed = sample;
     await page.goto(origin + '/stake');
     await page.getByText('36.50%').waitFor();
@@ -121,17 +114,14 @@ test('Stake and Earn keep public examples separate from scoped wallet views', as
     await fit('my-stakes-sample');
 
     await page.goto(origin + '/earn');
-    await page.getByText('One submission available today').waitFor();
-    await page.getByText('1X multiplier').waitFor();
+    await page.locator('#submit').waitFor();
+    await page.getByText('Latest entry').waitFor();
     await page.getByText('77 / 100').waitFor();
     await page.getByText('17.02 $10X').waitFor();
-    assert.ok(await page.getByText('Submit unavailable').isDisabled());
-    assert.equal(await url.inputValue(), '');
+    assert.equal(await page.locator('#post-url,#choose-meme').count(),0);
     assert.equal(await page.locator('.creator-row a').getAttribute('href'), 'https://x.com/i/status/23');
     await fit('earn-sample');
-    await page.locator('#choose-meme').selectOption('TEST');
-    await page.getByText('Eligibility unconfirmed').waitFor();
-    await page.getByText(/US\$10 staked in \$TEST/).waitFor();
+    assert.equal(await page.locator('#submit a[href="/social/compose"]').first().getAttribute('href'),'/social/compose');
     await page.locator('#week').selectOption('2026-11-30');
     await page.getByText('Local test <script>not executed</script>').waitFor();
     assert.equal(await page.locator('.creator-row script').count(), 0);

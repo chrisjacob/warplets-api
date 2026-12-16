@@ -117,6 +117,7 @@
 }
 .stake-panel.embedded {margin-top:32px}
 .stake-panel.embedded>a+a {margin-left:24px}
+.monthly-pools .stake-panel>a+a, .earn-intro a.link+a.link {margin-left:20px}
 .stake-panel {container-type:inline-size}
 .stake-body>.pool-metrics:only-child dl {grid-template-columns:repeat(auto-fit,minmax(min(145px,45%),1fr))}
 .stake-body .claims {margin-top:16px}
@@ -149,4 +150,19 @@
   .post-check label {margin-top:16px}
   .post-check h2+p {margin-top:12px}
   .post-eligibility {margin:16px 0}
+}
+
+.inner:has(>.monthly-stake,>.monthly-earn) {padding-top:clamp(25px,3vw,48px)}
+.monthly-earn .post-check p+.link,.monthly-earn p+a.link {margin-top:10px}
+.monthly-results {display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.monthly-results>div {min-width:0}
+.monthly-results label {font-size:14px}
+.monthly-results select {font-size:16px;padding-inline:10px}
+.creator-row a.text {min-height:0;display:inline}
+.post-check a.link+a.action {margin-top:12px}
+@media(max-width:640px) {
+  .monthly-results {grid-template-columns:minmax(0,1fr) minmax(148px,1fr);gap:10px}
+}
+@media(max-width:359px) {
+  .monthly-results {grid-template-columns:minmax(0,1fr);gap:0}
 }

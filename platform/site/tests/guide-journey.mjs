@@ -34,8 +34,10 @@ test('keyboard navigation, archived terms, and the two-way public guide journey'
     await page.waitForURL(guide+'/');
     await page.getByText(/Open preview/).first().click();
     await page.waitForURL(app+'/');
-    for(const tab of ['Memes','Cards','Stake','Earn','Home']){
-      await page.getByRole('navigation',{name:'Main'}).getByRole('link',{name:tab}).click();
+    for(const tab of ['Social','Memes','Cards','Stake','Earn','Home']){
+      const target=width<=850&&tab==='Home'?page.locator('.mobile-home'):
+        page.getByRole('navigation',{name:'Main'}).getByRole('link',{name:tab});
+      await target.click();
       await page.locator('h1').waitFor();
       assert.equal(await page.locator('nav a[aria-current]').textContent(),tab);
     }

@@ -33,7 +33,7 @@ test('studio responsive routes, quote controls and public eligibility without wa
       if(url.origin!==origin||url.href.includes(wallet)||/\/wallet-adapters-|\/api\/v1\/auth\//.test(url.pathname))errors.push(url.pathname);
     });
     page.on('console',msg=>{if(/Content Security Policy/i.test(msg.text()))errors.push(msg.text());});
-    for(const route of ['/','/memes','/cards','/stake','/earn','/eligibility']) {
+    for(const route of ['/','/social','/memes','/cards','/stake','/earn','/eligibility']) {
       const response=await page.goto(origin+route);
       assert.equal(response.status(),200);
       await page.locator('h1').waitFor();
@@ -48,7 +48,7 @@ test('studio responsive routes, quote controls and public eligibility without wa
       if(route==='/stake') await page.locator('#stake-practice').waitFor();
       if(route==='/earn') await page.locator('#report').waitFor();
       await page.evaluate(()=>document.fonts.ready);
-      assert.deepEqual(await page.locator('nav a').allTextContents(),['Home','Memes','Cards','Stake','Earn']);
+      assert.deepEqual(await page.locator('nav a').allTextContents(),['Home','Social','Memes','Cards','Stake','Earn']);
       const copy=await page.locator('body').innerText();
       assert.doesNotMatch(copy,/ATTN|attention tokens?|genesis collection|10k pfp|trend(ing)? tokens/i);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,route+' overflow at '+width);
@@ -539,7 +539,7 @@ test('mobile deep links land on their requested examples and a missing simulator
   const error=page.getByRole('alert');
   await error.filter({hasText:/launch simulator is unavailable/}).waitFor();
   await page.locator('#history-launch').waitFor();
-  assert.equal(await page.locator('nav a').count(),5);
+  assert.equal(await page.locator('nav a').count(),6);
   await page.getByRole('link',{name:'Check address'}).waitFor();
   unavailable=false;
   await error.getByRole('button',{name:'Reload page'}).click();

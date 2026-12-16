@@ -242,12 +242,14 @@ test('pool estimates disappear on stale, future and deviating snapshots across d
   }
 });
 
-test('a historical release cannot offer a fresh Earn entry',async t=>{
+test('a historical release stays open for new posts without reopening old financial entry',async t=>{
   const s=await setup(t);
   Object.assign(s,snapshot('historical'));
   await s.page.goto(s.origin);
   await s.page.locator('.holding').waitFor();
-  assert.equal(await s.page.getByText('Today’s entry').locator('..').locator('dd').innerText(),'Closed');
+  await s.page.getByText(/Eligible posts and responses enter Earn automatically/).waitFor();
+  await s.page.locator('.account a[href="/social/profile"]').waitFor();
+  assert.equal(await s.page.locator('#post-url').count(),0);
 });
 
 test('switching sessions clears personal views before a delayed response and cancels private drafts',async t=>{
@@ -279,10 +281,12 @@ test('switching sessions clears personal views before a delayed response and can
   assert.equal(await page.locator('.holding').count(),0);
   await page.goto(origin+'/earn');
   await page.getByText(/Previous entry settled|Latest entry/).first().waitFor();
-  await page.locator('#post-url').fill('https://x.com/example/status/1');
+  assert.equal(await page.locator('#post-url').count(),0);
+  await page.locator('#submit a[href="/social/compose"]').first().waitFor();
   await switchTo('d'.repeat(64),'4'.repeat(44));
   await page.getByRole('button',{name:'44444…44444'}).waitFor();
-  assert.equal(await page.locator('#post-url').inputValue(),'');
+  assert.equal(await page.locator('#post-url').count(),0);
+  assert.equal(await page.locator('input[type=url]').count(),0);
   await page.getByRole('button',{name:'44444…44444'}).click();
   await page.getByRole('button',{name:'Sign out'}).click();
   await page.getByRole('link',{name:'Check address'}).waitFor();

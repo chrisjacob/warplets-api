@@ -1,7 +1,8 @@
 import {lazy, useEffect, useState} from 'react';
-import {Claims, doc, format, PersonalStatus, standard, usePortfolio, type Collectible} from './ecosystem';
+import {Claims, doc, format, PersonalStatus, standard, useFeed, usePortfolio, type Collectible} from './ecosystem';
 import {Deferred} from './deferred';
 import {Facts} from './facts';
+import {links} from './community-links';
 import art from './assets/cards-campaign.webp';
 import preview from './preview-v1.json';
 import './cards.css';
@@ -9,16 +10,23 @@ import './cards.css';
 const Archive=lazy(()=>import('./archive').then(m=>({default:m.Archive})));
 const Market=lazy(()=>import('./market').then(m=>({default:m.MarketExample})));
 const Example=lazy(()=>import('./examples').then(m=>({default:m.ExamplePanel})));
+const SeriesCards=lazy(()=>import('./series-cards'));
 const levels=standard.levels;
-function Upgrade({level}:{level:number}){
+function Upgrade({level,age}:{level:number;age?:number}){
   const [reroll,choose]=useState(false);
+  const cycles=age===undefined?null:Math.max(0,level+1-age);
+  const inactive=age===undefined?null:levels.slice(0,age).reduce((sum,n)=>sum+n,0);
   return <div className="upgrade">
     <p><strong>Primary → {level+1}X.</strong> Its artwork stays the same. The second Card gets a random Level using the original mint odds. Both stay in your wallet.</p>
-    <p>The second Card can go down, stay the same or go up. A lower result could end its utility immediately. Neither Card restarts its reward period.</p>
+    <p>The second Card can go down, stay the same or go up. A low result could end its utility immediately. Neither Card restarts its reward period.</p>
+    {cycles!==null&&inactive!==null&&<p className="small">Primary after pairing · {cycles} active {cycles===1?'cycle':'cycles'} left.
+      At this collection age, {inactive} of the {standard.cardCount.toLocaleString('en-US')} original draws
+      would leave the second Card inactive.</p>}
     <label className="ack"><input type="checkbox" checked={reroll} onChange={e=>choose(e.target.checked)}/>
       Also reroll Model, Backdrop and Symbol on the second Card only</label>
-    <strong>Upgrade fee · US${level*(reroll?2:1)}</strong>
-    <p className="small">Both results are final. Network costs and verifiable randomness still need confirmation. Upgrades are unavailable.</p>
+    <div role="status"><strong>Upgrade fee · US${level*(reroll?2:1)}</strong></div>
+    <p className="small">Planned fee only. Network costs and randomness still need verification.
+      You can’t choose a result after the draw. Upgrades are unavailable.</p>
   </div>;
 }
 
@@ -28,19 +36,22 @@ function LevelStudy(){
   return <section className="split block" id="level-study">
     <div><p className="kicker">Example · Successful launch cycles</p>
       <h2>Try a pairing<span>.</span></h2>
-      <p>This example counts successful launches since the collection’s meme launched. Failed launches and skipped months don’t advance the clock. Only minted, active Cards can accrue rewards.</p>
+      <p>Use two Cards you own from the same collection. Failed launches and skipped months don’t advance the clock.
+        Even inactive Cards can pair until ten more launches succeed after the collection starts.</p>
       <label htmlFor="level">Pair two Cards of the same Level and collection</label>
       <select id="level" value={level} onChange={e=>select(Number(e.target.value))}>
         {levels.map((count,i)=><option key={i} value={i+1}>{i+1}X · {count} of 1,000 at mint</option>)}
       </select>
       <label htmlFor="age">Successful launches since activation · {age}</label>
-      <input id="age" type="range" min={0} max={10} value={age} onChange={e=>change(Number(e.target.value))}/>
+      <input id="age" type="range" min={0} max={10} value={age} aria-valuetext={age+' successful launches since activation'} onChange={e=>change(Number(e.target.value))}/>
     </div>
     <div className="box" aria-live="polite">
       <p className="kicker">{level}X · {levels[level-1]/10}% of initial inventory</p>
       <h3>{age<level?'Active':'Reward Period Complete'}</h3>
       <Facts items={[['Example cycles left',String(Math.max(0,level-age))],['Reward weight',String(age<level?level:0)]]}/>
-      {age<10&&level<10?<Upgrade key={level} level={level}/>:<p>{age>=10?'Legacy Collection. You keep both Cards and any existing balances.':'10X is the highest Level.'}</p>}
+      <p className="small">{age<level?'An eligible post with a raw score of 80 would earn '+(80*level)+' points if this is your highest usable Card.':
+        'This Card can’t multiply points on a new post. With no other eligible Card, 80 raw points give 80 weekly points.'}</p>
+      {age<10&&level<10?<Upgrade key={level} level={level} age={age}/>:<p>{age>=10?'Legacy Collection. You keep both Cards and any existing balances.':'10X is the highest Level.'}</p>}
     </div>
   </section>;
 }
@@ -49,33 +60,46 @@ function compatible(card:Collectible,all:Collectible[]){
   return card.level===10||!card.pairable?[]:all.filter(c=>c.pairable&&c.collection===card.collection&&c.id!==card.id&&c.level===card.level);
 }
 function Mine(){
-  const {data,access}=usePortfolio();
+  const {data}=usePortfolio();
   const [id,select]=useState('');
-  const [material,pair]=useState('');
   if(!data)return <div className="box"><h2>My Cards</h2><PersonalStatus/></div>;
   if(!data.cards.length)return <div className="box"><h2>My Cards</h2><p>No minted Cards in this snapshot. Browse the collection to explore Levels.</p></div>;
   const primary=data.cards.find(c=>c.id===id)??data.cards[0];
-  const matches=compatible(primary,data.cards);
   return <section className="split owned">
     <div><h2>My Cards</h2>
       <p>Sample art · Choose a Card to inspect its utility and rewards.</p>
-      <div className="inventory">{data.cards.map(c=><button key={c.id} aria-pressed={primary.id===c.id}
-        onClick={()=>{select(c.id);pair('');}}>
+      <div className="inventory" role="group" aria-label="Select a Card">{data.cards.map(c=><button key={c.id} aria-pressed={primary.id===c.id}
+        onClick={()=>select(c.id)}>
         <img src={art} loading="lazy" alt=""/><strong>{c.level}X · {c.id}</strong><span>{c.collection}</span>
         <span>{c.active?'Active':'Inactive'} · {c.remaining}</span></button>)}</div>
     </div>
-    <div className="box"><p className="kicker">{primary.collection} · {primary.id}</p><h3>{primary.level}X · {primary.active?'Active':'Inactive'}</h3>
-      <p>Utility left · {primary.remaining}</p>
+    <InspectCard key={primary.id} primary={primary}/>
+    <div><h3>All Card rewards</h3><p className="small">These totals already include each Card’s unclaimed balance.</p>
+      {data.positions.map(p=><Claims key={p.ticker} position={p} only="cards"/>)}</div>
+  </section>;
+}
+function InspectCard({primary,age}:{primary:Collectible;age?:number}){
+  const {data,access}=usePortfolio();
+  const {months}=useFeed();
+  const [material,pair]=useState('');
+  if(!data||!access)return null;
+  const matches=compatible(primary,data.cards);
+  return <div className="box"><p className="kicker">{months?primary.id:primary.collection+' · '+primary.id}</p><h3>{primary.level}X · {primary.active?'Active':'Inactive'}</h3>
+      <p>{!months&&'Utility left · '}{primary.remaining}</p>
       {primary.rewards.length?<Facts items={primary.rewards.map(r=>['Unclaimed $'+r.ticker,format(r.amount)])}/>:<p>No unclaimed rewards.</p>}
-      <p className="small">As of {new Date(access!.asOf).toISOString().slice(0,19).replace('T',' ')} UTC. Unclaimed rewards travel with a Card, even after utility ends. A seller can claim before a transfer.</p>
-      {matches.length?<><label htmlFor="material">Second Card for this upgrade</label><select id="material" value={material} onChange={e=>pair(e.target.value)}>
+      <p className="small">As of {new Date(access.asOf).toISOString().slice(0,19).replace('T',' ')} UTC. Unclaimed rewards travel with a Card, even after utility ends. A seller can claim before a transfer.</p>
+      <p><strong>Weekly Earn · {primary.active?'Use unverified':'Inactive'}</strong></p>
+      <p className="small">{primary.active?
+        'This balance doesn’t verify weekly use. If another profile used this Card, the next owner must wait until Monday at 00:00 UTC.':
+        'This Level is unavailable for new posts.'} A sale or upgrade preserves existing scores. Earn awards stay with the creator.</p>
+      <a className="link" href={links.profile}>Check usable Level on my profile →</a>
+      {matches.length?<>{months&&!primary.active&&<p>Pairing is still possible. Utility returns only if the new Level exceeds the number of successful launches since activation.</p>}
+      <label htmlFor="material">Second Card for this upgrade</label><select id="material" value={material} onChange={e=>pair(e.target.value)}>
         <option value="">Choose a matching Card</option>{matches.map(m=><option key={m.id} value={m.id}>{m.id} · {m.level}X</option>)}
-      </select>{matches.some(m=>m.id===material)&&<Upgrade key={primary.id+':'+material} level={primary.level}/>}</>:
+      </select>{matches.some(m=>m.id===material)&&<Upgrade key={primary.id+':'+material} level={primary.level} age={age}/>}</>:
       <p>{primary.level===10?'Highest Level reached.':!primary.pairable?'This Card cannot be upgraded.':'No matching Card in this wallet.'}</p>}
       <a className="link" href={doc('/cards/upgrades/')}>Pairing rules ↗</a>
-    </div>
-    <div><h3>All Card rewards</h3>{data.positions.map(p=><Claims key={p.ticker} position={p} only="cards"/>)}</div>
-  </section>;
+    </div>;
 }
 
 function Collection(){
@@ -113,11 +137,24 @@ function Collection(){
         <p>Unclaimed rewards stay with the Card. Check again before any secondary purchase. No compatible marketplace listing has been verified.</p>
         <div className="actions"><a className="link" href={doc('/cards/upgrades/')}>Upgrade rules ↗</a><a className="link" href={doc('/cards/markets/')}>Marketplace safety ↗</a></div>
       </div>
+      <div><h3>Weekly Earn</h3>
+        <p>Your highest usable Level when you post multiplies that post’s points. Your best raw score decides rank.
+          The weekly budget and all winners’ points determine each payout.</p>
+        <p>A verified active 1X Card and the default 1X give equal points. Each Card serves one profile per week.
+          Check weekly use before buying. It resets Monday at 00:00 UTC.</p>
+        <a className="link" href={doc('/earn/multipliers/')}>How weekly use works ↗</a></div>
+      <div><h3>Count launches</h3>
+        <p>A 5X Card lasts for five successful launch cycles, starting with the collection’s launch. Even a 1X Card
+          can qualify for the next regular presale while active. Late mints earn only from minting and keep the same clock.</p>
+        <p>Each Meme releases Card rewards over {standard.rewardMonths} months. Active Cards share them by Level.
+          Card rewards released with no eligible Cards are set aside to burn.</p>
+        <a className="link" href={doc('/cards/utility/')}>How utility works ↗</a></div>
     </section>
   </>;
 }
 const exampleHashes=['#level-study','#collection','#pair-history','#market','#example','#edition','#card-details'];
 export function Cards(){
+  const {months}=useFeed();
   const [mine,view]=useState(location.hash==='#mine');
   const [show,expand]=useState(exampleHashes.includes(location.hash));
   useEffect(()=>{
@@ -125,17 +162,20 @@ export function Cards(){
     window.addEventListener('hashchange',navigate);
     return ()=>window.removeEventListener('hashchange',navigate);
   },[]);
-  return <div className="card-page">
+  return <div className={months?'card-page monthly-cards':'card-page'}>
     <div className="card-heading">
       <h1>10X Cards<span>.</span></h1>
-      <div className="shelf"><a href="#collections" aria-current={!mine?'page':undefined}>Collections</a><a href="#mine" aria-current={mine?'page':undefined}>My Cards</a></div>
+      <div className="shelf"><a href={months?'/cards':'#collections'} aria-current={!mine?'page':undefined}>Collections</a><a href={months?'/cards#mine':'#mine'} aria-current={mine?'page':undefined}>My Cards</a></div>
     </div>
-    {mine?<Mine/>:<Collection/>}
-    <details id="card-examples" open={show} onToggle={e=>expand(e.currentTarget.open)}>
+    <div id={mine?'mine':'collections'} tabIndex={-1}>
+      {months?<Deferred label="Card gallery"><SeriesCards key={String(mine)} mine={mine} Inspect={InspectCard}/></Deferred>:
+        mine?<Mine/>:<Collection/>}
+    </div>
+    {!months&&<details id="card-examples" open={show} onToggle={e=>expand(e.currentTarget.open)}>
       <summary>Try a pairing and explore sample collections</summary>
       {show&&<><LevelStudy/><Deferred label="marketplace example" anchors="market"><Market/></Deferred>
         <Deferred label="Card collection"><Archive cards/></Deferred>
         <Deferred label="reward example" anchors="example"><Example section="cards"/></Deferred></>}
-    </details>
+    </details>}
   </div>;
 }

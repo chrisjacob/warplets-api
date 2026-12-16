@@ -1,0 +1,104 @@
+import {test} from 'node:test';
+import {once} from 'node:events';
+import {mkdirSync} from 'node:fs';
+import {join} from 'node:path';
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright-core';
+import {createStudio} from '../../studio/server.mjs';
+
+async function setup(t){
+  const server=createStudio({accessFile:null});
+  server.listen(0,'127.0.0.1');await once(server,'listening');
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch(process.env.BROWSER_EXE?{executablePath:process.env.BROWSER_EXE,headless:true}:{channel:'chrome',headless:true});
+  const errors=[];
+  t.after(async()=>{await browser.close();await new Promise(resolve=>server.close(resolve));assert.deepEqual(errors,[]);});
+  const page=await browser.newPage({viewport:{width:390,height:850},reducedMotion:'reduce',serviceWorkers:'block'});
+  page.setDefaultTimeout(7500);
+  await page.route('**/*',route=>{
+    const url=new URL(route.request().url());
+    if(url.origin!==origin||/wallet-adapters|\/api\/v1\/auth|\/api\/studio\/portfolio/.test(url.pathname)){
+      errors.push(url.pathname);return route.abort();
+    }
+    return route.continue();
+  });
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',m=>{if(/Content Security Policy/i.test(m.text()))errors.push(m.text());});
+  return {page,origin};
+}
+const get=(page,role,name)=>page.getByRole(role,{name,exact:true});
+async function fit(page,width,label){
+  await page.evaluate(()=>document.fonts.ready);
+  if(process.env.STUDIO_SCREENSHOTS){
+    mkdirSync(process.env.STUDIO_SCREENSHOTS,{recursive:true});
+    await page.screenshot({path:join(process.env.STUDIO_SCREENSHOTS,'community-'+label+'-'+width+'.png')});
+  }
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,label+' overflow at '+width);
+}
+
+test('T01, T22, 73 · six routes, header Home, narrow text, motion, public topics and history',async t=>{
+  const {page,origin}=await setup(t);
+  for(const width of [1440,390,320,768,1024]){
+    await page.setViewportSize({width,height:860});
+    await page.goto(origin+'/social');
+    await page.locator('.idea').first().waitFor();
+    await fit(page,width,'feed');
+    assert.deepEqual(await page.locator('nav a:visible').allTextContents(),
+      [...width>850?['Home']:[], 'Social','Memes','Cards','Stake','Earn']);
+    assert.equal(await page.locator('.mobile-home:visible').count(),width<=850?1:0);
+    assert.equal(await page.locator('nav [aria-current]').innerText(),'Social');
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(()=>document.activeElement.className),'skip');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'main');
+    await get(page,'link','Latest').click();
+    await page.locator('.idea').first().waitFor();
+    await page.goBack();await page.locator('.idea').first().waitFor();
+    await page.goto(origin+'/social/post/lunar-relay');
+    await page.locator('.idea').first().waitFor();
+    await fit(page,width,'shared');
+    assert.equal(await page.locator('dialog[open]').count(),0);
+    if(width===320){
+      await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+      await fit(page,width,'large');
+    }
+  }
+});
+test('T01–04, 73 · follow a shared post into a topic, publish once, return from inbox and find the same result',async t=>{
+  const {page,origin}=await setup(t);
+  await page.goto(origin+'/social/post/telescope?via=share');
+  await page.getByText('Source ↗').waitFor();
+  await page.getByRole('link',{name:'#Big ideas'}).first().click();
+  await page.locator('.topic-context').waitFor();
+  await page.getByRole('link',{name:/New post/}).click();
+  await page.getByRole('link',{name:/Create profile or sign in/}).click();
+  await page.getByLabel('Fictional alias').fill('SpaceArtist');
+  await get(page,'button','Continue with email').click();
+  await get(page,'button','Confirm demo code').click();
+  const body=page.getByLabel('Your contribution');
+  await body.fill('What if an orchestra of satellites played music using the northern lights?');
+  await get(page,'button','Article').click();
+  await get(page,'button','Space').click();
+  await get(page,'button','Robotics').click();
+  assert.equal(await page.locator('.tag-picker [aria-pressed=true]').count(),3);
+  await fit(page,390,'composer');
+  const publish=get(page,'button','Publish post');
+  assert.equal(await publish.isDisabled(),true);
+  await page.locator('.assent input').check();
+  await publish.click();await page.waitForURL(/\/social\/post\/.+#share$/);
+  const permalink=page.url().split('#')[0],id=permalink.split('/').at(-1);
+  await get(page,'button','Dismiss').click();
+  await page.getByRole('link',{name:/Inbox/}).first().click();
+  await page.locator('a[href="/social/post/'+id+'"]').first().click();
+  assert.equal(page.url(),permalink);
+  await page.getByRole('link',{name:'View score'}).click();
+  await page.locator('#score-'+id).waitFor();
+  assert.equal(await page.locator('#score-'+id).count(),1);
+  await page.goto(origin+'/memes/10x');
+  await page.getByRole('link',{name:/See all posts about/}).click();
+  await page.locator('a[href="/social/post/'+id+'"]').first().click();
+  assert.equal(page.url(),permalink);
+  await page.goto(origin+'/social?tag=pico');
+  await page.locator('.idea').filter({hasText:'an orchestra of satellites'}).waitFor();
+  await page.reload();await page.locator('.idea').filter({hasText:'an orchestra of satellites'}).waitFor();
+});

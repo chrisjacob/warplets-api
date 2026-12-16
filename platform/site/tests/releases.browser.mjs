@@ -112,12 +112,12 @@ for(const width of [320,390,1440])test('release discovery, active and historical
 
 test('every route prioritizes the event without opening a wallet or navigating offsite',{timeout:60000},async t=>{
   const {page,navigate,banner,issues}=await fixture(t,390);
-  for(const item of [sale,launch])for(const route of ['/','/memes','/cards','/stake','/earn','/eligibility']){
+  for(const item of [sale,launch])for(const route of ['/','/social','/memes','/cards','/stake','/earn','/eligibility']){
     await navigate(route,[archive,item]);
     await banner.waitFor();
     assert.match(await banner.innerText(),item===sale?/presale/i:/public launch/i);
     assert.equal(await banner.locator('a').getAttribute('href'),'/memes/10x#event');
-    assert.equal(await page.locator('nav a').count(),5);
+    assert.equal(await page.locator('nav a').count(),6);
   }
   await banner.locator('a').click();
   await page.locator('#event .event-quote').waitFor();

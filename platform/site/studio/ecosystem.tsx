@@ -9,7 +9,7 @@ export {standard};
 import {doc} from './guide';
 export {doc};
 
-type Feed={releases:Release[];pools:Pool[];posts:Post[];simulation:boolean};
+export type Feed={releases:Release[];pools:Pool[];posts:Post[];simulation:boolean;months?:true;collector?:boolean};
 const announcement:Feed={releases:[founding],pools:[],posts:[],simulation:false};
 const Public=createContext(announcement);
 export const useFeed=()=>useContext(Public);
@@ -27,7 +27,8 @@ function parseFeed(x:Feed) {
   if(x.simulation!==true||!x.releases.length||!x.releases.every(isRelease)||
       !distinct(x.releases.map(r=>r.id))||!distinct(x.releases.map(r=>r.ticker))||
       !x.pools.every(isPool)||!distinct(x.pools.map(p=>p.ticker))||!x.posts.every(isPost)) throw Error();
-  return x;
+  // Only the separate local scenario can enable sample wallet controls.
+  return {simulation:true,releases:x.releases,pools:x.pools,posts:x.posts};
 }
 
 export function FeedProvider({children}:{children:ReactNode}) {
@@ -60,6 +61,14 @@ type State='disconnected'|'loading'|'ready'|'unavailable'|'stale'|'error';
 type Account={state:State;wallet:string|null;data:Portfolio|null;access:Snapshot|null;retry:()=>void};
 const Private=createContext<Account>({state:'disconnected',wallet:null,data:null,access:null,retry:()=>{}});
 export const usePortfolio=()=>useContext(Private);
+
+// The scenario never mounts the identity, eligibility or portfolio readers.
+export function PreviewProvider({feed,balances,children}:{feed:Feed;balances:Portfolio;children:ReactNode}){
+  if(!feed.simulation||!feed.months||!validPortfolio(balances))throw Error('Invalid sample wallet');
+  const sample:Account={wallet:'Sample collector',state:'ready',data:balances,retry:()=>{},
+    access:{simulation:true,asOf:feed.releases[0].asOf!,eligible:null,rank:34,balances}};
+  return <Public.Provider value={feed}>{feed.collector?<Private.Provider value={sample}>{children}</Private.Provider>:children}</Public.Provider>;
+}
 
 const ticker=(v:string)=>typeof v==='string'&&/^[A-Z0-9]{1,12}$/.test(v);
 const count=(n:number)=>Number.isSafeInteger(n)&&n>=0;
@@ -157,6 +166,8 @@ export function PortfolioProvider({session,children}:{session:Session|null;child
 
 export function PersonalStatus(){
   const {state,retry}=usePortfolio();
+  const {months}=useFeed();
+  if(months&&state==='disconnected')return <p>Choose <b>Sample wallet</b> above to explore a collector’s positions without signing in.</p>;
   if(state==='ready')return null;
   if(state==='disconnected')return <p>Check a public address without signing. You can sign in for a personal rank once a holder list is available. <a className="text" href="/eligibility">Check eligibility →</a></p>;
   if(state==='loading')return <p role="status">Checking your local snapshot…</p>;

@@ -1,0 +1,140 @@
+import {useEffect,useState,type FormEvent} from 'react';
+import {links} from './community-links';
+import {context,query,useCommunity,type Community} from './community';
+import config from '../../studio/community-v2.json';
+import {doc} from './guide';
+
+const limits=config.publishing;
+async function prepare(file:File){
+  if(file.size>4_000_000||!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('Choose a PNG, JPEG or WebP under 4 MB.');
+  const bytes=new Uint8Array(await file.slice(0,12).arrayBuffer());
+  const header=String.fromCharCode(...bytes);
+  if(!((file.type==='image/jpeg'&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255)||
+    (file.type==='image/png'&&header.startsWith('\x89PNG\r\n\x1a\n'))||
+    (file.type==='image/webp'&&header.startsWith('RIFF')&&header.endsWith('WEBP'))))
+    throw Error('This file does not match its image format.');
+  const image=await createImageBitmap(file);
+  try{
+    if(image.width*image.height>16_000_000)throw Error('Choose an image under 16 megapixels.');
+    const scale=Math.min(1,320/Math.max(image.width,image.height));
+    const canvas=document.createElement('canvas');
+    const width=canvas.width=Math.max(1,Math.round(scale*image.width));
+    const height=canvas.height=Math.max(1,Math.round(scale*image.height));
+    const ctx=canvas.getContext('2d',{alpha:false})!;
+    ctx.drawImage(image,0,0,width,height);
+    const pixels=ctx.getImageData(0,0,width,height).data;
+    const rgb=new Uint8Array(width*height*3);
+    for(let i=0;i<width*height;i++)rgb.set(pixels.subarray(i*4,i*4+3),i*3);
+    const parts=[];
+    for(let i=0;i<rgb.length;i+=21000)parts.push(btoa(String.fromCharCode(...rgb.subarray(i,i+21000))));
+    return {src:canvas.toDataURL(),width,height,parts};
+  }finally{image.close();}
+}
+type Asset={id:string;src:string};
+export default function Composer(){
+  const {data,send}=useCommunity();
+  const retry=query.get('retry');
+  const [draft,setDraft]=useState<Community['draft']>();
+  useEffect(()=>{if(retry&&data.me)void send({kind:'queued',id:retry}).then(r=>setDraft(r?.draft));},[retry]);
+  if(!data.me)return <div className="write-post"><p className="kicker">Create on 10X</p><h1>Join in<span>.</span></h1>
+    <p>A free profile is enough to publish and compete. You can add a wallet later.</p>
+    <a className="action" href={links.join(location.pathname+location.search)}>Create profile or sign in →</a></div>;
+  if(context.post&&!data.post)return <p>That contribution is unavailable. <a href="/social">Back to Social</a></p>;
+  if(retry&&!draft)return <p>Checking the saved submission…</p>;
+  return <WritePost draft={draft}/>;
+}
+function WritePost({draft}:{draft?:Community['draft']}){
+  const {data,busy,send}=useCommunity();
+  const me=data.me!;
+  const edit=draft?.edit||query.get('edit'),parent=draft?.parent||query.get('parent');
+  const original=draft||(edit?data.post:undefined);
+  const [text,setText]=useState(original?.text||'');
+  const [article,setArticle]=useState(!!original?.article);
+  const [tags,setTags]=useState(original?.tags??(parent?data.post?.tags:undefined)??query.getAll('tag').filter(t=>Object.hasOwn(data.topics,t)));
+  const [source,setSource]=useState(original?.source||'');
+  const [credit,setCredit]=useState(original?.credit||'');
+  const [video,setVideo]=useState(original?.video?'https://youtu.be/'+original.video.id:'');
+  const [copies,setCopies]=useState(original?.copies.join('\n')??'');
+  const [cc0,setCc0]=useState(false);
+  const [message,setMessage]=useState('');
+  const [uploading,setUploading]=useState(false);
+  const [media,setMedia]=useState<Asset[]>((original?.media||[]).map(id=>({id,src:'/api/studio/community/image/'+id})));
+  async function upload(files:File[]){
+    setUploading(true);setMessage('');
+    try{
+      if(files.length+media.length>limits.images)throw Error('Choose up to four images.');
+      for(const file of files){
+        const {width,height,parts,src}=await prepare(file);
+        let result:Community|null=null;
+        for(const [index,chunk] of parts.entries()){
+          result=await send({kind:'pixels',width,height,index,chunk});
+          if(!result)throw Error('Image upload interrupted. Please choose it again.');
+        }
+        if(result?.image)setMedia(prev=>[...prev,{id:result!.image!,src}]);
+      }
+    }catch(e){setMessage(e instanceof Error?e.message:'Check the selected image.');}
+    finally{setUploading(false);}
+  }
+  const max=article?limits.article:limits.post;
+  const count=Array.from(text).length;
+  const choose=(id:string)=>setTags(old=>old.includes(id)?old.filter(t=>t!==id):[...old,id]);
+  const suggest=()=>{
+    const words=text.toLowerCase();
+    const result=Object.entries(data.topics).filter(([id,[,topic]])=>id!=='10x'&&
+      (words.includes(topic.toLowerCase().slice(0,5))||words.includes(id)||
+      (id==='ring'&&/moon|mars|orbit/.test(words))||(id==='nova'&&/stars?|galaxy/.test(words))));
+    setTags(result.length?result.slice(0,limits.tags).map(([id])=>id):['10x']);
+  };
+  async function submit(event:FormEvent){
+    event.preventDefault();setMessage('');
+    const value=await send({kind:'publish',text,tags,article,source,video,credit,cc0,parent,edit,
+      revision:draft?draft.revision-1:original?.revision,media:media.map(m=>m.id),retry:query.get('retry'),
+      copies:copies.split('\n').map(x=>x.trim()).filter(Boolean)});
+    if(value?.action==='approve'&&value.id)location.assign(links.post(value.id)+(!edit&&!copies.trim()?'#share':''));
+    else if(value?.reason)setMessage(value.reason);
+  }
+  return <div className="write-post">
+    <a className="link" href={parent?links.post(parent):'/social'}>← Back to {parent?'post':'Social'}</a>
+    <h1>{edit?'Edit post':parent?'Respond':'New post'}<span>.</span></h1>
+    <p>{me.name} · {me.used} of {me.limit} posts today · Resets at 00:00 UTC</p>
+    {edit?<p>Edits are open for 15 minutes from first publication. Reassessment replaces your Card snapshot, time and scoring engagement.</p>:
+      parent&&data.post?<blockquote>{data.post.author.name} · {data.post.text.slice(0,240)}</blockquote>:
+      <p>Tell the whole story here. Each eligible post or response enters Earn automatically.</p>}
+    <form onSubmit={submit}>
+      <div className="idea-row">
+        <button type="button" aria-pressed={!article} onClick={()=>setArticle(false)}>Post</button>
+        <button type="button" aria-pressed={article} onClick={()=>setArticle(true)}>Article</button>
+        <span className={count>max?'warning':''}>{count} / {max.toLocaleString('en-US')}</span>
+      </div>
+      <label>Your contribution<textarea required rows={article?12:5} dir="auto" value={text} onChange={e=>setText(e.target.value)}
+        placeholder={tags.length?data.topics[tags[0]]?.[2]:'What future can you imagine?'} /></label>
+      <fieldset><legend>Choose 1–3 Memes</legend><div className="tag-picker">
+        {Object.entries(data.topics).map(([id,[name,topic]])=><button type="button" key={id} title={name}
+          aria-pressed={tags.includes(id)} disabled={tags.length===limits.tags&&!tags.includes(id)}
+          onClick={()=>choose(id)}>{topic}</button>)}</div>
+        <button className="link" type="button" onClick={suggest}>Suggest tags · local example</button>
+      </fieldset>
+      <details open={!!original?.media.length||!!source||!!video||!!credit}>
+        <summary>Images, video and sources</summary>
+        <label>Up to four images · Local previews only<input type="file" multiple disabled={uploading||busy}
+          accept="image/png,image/jpeg,image/webp" onChange={e=>{void upload(Array.from(e.target.files??[]));e.target.value='';}}/></label>
+        <p>Use fictional material you control. Metadata is stripped. No personal photos or sensitive information.</p>
+        <div className="idea-images">{media.map(({src},i)=><button type="button" key={i}
+          onClick={()=>setMedia(old=>old.filter((_,j)=>j!==i))}><img src={src} alt={'Attachment '+(i+1)}/>Remove</button>)}</div>
+        <label>Prerecorded YouTube video<input type="url" placeholder="https://youtu.be/…" value={video} onChange={e=>setVideo(e.target.value)}/></label>
+        <p>Streams and playlists are excluded. Unreviewed video stays hidden and never earns points.</p>
+        <label>Direct source<input type="url" placeholder="https://arxiv.org/abs/…" value={source} onChange={e=>setSource(e.target.value)}/></label>
+        <label>Source credit and third-party rights<textarea rows={2} maxLength={240} value={credit} onChange={e=>setCredit(e.target.value)}/></label>
+        <p>Use a direct post on X, Farcaster, Instagram or Bluesky, or an article on arXiv, NASA Science, MIT News, Nature or IEEE Spectrum.</p>
+      </details>
+      {!edit&&<details><summary>Also posted on · Optional</summary>
+        <label>Direct links to your own copies, one per line<textarea rows={2} value={copies} onChange={e=>setCopies(e.target.value)}/></label>
+        <p>These public links may identify your other accounts. You can change them later.</p></details>}
+      <label className="assent"><input type="checkbox" checked={cc0} onChange={e=>setCc0(e.target.checked)} required/>{data.notice}</label>
+      <p><a className="link" href={doc('/social/cc0/')}>How CC0 works ↗</a> · Public under {me.name}. Use prepared examples only.</p>
+      {message&&<p role="alert">{message}</p>}
+      <button className="action" disabled={busy||uploading||count>max||!cc0||!tags.length||!text.trim()}>
+        {uploading?'Adding images…':busy?'Checking…':edit?'Publish revision':parent?'Publish response':'Publish post'}</button>
+    </form>
+  </div>;
+}

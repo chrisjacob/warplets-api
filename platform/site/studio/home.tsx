@@ -1,3 +1,6 @@
+import {lazy,useEffect,useRef,useState} from 'react';
+import {Deferred} from './deferred';
+const Selections=lazy(()=>import('./social').then(m=>({default:m.Selections})));
 import {doc, featured, standard, useFeed} from './ecosystem';
 import {pathFor, type Release} from './release-data';
 import hero from './assets/warplet-exponential.webp';
@@ -16,10 +19,10 @@ const steps=[
   ['/memes','Hold','Follow the release. Once launched, claimed tokens can build your holder history.'],
   ['/cards','Collect','Find a Card you love. Minted, active Cards share in rewards across releases.'],
   ['/stake','Stake','Stake claimed tokens for a share of that meme’s staking pool. Withdraw any portion.'],
-  ['/earn','Create','Explore weekly rewards for original posts. X and Farcaster access still needs approval.'],
+  ['/social','Create','Publish an idea or respond to another creator. Eligible work enters Earn automatically.'],
 ];
 
-function Framework(){
+export function Framework(){
   const {capPercent,vestingDays,rewardMonths,allocation:a}=standard;
   return <section className="block standard" id="standard">
     <div><p className="kicker">Regular launch rules</p>
@@ -49,6 +52,7 @@ export function Home(){
         <h1>Make memecoins<br/><span>long-term</span><br/>again.</h1>
         <p className="lead">One original meme. One thousand collectible Cards. Our goal is a successful launch every month.</p>
         <div className="actions"><a className="action" href={pathFor(current)}>{actionFor(current)} <span aria-hidden="true">↗</span></a>
+          <a className="link" href="/social">Explore Social →</a>
           <a className="link" href="#participate">How it works ↓</a></div>
       </div>
     </section>
@@ -61,6 +65,7 @@ export function Home(){
           {planned&&!current.opensAt&&<p className="small">Dates pending. Presale hasn’t opened yet.</p>}</div>
         <a className="link" href={planned?'/eligibility':pathFor(current)}>{planned?'Check eligibility':actionFor(current)} →</a>
       </section>
+      <CommunitySection/>
       <Framework/>
       <section className="block cycle" id="participate">
         <p className="kicker">How it works</p><h2>Collect. Hold. <span>Create.</span></h2>
@@ -79,7 +84,7 @@ export function Home(){
       <section className="split block community">
         <div><p className="kicker">Community</p><h2>{highlight?'Winning work':'The first brief'}<span>.</span></h2>
           {highlight?<><p className="lead">“{highlight.excerpt}”</p><p>{highlight.author} · Week of {highlight.week}</p></>:
-          <><p className="lead">What would you 10X?</p><p>The founding theme is exponential progress. Tell the story of a leap you wish the world would take. Weekly entries are closed.</p></>}
+          <><p className="lead">What would you 10X?</p><p>The founding theme is exponential progress. Tell the story of a leap you wish the world would take. Publish once with a free profile.</p></>}
           <a href="/earn" className="link">{highlight?'View results':'Explore Earn or Burn'} →</a></div>
         <div className="ledger"><p className="kicker">Release record</p>
           {released.length?released.map(r=><a className="link" key={r.id} href={pathFor(r)}>${r.ticker} · {r.phase} →</a>):
@@ -91,4 +96,19 @@ export function Home(){
         <a className="action" href={pathFor(current)}>{actionFor(current)} ↗</a></section>
     </div>
   </>;
+}
+
+// Keep the first paint independent of the optional below-fold feed.
+function CommunitySection(){
+  const node=useRef<HTMLDivElement>(null);
+  const [visible,setVisible]=useState(false);
+  useEffect(()=>{
+    const observer=new IntersectionObserver(([entry])=>{
+      if(entry.isIntersecting){setVisible(true);observer.disconnect();}
+    });
+    observer.observe(node.current!);
+    return ()=>observer.disconnect();
+  },[]);
+  return <div ref={node} className="selection-slot">{visible?
+    <Deferred label="Community"><Selections/></Deferred>:<a className="link" href="/social">From the community →</a>}</div>;
 }
