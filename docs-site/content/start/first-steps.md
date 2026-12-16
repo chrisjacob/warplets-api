@@ -17,6 +17,10 @@ For either sign-in method, open **Social**, choose **New post** and select **Cre
 
 Select the **10X.meme** logo in the upper left to return to **Home**. On a phone, the other five destinations are in the bottom bar. With a profile, check your progress and next action. A connected dashboard separates spendable tokens, vested principal, Card rewards, Stake rewards and Earn awards. A missing balance means the app cannot verify it.
 
+## Choose your avatar
+
+Open **My profile** and select the pencil on your portrait. Choose one of 16 illustrations and select **Save avatar**. **Cancel** keeps the current portrait. Your saved avatar appears beside your name on your profile, posts and results. If the picker says the choice applies in this tab, only you see that change.
+
 ## Compare timelines
 
 If the footer shows **Demo**, choose **First launch**, **15 months** or **60 months**. The longer views use one release per month, starting with **10X Everything**. The first fifteen entries stay in the five-year view. The dates and example holdings change with the timeline. Your profile, posts and current Earn results stay separate. The choice stays in this tab.

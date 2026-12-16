@@ -2,6 +2,8 @@
 
 ## 16 December 2026
 
+You can [choose a portrait](/start/first-steps/) in **My profile**. The same avatar appears on posts and in creator rankings.
+
 Moving between sections now keeps the current screen visible until the next one is ready. Browser Back returns to the previous view. Read how to [return to an unfinished post](/social/publishing/) in the same tab.
 
 [Your first visit](/start/first-steps/) covers the current sign-in steps and the three footer choices. [Monthly releases](/memes/releases/) explains Gallery, List, character search and prompts. The longer timelines are illustrative. They add no official launches to [history](/resources/history/).
