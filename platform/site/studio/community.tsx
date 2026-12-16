@@ -41,8 +41,10 @@ export function useCommunity(){
   return state;
 }
 async function request(input:Record<string,unknown>,revisionKey?:string|null){
-  const plainRead=input.kind==='read'&&(page==='home'||page==='earn'&&!context.score);
-  const response=await fetch('/api/studio/community'+(plainRead?'/'+page:''),
+  // A preview header outside Social only needs the bounded Home summary.
+  const summary=area==='social'?null:page==='earn'?(context.score?null:'earn'):'home';
+  const plainRead=input.kind==='read'&&summary;
+  const response=await fetch('/api/studio/community'+(plainRead?'/'+summary:''),
     plainRead?{credentials:'same-origin'}:{method:'POST',credentials:'same-origin',
     headers:{'content-type':'application/json'},body:JSON.stringify({...input,context,revisionKey})});
   const json=await response.json();
@@ -50,6 +52,11 @@ async function request(input:Record<string,unknown>,revisionKey?:string|null){
   return json as Community;
 }
 export function CommunityProvider({children}:{children:ReactNode}){
+  // In the invited preview the mast and the current page share one read.
+  const inherited=useContext(CommunityContext);
+  return inherited?<>{children}</>:<CommunitySession>{children}</CommunitySession>;
+}
+function CommunitySession({children}:{children:ReactNode}){
   const [data,setData]=useState<Community|null>(null);
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);

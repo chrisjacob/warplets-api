@@ -4,6 +4,7 @@ import participation from '../../studio/participation-v3.json';
 import {destination, links} from './community-links';
 import {page, query, useCommunity, type Community, type Creator, type Member} from './community';
 import {doc} from './guide';
+import {demo} from './preview-mode';
 import './members.css';
 
 const day = 86_400_000;
@@ -15,12 +16,13 @@ type Challenge = NonNullable<Community['challenge']>;
 
 function Join() {
   const {data,send,busy} = useCommunity();
-  const [alias, name] = useState('');
+  const dashboard=demo&&page==='join'&&query.get('next')==='/';
+  const [alias, name] = useState(()=>dashboard?'Orbit'+crypto.randomUUID().slice(0,6):'');
   const [ageConfirmed, confirmAge] = useState(false);
   const [recovery, recover] = useState(false);
   const [challenge, show] = useState<Challenge | null>(null);
   const code = useRef<HTMLButtonElement>(null);
-  const next = destination(query.get('next') ?? (page === 'inbox' || page === 'profile' ? location.pathname+location.search+location.hash : null));
+  const next = dashboard?'/':destination(query.get('next') ?? (page === 'inbox' || page === 'profile' ? location.pathname+location.search+location.hash : null));
   useEffect(() => {
     if (challenge) code.current?.focus();
   }, [challenge]);
@@ -44,7 +46,7 @@ function Join() {
   }
   return <section className="member-join">
     <p className="kicker">Local simulation · Free profile</p>
-    <h1>{data.me ? 'Signed in' : 'Join or sign in'}<span>.</span></h1>
+    <h1>{data.me ? 'Signed in' : dashboard?'Demo sign-in':'Join or sign in'}<span>.</span></h1>
     {data.me ? <a className="action" href={next}>Continue as {data.me.name} →</a> : challenge ?
       <div className="member-code">
         <p>{challenge.message}</p>
@@ -56,22 +58,24 @@ function Join() {
         </div>
       </div> :
       <form onSubmit={begin}>
-        <p>Use Google or a 10X account with email. No wallet required.</p>
+        <p>{dashboard?'Try My 10X, Social and Earn with a fictional profile. Switch between the first launch and 15 months of sample holdings at any time.':'Use Google or a 10X account with email. No wallet required.'}</p>
         <label htmlFor="member-alias">Fictional alias</label>
         <input id="member-alias" value={alias} onChange={e => name(e.target.value)}
           pattern="[a-zA-Z][a-zA-Z0-9_\-]{2,19}" maxLength={20} required autoComplete="off" autoCapitalize="none"
           spellCheck={false} aria-describedby="alias-hint" placeholder="e.g. OrbitWriter"/>
-        <p className="small" id="alias-hint">Start with a letter. Use 3–20 letters, numbers, underscores or dashes.
-          Return with the same alias and method on this server.</p>
-        <p className="member-callout">Both methods are simulated. Anyone with the alias and method can access this demo profile.</p>
+        <p className="small" id="alias-hint">{dashboard?'Keep this alias or choose your own. Use it again to return to this profile.':
+          'Start with a letter. Use 3–20 letters, numbers, underscores or dashes. Return with the same alias and method on this server.'}</p>
+        <p className="member-callout">{dashboard?'No email or wallet needed. Anyone with this alias can use the same demo profile.':'Both methods are simulated. Anyone with the alias and method can access this demo profile.'}</p>
         <label className="member-check"><input type="checkbox" required checked={ageConfirmed}
           onChange={e => confirmAge(e.target.checked)}/>I am at least {participation.access.minimumAge} years old.</label>
+        {dashboard?<button className="action" type="submit" value="email" disabled={busy||!ageConfirmed}>Continue to demo</button>:<>
         <button className="action" type="submit" value="google" disabled={busy||!ageConfirmed}>Continue with Google</button>
         <button className="option" type="submit" value="email" disabled={busy||!ageConfirmed}>Continue with email</button>
         <label className="member-check"><input type="checkbox" checked={recovery} onChange={e => recover(e.target.checked)}/>
           Recover an existing profile and sign out other sessions</label>
         {recovery && <p>Recovery ends other sessions and cancels previously issued demo codes.
           Verify your wallet again before claiming. Recovery cannot restore keys or change a payment destination.</p>}
+        </>}
         <p className="small">One earning profile per person. Worldwide participation is planned, subject to local review. Your alias and posts are public.
           {' '}<a href={doc('/safety/privacy/')}>Privacy guide ↗</a></p>
       </form>}

@@ -1,0 +1,17 @@
+html:has(.demo-timeline){scroll-padding-top:60px}
+.demo-timeline{position:sticky;top:0;z-index:10;background:var(--black);border-bottom:1px solid var(--line)}
+.demo-timeline .wrap,.demo-timeline strong,.demo-timeline [role=group]{display:flex;align-items:center}
+.demo-timeline .wrap{justify-content:space-between;gap:6px;min-height:56px;flex-wrap:wrap}
+.demo-timeline strong{color:var(--green);font-size:11px;text-transform:uppercase;letter-spacing:.13em;gap:7px}
+.demo-timeline strong:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.demo-timeline [role=group]{border:1px solid var(--line);padding:2px;border-radius:30px}
+.demo-timeline button{min-height:40px;border-radius:24px;padding:0 16px;font-size:13px;font-weight:700}
+.demo-timeline [aria-pressed=true]{color:var(--black);background:var(--green)}
+.demo-timeline button:focus-visible{outline-offset:1px}
+.demo-timeline [role=alert]{margin:auto;padding:4px;font-size:14px}
+.account-heading .kicker a{overflow-wrap:anywhere}
+.member-join .action+.small{margin-top:16px}
+@media(max-width:380px){
+  .demo-timeline .wrap{width:94%}
+  .demo-timeline button{font-size:12px;padding:0 11px}
+}

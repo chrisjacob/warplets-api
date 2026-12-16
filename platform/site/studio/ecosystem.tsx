@@ -64,6 +64,18 @@ type Account={state:State;wallet:string|null;data:Portfolio|null;access:Snapshot
 const Private=createContext<Account>({state:'disconnected',wallet:null,data:null,access:null,retry:()=>{}});
 export const usePortfolio=()=>useContext(Private);
 
+// A fictional member before the first release has no issued assets or rank.
+// This context supplies display data only. It cannot create a wallet session.
+export function FoundingSample({children}:{children:ReactNode}){
+  const [sample]=useState<Account>(()=>{
+    const balances:Portfolio={positions:[],cards:[],highestLevel:0,
+      submission:{available:false,eligibleTickers:[],status:'No release yet',score:null,rank:null}};
+    return {wallet:'Sample collector',state:'ready',data:balances,retry:()=>{},
+      access:{simulation:true,asOf:Date.now(),eligible:null,rank:null,balances}};
+  });
+  return <Private.Provider value={sample}>{children}</Private.Provider>;
+}
+
 // The scenario never mounts the identity, eligibility or portfolio readers.
 export function PreviewProvider({feed,balances,children}:{feed:Feed;balances:Portfolio;children:ReactNode}){
   if(!feed.simulation||!feed.months||!validPortfolio(balances))throw Error('Invalid sample wallet');

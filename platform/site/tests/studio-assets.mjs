@@ -79,6 +79,8 @@ test('Studio build excludes environment values, private modules, optional SDKs a
   });
   assert.ok(result.output.filter(item=>item.type==='chunk').every(item=>!item.code.includes(marker)));
   const chunks=result.output.filter(item=>item.type==='chunk');
+  assert.ok(!chunks.some(item=>/app-local\.10x\.meme|studio:demo-months|Demo sign-in|invited-preview/.test(item.code)),
+    'An ordinary build must exclude the invited preview');
   const providers=chunks.filter(item=>item.code.includes('wallet-standard:app-ready'));
   assert.equal(providers.length,1);
   assert.equal(providers[0].isDynamicEntry,true);

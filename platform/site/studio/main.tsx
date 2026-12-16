@@ -6,7 +6,8 @@ import {Deferred} from './deferred';
 import {doc, featured, FeedProvider, PortfolioProvider, useFeed} from './ecosystem';
 import {LaunchBanner} from './release-data';
 import {Home} from './home';
-import {mode,PreviewButton} from './preview-mode';
+import {demo,mode,PreviewButton,DemoTimeline} from './preview-mode';
+import {links as communityLinks} from './community-links';
 import './studio.css';
 import './ecosystem.css';
 
@@ -35,6 +36,7 @@ const Earn=route(async()=>(await import('./earn-page')).Earn);
 const Dashboard=lazy(()=>import('./dashboard').then(m=>({default:m.Dashboard})));
 const Months=lazy(()=>import('./months'));
 const MonthHome=lazy(()=>import('./month-home'));
+const InvitedPreview=demo?lazy(()=>import('./invited-preview')):null;
 
 const links=[
   ['/','Home','M3 10 12 3l9 7v11h-6v-7H9v7H3Z'],
@@ -51,12 +53,12 @@ const page=links.find(([url])=>url===section)?.[1]??'Eligibility';
 document.title=(slug?'$'+slug.toUpperCase()+' · ':'')+page+' · 10X.meme';
 
 function Logo(){return <a className="logo" aria-label="10X.meme home" href="/">10X<span>.</span>meme</a>;}
-function App(){
+function App({alias}:{alias?:string}){
   const [canRank,setCanRank]=useState(false);
   const [session,setSession]=useState<Session|null>(null);
   const wallet=session?.wallet??null;
   const {releases,months,collector}=useFeed();
-  const marketing=section==='/'&&!wallet&&!collector;
+  const marketing=section==='/'&&!wallet&&!collector&&!alias;
   // Discovery, the address checker and the standard upcoming release
   // have no portfolio surface. Keep the header session for sign-out.
   const detail=slug&&releases.find(r=>r.id===slug);
@@ -64,10 +66,10 @@ function App(){
     (detail&&(detail.phase!=='upcoming'||detail.deviations)));
   const content=<main id="main" tabIndex={-1} className={marketing?'':'wrap inner'}>
     <Deferred label={page}>
-      {marketing?(months?<MonthHome/>:<Home/>):section==='/'?<Dashboard/>:
+      {marketing?(months?<MonthHome/>:<Home/>):section==='/'?<Dashboard alias={alias}/>:
         section==='/social'?<Social/>:section==='/memes'?<Memes releases={releases} slug={slug}/>:
         section==='/cards'?<Cards/>:section==='/stake'?<Stake/>:section==='/earn'?<Earn/>:
-        months?<section><p className="kicker">Sample access</p><h1>Eligibility<span>.</span></h1>
+        months||demo?<section><p className="kicker">Sample access</p><h1>Eligibility<span>.</span></h1>
           <p>No presale is open in this scenario. Address checks are off while viewing sample launches.</p>
           <a className="link" href="/memes">Explore releases →</a></section>:
         <><EligibilityPage wallet={wallet} setCanRank={setCanRank}/>
@@ -77,7 +79,7 @@ function App(){
   </main>;
   return <>
     <a className="skip" href="#main">Skip to content</a>
-    {months&&<aside className="months-bar" aria-label="Local preview"><div className="wrap">
+    {demo?<DemoTimeline/>:months&&<aside className="months-bar" aria-label="Local preview"><div className="wrap">
       <span>15 months · {collector?'Sample wallet':'Simulated launches'}</span><PreviewButton position="bar"/></div></aside>}
     <header><div className="wrap mast"><Logo/>
       <nav aria-label="Main">{links.map(([url,label,icon])=><a key={url} href={url} aria-current={url===section?'page':undefined}>
@@ -85,10 +87,11 @@ function App(){
       <a className="mobile-home" href="/" aria-current={section==='/'?'page':undefined}>Home</a>
       <a className="manual" aria-label="Documentation" href={doc('/')}>
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span>Docs</span></a>
-      {months?<PreviewButton position="wallet"/>:<Wallet wallet={wallet} setWallet={setSession} canRank={canRank}/>}
+      {demo?<a className="wallet" href={alias?communityLinks.profile:communityLinks.join('/')}>{alias?'My profile':'Demo sign-in'}</a>:
+        months?<PreviewButton position="wallet"/>:<Wallet wallet={wallet} setWallet={setSession} canRank={canRank}/>}
     </div></header>
     <LaunchBanner release={featured(releases)}/>
-    {months?content:<PortfolioProvider key={session?.revision??'public'} session={personal?session:null}>{content}</PortfolioProvider>}
+    {months||demo?content:<PortfolioProvider key={session?.revision??'public'} session={personal?session:null}>{content}</PortfolioProvider>}
     <footer className="wrap"><Logo/><div className="local-tools"><p>Local preview · No live sales, trades or claims.</p>
       <PreviewButton position="footer"/></div>
       <div className="utility">
@@ -100,6 +103,8 @@ function App(){
     </footer>
   </>;
 }
-createRoot(document.getElementById('studio')!).render(mode?
+createRoot(document.getElementById('studio')!).render(InvitedPreview?
+  <Deferred label="Demo"><InvitedPreview>{alias=>mode?
+    <Months collector><App alias={alias}/></Months>:<App alias={alias}/>}</InvitedPreview></Deferred>:mode?
   <Deferred label="15-month preview"><Months collector={mode==='collector'}><App/></Months></Deferred>:
   <FeedProvider><App/></FeedProvider>);

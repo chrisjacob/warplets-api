@@ -1,0 +1,139 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {once} from 'node:events';
+import {fileURLToPath} from 'node:url';
+import {chromium} from 'playwright-core';
+import {build} from 'vite';
+import {createStudio} from '../../studio/server.mjs';
+
+const origin='https://app-local.10x.meme';
+
+// Resolve the entire example locally. No network connection to the invitation host.
+test('invited demo keeps one profile across timelines and never connects a wallet',async t=>{
+  const site=fileURLToPath(new URL('../studio/',import.meta.url));
+  const configFile=fileURLToPath(new URL('../vite.studio.config.ts',import.meta.url));
+  const result=await build({root:site,configFile,mode:'studio-preview',logLevel:'silent',build:{write:false}});
+  const files=new Map(result.output.map(o=>['/'+o.fileName,o.type==='chunk'?o.code:o.source]));
+  const server=createStudio({accessFile:null});
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>server.close());
+  const loopback='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch(process.env.BROWSER_EXE?
+    {executablePath:process.env.BROWSER_EXE,headless:true}:{channel:'chrome',headless:true});
+  t.after(()=>browser.close());
+  const errors=[];
+  const types={css:'text/css',js:'text/javascript',ttf:'font/ttf',webp:'image/webp',svg:'image/svg+xml',html:'text/html'};
+  async function device(width,host){
+    const page=await browser.newPage({viewport:{width,height:844},serviceWorkers:'block',reducedMotion:'reduce'});
+    page.setDefaultTimeout(6500);
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.route('**/*',async route=>{
+      const r=route.request();
+      const u=new URL(r.url());
+      const path=u.pathname;
+      if(u.origin!==host||path.includes('wallet-adapters')){errors.push(path);return route.abort();}
+      if(path.startsWith('/api/')){
+        if(host!==origin&&path==='/api/v1/me')return route.fulfill({status:401,json:{}});
+        if(!/^\/api\/studio\/(community(?:\/(?:home|earn))?|ecosystem|example|history|launches)$/.test(path)){
+          errors.push(path);return route.abort();
+        }
+        const method=r.method();
+        const headers=method==='POST'?{origin:loopback,'content-type':'application/json'}:{};
+        const response=await route.fetch({url:loopback+path,headers});
+        return route.fulfill({response});
+      }
+      const key=path.startsWith('/assets/')?path:'/index.html';
+      const body=files.get(key);
+      if(!body){errors.push(key);return route.abort();}
+      return route.fulfill({contentType:types[key.split('.').at(-1)],body:Buffer.from(body)});
+    });
+    return page;
+  }
+  const other=await device(390,'https://studio.invalid');
+  await other.addInitScript(()=>sessionStorage.setItem('studio:demo-months:v1','collector'));
+  await other.goto('https://studio.invalid/?months=15');
+  await other.locator('.hero').waitFor();
+  assert.equal(await other.locator('.demo-timeline,.sample-holding').count(),0);
+  for(const width of [320,390,1366]){
+    const page=await device(width,origin);
+    await page.goto(origin);
+    await exercise(page,origin);
+    await page.close();
+  }
+  assert.deepEqual(errors,[]);
+});
+
+async function exercise(page,origin) {
+  const button=name=>page.getByRole('button',{name,exact:true});
+  const header=page.locator('header');
+  const login=header.getByRole('link',{name:'Demo sign-in'});
+  const profile=header.getByRole('link',{name:'My profile'});
+  const holding=page.locator('.sample-holding');
+  const width=async()=>{
+    await page.evaluate(()=>document.fonts.ready);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),page.viewportSize().width,page.url());
+  };
+  await login.waitFor();
+  await width();
+  await login.click();
+  const alias=await page.getByLabel('Fictional alias').inputValue();
+  assert.match(alias,/^Orbit[a-f0-9]{6}$/);
+  const age=page.getByLabel('I am at least 18 years old.');
+  assert.equal(await age.isChecked(),false);
+  assert.equal(await button('Continue to demo').isDisabled(),true);
+  await width();
+  await age.check();
+  await button('Continue to demo').click();
+  await button('Confirm demo code').click();
+  const dashboard=page.getByRole('heading',{name:/My 10X/});
+  const empty=page.getByText('No token positions or claims in this snapshot.');
+  await dashboard.waitFor();
+  await empty.waitFor();
+  await page.getByText('Welcome back, '+alias,{exact:false}).waitFor();
+  await width();
+  await button('15 months').click();
+  await holding.first().waitFor();
+  assert.equal(await holding.count(),15);
+  assert.equal(await button('15 months').getAttribute('aria-pressed'),'true');
+  await page.getByText('Welcome back, '+alias,{exact:false}).waitFor();
+  await width();
+  for(const [path,selector,count] of [['/memes','.month-row',15],['/cards#mine','.edition-tile',17],
+      ['/stake#my-stakes','.pool-record',6],['/earn','.earn-results',1]]){
+    await page.goto(origin+path);
+    await page.locator(selector).first().waitFor();
+    assert.equal(await page.locator(selector).count(),count,path);
+    await profile.waitFor();
+    await width();
+    if(path==='/cards#mine'){
+      await button('First launch').click();
+      await page.locator('button[aria-pressed="true"]').filter({hasText:'First launch'}).waitFor();
+      assert.equal(await page.locator(selector).count(),0);
+      await button('15 months').click();
+      await page.locator(selector).first().waitFor();
+    }
+  }
+  await page.goto(origin+'/social');
+  await page.getByRole('link',{name:alias,exact:true}).first().waitFor();
+  await page.goto(origin+'/social/compose');
+  const editor=page.locator('textarea').first();
+  await editor.fill('Keep this draft');
+  await button('First launch').click();
+  assert.equal(await editor.inputValue(),'Keep this draft');
+  await page.goto(origin);
+  await empty.waitFor();
+  await profile.click();
+  await page.getByRole('heading',{name:new RegExp(alias,'i')}).waitFor();
+  await button('Sign out').click();
+  await login.waitFor();
+  await page.goto(origin);
+  await page.locator('.hero').waitFor();
+  await button('15 months').click();
+  await holding.first().waitFor();
+  assert.equal(await holding.count(),15);
+  await page.goto(origin+'/memes/nova');
+  await page.locator('.month-detail').waitFor();
+  await button('First launch').click();
+  await page.waitForURL(origin+'/memes');
+  assert.equal(await button('First launch').getAttribute('aria-pressed'),'true');
+}
