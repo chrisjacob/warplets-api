@@ -1,5 +1,11 @@
 # Studio campaign art
 
+## Future characters · 16 December 2026
+
+The 60 entries in [memes.json](../../../studio/community/memes.json) use original illustrations from ten AI-generated, three-by-two comic sheets. Each character gets a 500-pixel square WebP and a 112-pixel list thumbnail under `memes/`, named by the lowercase ticker. The larger images keep the same crop as the thumbnails. The small versions keep dense release and pool lists lightweight.
+
+These are creative candidates for the selectable histories. Keep the official marks separate. The intended reuse policy for approved character art is CC0 to the extent 10X controls the rights. Review identity, rights and ticker conflicts before publishing any release. Nothing in this set assigns on-chain Card metadata or reserves a name.
+
 ## Outrun the drone · 16 December 2026
 
 `outrun.webp` is original AI-generated campaign art for the Robotics prompt. It is a 1536 × 1024 WebP export. The downloadable art and prompt are offered under CC0 to the extent 10X controls the rights. No brand marks, third-party endorsement or athlete identity are included.
