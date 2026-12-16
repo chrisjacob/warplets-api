@@ -66,7 +66,8 @@ function Join() {
         <button className="option" type="submit" value="google" disabled={busy}>Continue with Google</button>
         <label className="member-check"><input type="checkbox" checked={recovery} onChange={e => recover(e.target.checked)}/>
           Recover an existing profile and sign out other sessions</label>
-        {recovery && <p>Recovery requires fresh wallet proof before claiming. It cannot recover keys or change a payment destination.</p>}
+        {recovery && <p>Recovery ends other sessions and cancels previously issued demo codes.
+          Verify your wallet again before claiming. Recovery cannot restore keys or change a payment destination.</p>}
         <p className="small">One earning profile per person. Your alias and posts are public.
           {' '}<a href={doc('/safety/privacy/')}>Privacy guide ↗</a></p>
       </form>}
@@ -305,8 +306,11 @@ function CloseProfile({me}: {me: Member}) {
   return <details id="close-profile" className="member-section">
     <summary>Close local profile</summary>
     <p className="member-callout">Closing hides your posts, removes your profile and ends access to this simulation.
-      It cannot revoke an earlier CC0 dedication. Local history, rights evidence and settlement records remain.
+      It cannot revoke an earlier CC0 dedication. Local history, moderation reports, rights evidence and settlement records remain.
       This action cannot be undone.</p>
+    <p><a className="link" href="/earn#claims">Check claims in Earn</a> before closing.
+      For a pending claim, choose <strong>Reconcile batch</strong> first.
+      A new profile using the same alias cannot access these awards.</p>
     <label>Enter {me.name} to confirm closure
       <input autoComplete="off" autoCapitalize="none" value={alias} onChange={e => setAlias(e.target.value)}/>
     </label>

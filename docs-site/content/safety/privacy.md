@@ -16,4 +16,10 @@ A [verified wallet](/start/wallet/) publicly links your profile to an explorer a
 
 Deletion can remove work from view but cannot withdraw a valid [CC0 dedication](/social/cc0/). Settlement evidence may need to remain. The preview uses samples. Do not enter personal, contact or account recovery details.
 
+## Recovering or closing a preview profile
+
+Recovery signs out your other sessions. Start again with a new demo code and verify your sample wallet again before claiming. Anyone who knows the fictional alias and method can use this simulation.
+
+Before closing, [check your claims](/earn/claims/). Choose **Reconcile batch** for any pending result. Closing removes your public profile and hides its posts. The preview retains local history, moderation reports, rights records and settlement evidence. Registering the same alias again creates a separate profile with no access to the earlier awards.
+
 Wait for the applicable privacy notice before providing information for any live service.

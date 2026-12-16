@@ -5,7 +5,14 @@ import {weekStart,WEEK} from './earn.mjs';
 import {defaults,notify} from './notices.mjs';
 
 export const fixtureWallets=['Aurora','Comet','Eclipse'];
-export const identity=(db,id)=>db.prepare('SELECT * FROM people WHERE id=? AND deleted=0').get(id);
+// Keep recovery generations private and separate from the timestamp used by
+// claim proofs. Old stores need no rewrite. The first recovery adds one indexed
+// evidence row, including when two processes recover at the same millisecond.
+const privateAccount=`SELECT p.*, CASE WHEN p.recovered IS NOT NULL THEN
+  (SELECT value FROM evidence WHERE key='recovery:'||p.id) END AS recoveryStamp
+  FROM people p WHERE p.deleted=0`;
+export const identity=(db,id)=>db.prepare(privateAccount+' AND p.id=?').get(id);
+const byName=(db,name)=>db.prepare(privateAccount+' AND p.name=?').get(name);
 export function account(db,name,provider,now,id=randomUUID()){
   const stats=initial(now);
   db.prepare('INSERT INTO people(id,name,provider,stats,settings) VALUES(?,?,?,?,?)')
@@ -17,10 +24,10 @@ export function counter(db,now,metric,segment='all'){
     .run(start(now),metric,segment);
 }
 // All challenges are fixtures. A separate cookie never creates a wallet session.
-export function challenges(){
+export function challenges(store){
   const pending=new Map();
   return {
-    ask(person,b,now){
+    ask(person,b,now,sessionKey){
       insist(pending.size<500||[...pending.values()].some(v=>v.until<=now),'Verification is busy. Please retry later.');
       if(pending.size>=500)for(const [id,p] of pending)if(p.until<=now)pending.delete(id);
       const wallet=b.kind==='challengeWallet';
@@ -35,14 +42,26 @@ export function challenges(){
       const message=wallet?'10X local preview · Associate sample '+name+' with '+person.name+
         ' publicly. No transaction or transfer. Challenge '+id:'Simulated '+b.provider+' verification for '+name;
       const data={id,pin,until,message};
-      pending.set(id,{...data,person:person?.id,name,wallet,provider:b.provider,recovery:b.recovery===true});
+      // Pin both an existing profile and the absence of one. A code issued
+      // before closure or registration cannot follow an alias to a new owner.
+      const target=wallet?person:store&&byName(store,name);
+      pending.set(id,{...data,issued:now,person:person?.id,name,wallet,provider:b.provider,recovery:b.recovery===true,
+        target:target?.id,recovered:target?.recovered,stamp:target?.recoveryStamp,
+        sessionKey:wallet?sessionKey:undefined,linked:person?.linked});
       return data;
     },
-    verify(db,person,b,now){
+    verify(db,person,b,now,sessionKey){
       const proof=pending.get(b.challenge);
       pending.delete(b.challenge);
-      insist(proof&&proof.until>now&&proof.pin===b.pin&&proof.person===person?.id,'Expired or invalid proof. Start again.');
+      insist(proof&&proof.issued<=now&&proof.until>now&&proof.pin===b.pin&&proof.person===person?.id,
+        'Expired or invalid proof. Start again.');
+      const existing=proof.wallet?identity(db,person.id):byName(db,proof.name);
+      insist(proof.target===existing?.id&&proof.recovered===existing?.recovered&&proof.stamp===existing?.recoveryStamp,
+        'The profile changed. Start a new proof.');
       if(proof.wallet){
+        insist(proof.sessionKey===sessionKey&&proof.linked===existing.linked,
+          'The profile changed. Start a new wallet proof.');
+        person=existing;
         insist(b.approved===true,'Review the public association.');
         const next=proof.name;
         const stats=JSON.parse(person.stats);
@@ -57,16 +76,19 @@ export function challenges(){
         notify(db,person.id,'security','/social/profile','Sample wallet verified. Check your public details.',now,proof.id);
         return {id:person.id,created:false};
       }
-      const existing=db.prepare('SELECT * FROM people WHERE name=?').get(proof.name);
       insist(!proof.recovery||existing,'Recovery requires an existing profile.');
       insist(!existing||(!existing.deleted&&existing.provider===proof.provider),'Use the original sign-in method or choose another alias.');
       const id=existing?.id??account(db,proof.name,proof.provider,now);
       if(existing&&proof.recovery){
+        // Never let a clock rollback make an older wallet proof look newer.
+        insist(now>=(existing.linked??0)&&now>=(existing.recovered??0),'Check the local clock and restart recovery.');
         db.prepare('UPDATE people SET recovered=? WHERE id=?').run(now,id);
+        db.prepare('INSERT INTO evidence VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value')
+          .run('recovery:'+id,randomUUID());
         notify(db,id,'security','/social/profile','Account recovered. Verify wallet control again before claiming.',now,proof.id);
       }
       counter(db,now,existing?'login':'registration');
-      return {id,created:!existing};
+      return {id,created:!existing,recovered:proof.recovery};
     }
   };
 }

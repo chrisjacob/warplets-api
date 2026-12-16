@@ -6,6 +6,7 @@ import {DAY,insist,Refusal,notice,digest} from './rules.mjs';
 import {identity,counter,challenges,fixtureWallets} from './identity.mjs';
 import {postById,publish,remove,interact,blocked,moderate,mine,copyLinks} from './publish.mjs';
 import {handlePrize} from './prizes.mjs';
+import {auditLedger} from './claims.mjs';
 import {pixelsToPNG} from './media.mjs';
 import {preferences} from './notices.mjs';
 import {readCommunity} from './feed.mjs';
@@ -119,10 +120,18 @@ function action(db,who,b,now,controls,session){
       handlePrize(db,who,b,now,session);break;
     case 'deleteAccount':{
       insist(b.confirm===who.name,'Confirm your alias to close the profile.');
-      // The local history and CC0 receipts are retained, but publication and sessions are withdrawn.
-      const rows=db.prepare('SELECT id FROM posts WHERE person=? AND removed=0 LIMIT 50').all(id);
-      for(const row of rows)remove(db,id,row.id,now);
-      if(rows.length===50)return {more:true};
+      const record=db.prepare('SELECT ledger FROM history WHERE person=?').get(id);
+      if(record){
+        const ledger=JSON.parse(record.ledger);
+        auditLedger(ledger);
+        insist(!ledger.attempts.some(a=>a.creatorId===id&&a.status==='pending'),
+          'A claim is pending. Open Earn, go to Claims and choose Reconcile batch before closing this profile.');
+      }
+      // Keep the private history and CC0 receipts. Withdraw at most 50 posts
+      // at once and require a continuation only when another row exists.
+      const rows=db.prepare('SELECT id FROM posts WHERE person=? AND removed=0 LIMIT 51').all(id);
+      for(const row of rows.slice(0,50))remove(db,id,row.id,now);
+      if(rows.length>50)return {more:true};
       db.prepare("UPDATE people SET deleted=1,name=?,wallet=NULL,provider='closed' WHERE id=?").run('closed-'+id,id);
       db.prepare('DELETE FROM relations WHERE person=?').run(id);
       db.prepare('DELETE FROM inbox WHERE person=?').run(id);
@@ -141,12 +150,12 @@ export function community(file=':memory:',now=Date.now,controls={}){
   const db=new DatabaseSync(file);
   db.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'));
   transaction(db,()=>populate(db,now()));
-  const sessions=new Map(),proofs=challenges();
+  const sessions=new Map(),proofs=challenges(db);
   function handle(token,b,t=now()){
     const run=()=>{
       const session=sessions.get(token);
       const account=session&&session.until>t?identity(db,session.id):null;
-      const who=account&&account.recovered===session.recovered?account:null;
+      const who=account&&account.recovered===session.recovered&&account.recoveryStamp===session.stamp?account:null;
       // Invalidate cached drafts and quotes even on a read. A different
       // local process may have recovered or closed this profile.
       if(session&&!who)sessions.delete(token);
@@ -156,15 +165,15 @@ export function community(file=':memory:',now=Date.now,controls={}){
       if(b.kind!=='read'){
         insist((b.revisionKey??null)===(who?session.key:null),'The profile changed. Reload before continuing.');
         if(['challenge','challengeWallet'].includes(b.kind)){
-          output={challenge:proofs.ask(who,b,t)};
+          output={challenge:proofs.ask(who,b,t,who?session.key:undefined)};
         }else if(b.kind==='verify'){
-          const {id,created}=proofs.verify(db,who,b,t);
+          const {id,created,recovered}=proofs.verify(db,who,b,t,who?session.key:undefined);
           if(!who){
-            for(const [key,old] of sessions)if(old.until<=t)sessions.delete(key);
+            for(const [key,old] of sessions)if(old.until<=t||(recovered&&old.id===id))sessions.delete(key);
             insist(sessions.size<512,'Local sessions full. Sign out of unused sessions.');
             actor=identity(db,id);
-            if(actor.recovered===t)for(const [key,old] of sessions)if(old.id===id)sessions.delete(key);
-            next=randomUUID();sessions.set(next,{id,key:randomUUID(),until:t+DAY,recovered:actor.recovered});
+            next=randomUUID();
+            sessions.set(next,{id,key:randomUUID(),until:t+DAY,recovered:actor.recovered,stamp:actor.recoveryStamp});
             if(typeof b.referred==='string'&&created&&postById(db,b.referred)){
               const result=db.prepare('UPDATE attribution SET joins=joins+1 WHERE post=? AND visits>joins').run(b.referred);
               if(result.changes)counter(db,t,'referredJoin');
@@ -182,7 +191,10 @@ export function community(file=':memory:',now=Date.now,controls={}){
           insist(who,'Create a free profile to continue.');
           output=action(db,who,b,t,controls,session);
           actor=identity(db,who.id);
-          if(!actor){sessions.delete(token);next='';}
+          if(!actor){
+            for(const [key,old] of sessions)if(old.id===who.id)sessions.delete(key);
+            next='';
+          }
         }
       }
       if(['view','share','referredVisit','pixels','textPart'].includes(b.kind))

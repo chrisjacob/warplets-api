@@ -172,6 +172,14 @@ test('T02, T11, T16, T17 · one native article, a public sample wallet and recov
   await review.getByText('Test an interruption').click();
   await button(review,'Leave pending').click();
   await button(page,'Reconcile batch').waitFor();
+  await page.goto(origin + '/social/profile#close-profile');
+  const close = page.locator('#close-profile');
+  await close.locator('input').fill('BlueSkies');
+  await button(close,'Close profile permanently').click();
+  await page.getByRole('alert').filter({hasText:/claim is pending/i}).waitFor();
+  await fit(page);
+  await close.getByRole('link',{name:'Check claims in Earn'}).click();
+  await button(page,'Reconcile batch').waitFor();
   await page.reload();
   await button(page,'Reconcile batch').click();
   await button(page,'Reconcile batch').waitFor({state:'detached'});
@@ -201,4 +209,31 @@ test('T02, T11, T16, T17 · one native article, a public sample wallet and recov
   await page.reload();
   await page.getByText('Sign in to see awards',{exact:false}).waitFor();
   assert.equal(await page.locator('.earn-lines').count(),0);
+});
+
+test('T02, T17 · an unused demo code cannot reopen a recovered profile', async t => {
+  const {device,origin} = await lab(t);
+  const create = await device();
+  const join = origin + '/social/join?next=%2Fearn%23claims';
+  await create.goto(join);
+  await signIn(create,'CloudYard');
+  await button(create,'Load sample awards').click();
+  await create.locator('.earn-lines input').first().waitFor();
+
+  const stale = await device();
+  await stale.goto(join);
+  await stale.getByLabel('Fictional alias').fill('CloudYard');
+  await button(stale,'Continue with email').click();
+  await button(stale,'Confirm demo code').waitFor();
+  const recovery = await device();
+  await recovery.goto(join);
+  await signIn(recovery,'CloudYard','email',true);
+  await recovery.locator('.earn-lines input').first().waitFor();
+
+  await button(stale,'Confirm demo code').click();
+  await stale.getByRole('alert').waitFor();
+  await stale.locator('#member-alias').waitFor();
+  await stale.goto(origin + '/earn#claims');
+  await stale.getByText('Sign in to see awards',{exact:false}).waitFor();
+  assert.equal(await stale.locator('.earn-lines').count(),0);
 });

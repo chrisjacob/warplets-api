@@ -18,4 +18,6 @@ If a verified platform-wide outage makes an affected claim impossible, the deadl
 
 Check which batches are confirmed, pending, failed or still unclaimed. A confirmed batch stays paid. A rejected or failed batch leaves its awards unconsumed, though a network fee may apply to a failed transaction. Reconcile a pending result before retrying. Review any new quote.
 
+In the preview, choose **Reconcile batch** for each pending claim before closing your profile. Check your other awards too. A new profile with the same alias cannot retrieve them. See [profile recovery and closure](/safety/privacy/).
+
 Recovering a profile does not recover wallet keys or redirect an authorised payment. Never sign from a [notification](/social/notifications/).
