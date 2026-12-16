@@ -2,6 +2,10 @@
 
 ## 16 December 2026
 
+[Your first visit](/start/first-steps/) covers the current sign-in steps and the three footer choices. [Monthly releases](/memes/releases/) explains Gallery, List, character search and prompts. The longer timelines are illustrative. They add no official launches to [history](/resources/history/).
+
+[Commitments and refunds](/memes/commitments/) now distinguishes a confirmed ineligible wallet from missing evidence at the cutoff. It also explains both rounding steps.
+
 **Social** and **Earn** now have separate guides. [Publish once](/social/publishing/) with a free profile, follow responses and find your weekly result without a staking requirement. Read about [CC0](/social/cc0/), [Trust and streaks](/social/streaks/), [discovery](/social/discovery/) and [moderation](/social/moderation/).
 
 The current plan ranks creators by [raw score](/earn/scoring/). Cards multiply winning points for individual posts. Each [award](/earn/claims/) has its own deadline. Earlier competition settings remain in the historical archive.

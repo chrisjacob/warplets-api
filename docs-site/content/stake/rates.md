@@ -8,7 +8,7 @@ Estimated annual percentage rate extends the current reward pace over 365 days w
 
 The **estimated rate to end** divides remaining staking rewards by total stake at the snapshot. It assumes an unchanged pool through the actual end date. Neither rate predicts future deposits or withdrawals.
 
-When a snapshot goes stale, the preview hides estimated rates. Reload the page to check for current data.
+When a snapshot goes stale, 10X hides estimated rates. Reloading reads the latest available snapshot. It does not collect fresh data. Check the observation time before comparing rates.
 
 ## APY
 

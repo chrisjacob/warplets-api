@@ -4,7 +4,7 @@ Playful fiction, satire and AI-assisted work are welcome. If an image could look
 
 ## What happens before publication?
 
-The plan screens obvious spam and duplicates first. AI checks submissions and edits before publication. The local preview simulates review. Live assessment is unavailable.
+The plan screens obvious spam and duplicates first. AI checks submissions and edits before publication. Review is currently simulated. Live assessment is unavailable.
 
 | Result | What to do |
 | --- | --- |
@@ -13,7 +13,7 @@ The plan screens obvious spam and duplicates first. AI checks submissions and ed
 | Held | Keep the submission and check for a decision |
 | Blocked | Review the reason before taking further action |
 
-In the local preview, open **My profile** and expand **Submissions and reports**. Choose **Request a factual review** on a blocked or returned submission to place it on hold. An item already on hold is waiting for review. A request never publishes the post. The preview has no staffed support queue.
+Open **My profile** and expand **Submissions and reports**. Choose **Request a factual review** on a blocked or returned submission to place it on hold. An item already on hold is waiting for review. A request never publishes the post. The preview has no staffed support queue.
 
 A busy queue can delay publication or scoring. Keep a copy and check the existing submission before trying again. Approval alone does not guarantee a score or an award.
 

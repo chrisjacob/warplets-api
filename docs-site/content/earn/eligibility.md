@@ -1,6 +1,6 @@
 # Earn eligibility
 
-Use one earning profile per person. You can compete with a pseudonym, without a wallet, a Card, a stake or a linked social account. A verified wallet is required to [claim an award](/earn/claims/).
+Check the [age and regional requirements](/safety/terms/) first. Use one earning profile per person. You can compete with a pseudonym, without a wallet, a Card, a stake or a linked social account. A verified wallet is required to [claim an award](/earn/claims/).
 
 ## Which posts count?
 

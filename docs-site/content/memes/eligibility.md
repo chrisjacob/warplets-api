@@ -22,7 +22,7 @@ An independently verified holder place remains valid on its own. Losing Card acc
 
 ## Reading your result
 
-The preview checks only a local test list. Use the exact public Solana address. You can leave your wallet disconnected. This check requires no signature, smart contract approval or SOL. An unknown result means a decision cannot be verified. A positive result applies to the stated release and address only. Check again before any commitment, especially after a transfer.
+If address checks are available, use the exact public Solana address. An example result covers only the supplied list. You can leave your wallet disconnected. This check requires no signature, smart contract approval or SOL. An unknown result means a decision cannot be verified. A positive result applies to the stated release and address only. Check again before any commitment, especially after a transfer.
 
 If someone asks you to send SOL or sign a transaction to secure a place, stop. Review the [wallet request guide](/start/wallet/) and [official contracts](/resources/contracts/).
 

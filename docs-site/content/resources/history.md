@@ -2,6 +2,8 @@
 
 The planned first financial event is the founding **$10X** presale. No dates are confirmed. There are no verified production launches in this archive.
 
+The **15 months** and **60 months** views in [Memes](/memes/releases/) illustrate two points in the same fictional release sequence. Neither is an official calendar. A gallery entry, ticker or example balance does not confirm a launch, mint or payout.
+
 ## How to read a release record
 
 Each entry should identify the release, timeline in UTC, exact rule version, any exceptions, [official contracts](/resources/contracts/), accepted funding, refunds and opening evidence. Use the version linked from the individual meme when reviewing an earlier decision.

@@ -2,7 +2,7 @@
 
 A reviewed privacy policy is not yet available here. This page does not define data retention, sharing, rights or legal obligations.
 
-## Using the preview
+## Reading the guides
 
 These guides are static. Searching the built guide uses a downloaded search index. Reading them does not require a wallet or social account.
 
@@ -18,9 +18,11 @@ A [verified wallet](/start/wallet/) publicly links your profile to an explorer a
 
 Deletion can remove work from view but cannot withdraw a valid [CC0 dedication](/social/cc0/). Settlement evidence may need to remain. The preview uses samples. Do not enter personal, contact or account recovery details.
 
-## Recovering or closing a preview profile
+## Recovering or closing a profile
 
-Recovery signs out your other sessions. Start again with a new demo code and verify your sample wallet again before claiming. Anyone who knows the fictional alias and method can use this simulation.
+Recovery signs out your other sessions and cancels earlier codes. From **Social**, choose **New post**, then **Create profile or sign in**. Enter your existing fictional username and confirm your age. Select **Recover an existing profile and sign out other sessions** before choosing your original sign-in method. Choose **Confirm code**. Verify your sample wallet again before claiming.
+
+Anyone who knows the fictional alias and method can use this simulation.
 
 Before closing, [check your claims](/earn/claims/). Choose **Reconcile batch** for any pending result. Closing removes your public profile and hides its posts. The preview retains local history, moderation reports, rights records and settlement evidence. Registering the same alias again creates a separate profile with no access to the earlier awards.
 

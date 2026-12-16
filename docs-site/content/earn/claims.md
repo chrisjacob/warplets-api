@@ -2,6 +2,8 @@
 
 Open **Earn** with the winning profile. Check the settled amount, token, week and deadline for each line. You can win before linking a wallet. To claim, you must freshly prove control of the destination wallet. The preview can illustrate a claim but cannot move funds.
 
+In **Earn**, choose **Claims** to see **Reward history**. Compare each award with the [distribution record](/resources/distributions/). In the [15- or 60-month view](/start/first-steps/), **Past weeks** lets you choose a Meme and a week. A ranking or example balance does not establish settlement.
+
 ## Check each deadline
 
 Every award has **{{earn.expiryDays}} days from its own settlement**. Accumulating weeks or combining claims never restarts the clock. At expiry, the remaining award goes to [10X Treasury](/earn/burn/). This deadline applies only to Earn.

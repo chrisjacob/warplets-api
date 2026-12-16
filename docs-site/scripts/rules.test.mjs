@@ -157,14 +157,20 @@ test('Intended adult audience and both planned sign-in options remain preview on
   assert.match(text('safety/terms'),/18 and over.*worldwide.*United States.*United Kingdom.*Australia.*subject to review/);
   assert.match(text('safety/terms'),/Public registration remains closed/);
   assert.match(text('safety/privacy'),/10X account with verified email or Google sign-in.*simulated/);
-  assert.match(text('start/first-steps'),/10X account.*email option.*simulates both methods.*fictional alias/);
+  assert.match(text('start/first-steps'),/10X account.*verified email and Google sign-in.*simulates both methods.*fictional alias/);
+  assert.match(text('start/first-steps'),/Sign in.*shortcut uses email.*Username.*at least 18.*Continue.*Confirm code/);
+  assert.match(text('start/first-steps'),/Social.*New post.*Create profile or sign in.*Continue with Google.*Continue with email.*Confirm code/);
+  assert.match(text('start/wallet'),/When a lookup is available.*Check address.*unavailable lookup leaves your eligibility unknown/);
+  assert.match(text('safety/privacy'),/Recovery signs out your other sessions.*Recover an existing profile and sign out other sessions.*original sign-in method.*Confirm code/);
 });
 
 test('Founding notice and Card timing stay separate from the historical standard',()=>{
   const entries=guides();
   const text=slug=>entries.find(p=>p.slug===slug).markdownBody;
   assert.match(text('memes/commitments'),/72-hour target.*24 hours’ notice.*fresh notice/);
-  assert.match(text('memes/commitments'),/within 60 minutes.*full commitment becomes refundable/);
+  assert.match(text('memes/commitments'),/within 60 minutes.*full remaining commitment becomes refundable.*withdrawals and prior refunds/);
+  assert.match(text('memes/commitments'),/confirmed ineligible.*no tokens.*remaining commitment is refundable/);
+  assert.match(text('memes/commitments'),/whole lamports.*smallest units.*largest fractional remainders.*ascending ASCII/);
   assert.match(text('cards/collecting'),/12 hours after a successful meme launch/);
   assert.match(text('cards/utility'),/failed launch or skipped month does not use up a cycle/);
   assert.match(text('memes/eligibility'),/Active Cards from previous collections/);
@@ -185,6 +191,19 @@ test('The historical Earn defaults stay in the archive without leaking into the 
       assert.throws(()=>render(page,'# Guide\n\n{{earn.'+key+'}}'),/Unknown public number/);
     }
   }
+});
+
+test('The catalogue is navigable and clearly separate from official launch history',()=>{
+  const entries=guides();
+  const text=slug=>entries.find(p=>p.slug===slug).markdownBody;
+  assert.match(text('start/first-steps'),/First launch.*15 months.*60 months.*profile, posts and current Earn results stay separate/);
+  assert.match(text('memes/releases'),/15 months.*60 months.*Gallery.*List.*character.*Community posts.*Create a post/);
+  assert.match(text('cards/collecting'),/15- or 60-month view.*View Cards.*Legacy Collection/);
+  assert.match(text('earn/claims'),/Earn.*Claims.*Reward history.*15- or 60-month view.*Past weeks/);
+  assert.match(text('resources/history'),/no verified production launches/);
+  assert.match(text('resources/history'),/fictional release sequence.*Neither is an official calendar/);
+  assert.match(text('stake/rates'),/does not collect fresh data/);
+  assert.doesNotMatch(text('archive/standard-v1'),/Graveyard Shift|60 months/);
 });
 
 test('Six destinations share one composer and an optional wallet boundary',()=>{

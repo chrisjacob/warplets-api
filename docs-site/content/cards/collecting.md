@@ -2,6 +2,10 @@
 
 Each planned collection pairs a meme with {{cardCount}} themed digital collectibles. A Card’s artwork and its [Level](/cards/levels/) travel together in your wallet. Campaign art illustrates the theme. It does not reveal a particular mint.
 
+## Find a collection
+
+In the [15- or 60-month view](/start/first-steps/), open a Meme and choose **View Cards** or **Legacy Collection**. In Cards, search by name, subject, character, ticker or month. Choose a Level to see its remaining cycles. A completed collection keeps its art and [history](/cards/legacy/). Its reward period stays complete.
+
 ## When could I collect?
 
 Paid founding mints and reservations are closed. The preview places a regular mint around **{{preview.regularMintDelayHours}} hours after a successful meme launch**. This is an example, with no confirmed sale date. Earlier active Cards can continue earning while the new collection waits. No unminted Card earns during that gap.

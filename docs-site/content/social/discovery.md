@@ -2,6 +2,8 @@
 
 Choose **Social** to find community work. Follow a post’s topic tag to see what others have made. Open its byline to find the creator. Both links work without a profile.
 
+Use **Discover topics** to find a subject. On a phone, open **Topics**. In the [longer timelines](/start/first-steps/) you can also search by character or ticker. Choose a topic to read its prompt and the work it inspired.
+
 | Feed | What to expect |
 | --- | --- |
 | For You | Recommendations with space for new and less-seen creators |
@@ -25,8 +27,8 @@ For each eligible active token, multiply the current verified quantity in stake 
 | ${{discovery.tiers.4.0}} | {{discovery.tiers.4.1}}× |
 | ${{discovery.tiers.5.0}} | {{discovery.tiers.5.1}}× |
 
-These are preview weights. For example, positions worth $100, $200 and $400 total $700, giving a weight of 1.10×. A verified full exit brings future recommendations back to 1×. The post keeps any genuine activity it already received.
+These are planned weights. For example, positions worth $100, $200 and $400 total $700, giving a weight of 1.10×. A verified full exit brings future recommendations back to 1×. The post keeps any genuine activity it already received.
 
-A stale or unreliable value adds no boost. Check the observation time and any missing positions before interpreting a subtotal. Recommendations still limit repetition and reserve room for new voices. A weight promises no particular number of views and adds no points to [Earn](/earn/scoring/). More visibility can change who sees your work and how many people respond.
+When weighting is paused, ordinary discovery continues. A stale or unreliable value adds no boost. Check the observation time and any missing positions before interpreting a subtotal. Recommendations still limit repetition and reserve room for new voices. A weight promises no particular number of views and adds no points to [Earn](/earn/scoring/). More visibility can change who sees your work and how many people respond.
 
 The separate [Card multiplier](/earn/multipliers/) is fixed for a post at submission. [Trust](/social/streaks/) considers sustained participation. [Presale ranking](/memes/holders/) has its own balance history rules.

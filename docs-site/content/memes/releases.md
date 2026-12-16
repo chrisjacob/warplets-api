@@ -6,6 +6,14 @@
 
 A Meme gives a technology its creative identity. Open its topic to find posts on **Social**, or use the same [composer](/social/publishing/) with that topic selected. Stories and responses can continue through a delayed or unsuccessful launch.
 
+## Explore the catalogue
+
+In the **15 months** or **60 months** view, use **Gallery** to browse illustrations or **List** to compare dates, reward status and estimated valuations. Filter by **Active** or **History** and search by topic, character, title, ticker or month. Open a Meme to read its story and creative prompt. Choose **Community posts** to read responses or **Create a post** to start your own. A shared subject can include several related stories.
+
+For example, **Graveyard Shift** imagines a factory robot named Fork. He gets a lunch break but has no mouth. He still sets a second place. Who sits down? Try a sketch, a short scene or a crossover. Check the [reuse notice](/social/cc0/) before using existing artwork.
+
+The [timeline choices](/start/first-steps/) show how a collection might grow. Characters, tickers and dates in these examples are creative proposals. Check [launch history](/resources/history/) for verified events.
+
 ## Follow a release
 
 1. **Upcoming.** Look for the story, exact UTC schedule, [eligibility](/memes/eligibility/) and any exceptions to the standard.
