@@ -1,15 +1,14 @@
-# Submit your post
+# One post on Social
 
-**Submissions are closed.** X and Farcaster permissions are pending. The preview only checks supported URL formats locally. It never requests your post, enters it in a competition or pays for it.
+Use the same composer from **Social**, **Memes** or **Earn**. A shared link always leads to the same contribution. If you have already published it on 10X, you are done.
 
-## What a future entry would need
+1. Choose a profile and check your [remaining allowance](/social/streaks/).
+2. Add your full contribution. Select relevant tags and identify any external sources.
+3. Read the [CC0 notice](/social/cc0/), then submit for review.
+4. Once published, open **Earn** to check your own [score breakdown](/earn/scoring/). Assessment may still be pending.
 
-- A qualifying stake in the relevant active meme and an available daily entry.
-- An original post with a direct public link, accessible content and any required disclosures.
-- A verified author matching the connected wallet through a linked account or approved proof. A URL alone cannot prove ownership.
+Already shared elsewhere? Add the direct link as an optional copy. You can also publish on 10X first and share later. Outside popularity, traffic and referrals add no points. Genuine interactions on 10X after someone follows a shared link can count.
 
-The plan allows **one submission per wallet per UTC day globally**. Switching platforms or choosing another meme gives no extra entry. Never paste private links, access codes, recovery phrases or account credentials.
+## If you spot a mistake
 
-## During review
-
-An entry would need to remain available for assessment. Duplicates and plagiarism are invalid. Review [scoring](/earn/scoring/) and the published settlement status before treating any amount as earned.
+Check the [edit window](/social/publishing/) before changing your work. A material revision can change its competition week, Card snapshot and eligibility. Editing only your external copy links does not restart assessment.

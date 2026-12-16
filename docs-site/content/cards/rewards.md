@@ -20,6 +20,8 @@ Unclaimed rewards belong to the current owner of the Card, including after utili
 
 Check the Card identity, owner, token, timestamp and remaining amount before [claiming](/stake/claims/) or [buying](/cards/markets/).
 
+The {{earn.expiryDays}}-day deadline for [Earn claims](/earn/claims/) does not apply to Card accrual. Transferring the Card leaves the creator’s Earn awards with that profile.
+
 ## Who pays the fees?
 
 **Claims are unavailable in this preview.** The preview assumes the person claiming pays the network fee in SOL. The final fee payer has yet to be confirmed. A failed transaction can still incur a network fee.

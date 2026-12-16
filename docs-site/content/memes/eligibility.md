@@ -6,9 +6,11 @@ Eligibility lets a wallet participate in a particular presale. It never guarante
 
 The founding list is curated for Solana participants, including collectors and long-term holders. No final list is published here. Owning a Card or an earlier collectible does not automatically grant $10X access.
 
+The plan allows more than 10,000 curated founding wallets. Invitations are private, require verified control and can be redeemed only once. Only a controlled reassignment before redemption can move an invitation. Never forward a private invitation as proof of access.
+
 ## Later releases
 
-Active Cards from previous collections and [Long-Term Holder rankings](/memes/holders/) are the planned routes. The eligible collections, snapshot and handling of transfers must be confirmed for each release. Multiple routes and higher Levels give no extra allocation.
+Active Cards from previous collections and [Long-Term Holder rankings](/memes/holders/) are the planned routes. The eligible collections, snapshot and handling of transfers must be confirmed for each release. Regular lists target 10,000 distinct eligible wallets across both routes. An active 1X Card can count during the next presale. Check eligibility at the required cutoff using the preceding successful launch. Multiple routes and higher Levels give no extra allocation. [Weekly Card use](/earn/multipliers/) is separate.
 
 ## Reading your result
 

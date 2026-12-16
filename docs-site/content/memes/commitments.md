@@ -19,6 +19,8 @@ The example requires a verified public opening within {{preview.openingWindowMin
 
 The largest feasible total must respect the **{{capPercent}}% of supply** cap per wallet. Commitments scale proportionally, subject to this cap. If exactly {{minWallets}} wallets fund the sale, each must receive the same token amount to fill it. Small commitments can therefore limit the whole sale.
 
+For example, suppose 39 eligible wallets each offer the opening equivalent of $1,000 and the fortieth offers $50. Each could contribute at most $50 toward an equal allocation. The feasible total is $2,000, below the minimum, so the sale fails despite the high total offered.
+
 Current funded demand can fall after withdrawals. Peak demand records the past high. An oversubscribed sale can still fail if too few wallets qualify.
 
 ## Refunds

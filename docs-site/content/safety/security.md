@@ -2,6 +2,10 @@
 
 **Keep your recovery phrase and private keys private.** Do not paste them into an app, a support message, a post or an eligibility form.
 
+## Community safety
+
+A post, creator badge, Like count or shared link cannot verify a sale. Report [impersonation or misleading claims](/social/moderation/). Never sign from a notification. A wallet ownership check must not ask for spending permission.
+
 ## Before signing
 
 1. Check the full site address and the account shown in your wallet.

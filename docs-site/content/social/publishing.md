@@ -1,0 +1,24 @@
+# Publish a post or article
+
+Start in **Social** or open the composer from a Meme or Earn. Write your full contribution on 10X. Describe a real breakthrough or imagine an extraordinary future. You can use AI. Give clear context when an invention could be mistaken for evidence or an official announcement.
+
+## Before publishing
+
+1. Select 1–{{publishing.tags}} relevant Meme tags. Correct any suggestion that misses your subject. Try **10X Everything** when no narrower topic fits. Older topics stay open.
+2. Write up to {{publishing.post}} characters for a post or {{publishing.article}} for an article. Include up to {{publishing.images}} images you have the right to use. Describe important details for readers who cannot see them.
+3. Give credit and identify third-party material. Link directly to a permitted social, research, university, government, science or technology source. Never paste private or temporary access links.
+4. Read and accept the [CC0 dedication](/social/cc0/) for your own material. The [safety check](/social/moderation/) happens before publication.
+
+One prerecorded YouTube video can accompany a post. Streams and playlists are excluded. Unsafe or unavailable embeds can be hidden. Only the original contribution on 10X counts for content scoring. A link alone is insufficient.
+
+## After publishing
+
+Share the permanent post link or dismiss the prompt. You may publish your own work elsewhere first or later. **Also posted on** links can be added, replaced or removed separately. They may show a connection between your accounts. A link alone does not verify ownership. Sharing, visits and sign-ups earn no points.
+
+You can edit content for **{{publishing.editMinutes}} minutes from first publication**. Every edit goes through review. A material edit restarts assessment, submission order, the Card check and the scoring window. Earlier interactions no longer count toward that score. The original editing deadline stays fixed.
+
+Editing uses one slot. If a material change crosses midnight UTC, the new day needs room. A successful move releases the old slot and moves the post into the new period. Otherwise the previous version stands.
+
+Deleting a post removes it from unsettled results. A settled record can remain. Deletion cannot withdraw a valid dedication.
+
+[Check your daily allowance](/social/streaks/) · [See how posts enter Earn](/earn/submit/)

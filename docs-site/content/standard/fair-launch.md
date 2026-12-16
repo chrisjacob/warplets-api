@@ -16,4 +16,4 @@ The cap applies to addresses. One person can control more than one address. The 
 
 The founding presale may have different timing. Read the release’s own published deadlines and any deviations before acting. A proposed standard alone does not verify a particular launch.
 
-[Read the versioned rules](/archive/standard-v1/)
+[Read the historical launch baseline](/archive/standard-v1/). Its earlier competition terms have been superseded in the [current Earn guide](/earn/participation/).

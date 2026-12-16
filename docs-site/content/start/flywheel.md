@@ -1,13 +1,15 @@
-# The 10X flywheel
+# How the community grows
 
-A new meme starts a new release. Earlier memes and Cards can still matter. Here’s how the pieces connect.
+A new technology can become a topic for years. A monthly Meme gives it a story, a visual identity and a starting point for creators.
 
-1. **Discover.** Read the meme’s story, launch terms and eligibility rules. Following a release costs nothing.
-2. **Collect or hold.** A minted, active Card can earn rewards across multiple emitting memes. A continuous qualifying token balance can build [holder history](/memes/holders/).
-3. **Participate.** Staking claimed tokens gives a share of that token’s staking pool. A qualifying stake also opens [Earn](/earn/eligibility/) for posts about that meme.
-4. **Create.** Weekly winners can share more than one active token budget. A Card can increase a winning entry’s weight.
-5. **Return.** Review earned amounts separately from spendable tokens. Check the next release’s rules before deciding whether to participate again.
+## A week in the community
 
-Each action is optional. A reward does not automatically buy the next meme, lock a balance or extend Card utility.
+Imagine a robot at the Olympics. You invent its event, a reader draws the medals and a third creator writes a [response](/social/responses/) about a relay on the Moon. Each contribution has its own public link. Relevant topic tags let people find the same work from several places.
 
-[See the release sequence](/memes/releases/)
+Tomorrow you can follow those creators, see their new ideas and publish a different take. Eligible posts enter [Earn](/earn/participation/) automatically. Sharing outside 10X is optional.
+
+## What changes when a launch succeeds?
+
+A successful [release](/memes/releases/) can add a token and a collection. An active [Card](/cards/utility/) can earn across multiple emitting tokens and multiply winning points. Staking claimed tokens can earn a share of that token’s [staking pool](/stake/staking/). Holding can build [history](/memes/holders/) for a future presale.
+
+Each choice is independent. A reward never automatically buys the next Meme, locks your balance or extends Card utility. You can still create and discover new work after the last reward period.

@@ -7,6 +7,7 @@
 1. Compare the collection and asset identifiers with the [official record](/resources/contracts/). A matching image or name proves very little.
 2. Confirm the owner, Level and [remaining utility](/cards/utility/). Check when the information was last verified.
 3. Check the full cost, including any royalties, venue charges and network fees.
-4. Recheck [unclaimed rewards](/cards/rewards/). A seller can claim before a transfer completes. Never value a stale balance as guaranteed proceeds.
+4. Check the [weekly Earn assignment](/earn/multipliers/) and next reset. A seller’s earlier posts keep their original Levels.
+5. Recheck [unclaimed rewards](/cards/rewards/). A seller can claim before a transfer completes. Never value a stale balance as guaranteed proceeds.
 
 A third-party marketplace has its own rules and transaction prompts. Review the actual asset and permissions requested by your wallet. Stop if the details cannot be verified.

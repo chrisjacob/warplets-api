@@ -1,13 +1,17 @@
 # Earn eligibility
 
-The planned threshold is **${{earn.stakeUsd}} worth of staked tokens in the meme you post about**. The stake must qualify both when you submit and when the week settles.
+Use one earning profile per person. You can compete with a pseudonym, without a wallet, a Card, a stake or a linked social account. A verified wallet is required to [claim an award](/earn/claims/).
 
-## What can change?
+## Which posts count?
 
-A withdrawal or price drop can push a stake below the threshold. Wallet balances, unpaid rewards and stakes in a different meme cannot make up the difference. A larger stake gives no score multiplier.
+Publish a full contribution on 10X with 1–{{publishing.tags}} relevant Meme tags. Original work, an explanation of a discovery, an article, a remix or a response can qualify. Check the [publishing rules](/social/publishing/) and [daily allowance](/social/streaks/).
 
-If a reliable price or a matching stake cannot be confirmed, eligibility remains unverified. A check when posting cannot guarantee the later result.
+Each post must pass the [quality threshold](/earn/scoring/) independently. Approval for publication alone does not make it a winning candidate. Self-interactions, coordinated manipulation and plagiarism cannot earn points.
 
-You can enter without a Card. Your [highest active Card](/earn/multipliers/) at submission can affect the score. There is no extra entry for holding more Cards.
+## Can I write about an older Meme?
 
-[Read the daily limit and submission steps](/earn/submit/)
+Yes. A new eligible post about a completed Meme competes for all current emitting budgets on the same terms. That does not restart its old budget, reactivate old Cards or re-enter an old post. Crossovers qualify once.
+
+## What if my holdings change?
+
+An unlinked post gets a 1X factor. A [verified active Card](/earn/multipliers/) can change the points for a new post. An exit from stake can change [future discovery](/social/discovery/) but has no direct effect on your score or eligibility. No minimum stake applies at submission or settlement.

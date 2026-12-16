@@ -7,10 +7,12 @@ Read each line separately. A claimable amount is not yet part of your spendable 
 | [Presale vesting](/memes/vesting/) | Unlocked tokens minus prior claims |
 | [Card rewards](/cards/rewards/) | Current owner, asset and unpaid amount per token |
 | [Stake](/stake/staking/) | Accrued rewards in that meme |
-| [Earn](/earn/rewards/) | Settled award for each token |
+| [Earn](/earn/claims/) | Winning profile, verified destination, token, week and individual deadline |
 | [Refunds](/memes/commitments/) | SOL owed after settlement or failure |
 
 For a Card, the [current owner requests a claim](/cards/rewards/). Rewards accumulate separately for each meme. You do not receive a transfer every time your share increases.
+
+The {{earn.expiryDays}}-day Earn deadline applies only to those awards. Check each other claim’s own terms.
 
 ## Review each step
 

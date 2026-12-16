@@ -8,4 +8,12 @@ These guides are static. Searching the built guide uses a downloaded search inde
 
 A public address is visible on-chain and can link transactions to one another. Avoid sharing personal information, sensitive posts or access credentials. You can read the [wallet guide](/start/wallet/) without connecting.
 
+## Before creating a profile
+
+A pseudonym can still identify you. The plan makes your posts, credit, [Trust tier and percentage](/social/streaks/), streak and achievements public. A creator profile should keep sign-in details and the personal Trust breakdown private. An optional external copy link can identify an account elsewhere.
+
+A [verified wallet](/start/wallet/) publicly links your profile to an explorer address, staked value and highest active Card. There is no option to hide those details while linked. Consider the risk of targeting before accepting. Shared post links may be used to measure visits and registrations.
+
+Deletion can remove work from view but cannot withdraw a valid [CC0 dedication](/social/cc0/). Settlement evidence may need to remain. The preview uses samples. Do not enter personal, contact or account recovery details.
+
 Wait for the applicable privacy notice before providing information for any live service.

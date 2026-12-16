@@ -14,6 +14,10 @@ When a snapshot goes stale, the preview hides estimated rates. Reload the page t
 
 Estimated annual percentage yield models reinvesting rewards at a stated frequency. Compare it only when you know the interval, fees and assumptions. [Compounding](/stake/compounding/) is a personal choice. It is never automatic.
 
+## Why a feed weight is different
+
+A [discovery weight](/social/discovery/) applies only to recommendations. Your pool share depends on your staked token quantity and the pool total. A stronger feed weight does not change that calculation.
+
 ## What the estimate omits
 
 Neither figure extends emissions beyond their actual end. Changes in stake, token price and transaction costs can change the outcome. Token rewards do not imply gains in SOL or dollars. An unavailable rate means there is insufficient verified information to estimate one.

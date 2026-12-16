@@ -1,19 +1,18 @@
 # Your first visit
 
-Start on **Memes** and open **10X Everything**. Read the proposed launch rules and look for a verified schedule. Until one appears, there is no opening time to count down to.
+Open a shared post. Read the creator’s take, follow a topic tag to other posts and look at the responses. You can do this without signing in or opening a wallet.
 
-## Explore without a wallet
+## Join the conversation
 
-- **Cards** shows the collection concept and the [Level ladder](/cards/levels/). Illustrations are campaign art.
-- **Stake** explains the difference between a liquid balance, staked tokens and unpaid rewards.
-- **Earn** explains the planned weekly competition. Paid submissions are closed.
+1. Open **Social**. Try **Latest** for new work or **For You** for suggested posts.
+2. Choose a free profile to follow a creator, Like a post or respond. The plan supports verified email and Google sign-in with a public pseudonym. Use only sample identities in the preview.
+3. [Respond](/social/responses/) with your own take. Include the relevant topics and read the [CC0 notice](/social/cc0/) before publishing. A response is a post in its own right.
+4. Go to **Earn** to see how [automatic participation](/earn/participation/) works. Return to **Social** to check your [inbox](/social/notifications/).
 
-Choose **Check address** to open **Eligibility**. You can check a public Solana address against the local test list with no wallet connection, signature or fee.
+**Home** brings you back to the community. With a profile, check your progress and next action. A connected dashboard separates spendable tokens, vested principal, Card rewards, Stake rewards and Earn awards. A missing balance means the app cannot verify it.
 
-## Personal information
+## Check a release
 
-When a holder ranking is available, **My holder rank** appears on Eligibility. Choose **Show wallets** to start [optional test sign-in](/start/wallet/). Review every detail before signing the message. A rank does not guarantee access.
+Open **Memes** and choose **10X Everything**. Choose **Check address** to open **Eligibility**. The local test list needs only a public address. When a holder ranking is available, **My holder rank** and **Show wallets** lead to a separate [holder sign-in](/start/wallet/). The sample launch history has no live address checks.
 
-Signed-in Home shows local records. Treat sample quotes, balances, rewards and refunds as fictional. An unavailable balance means the app cannot verify it. It does not mean zero.
-
-There’s no need to send SOL to join this preview. Verify [contracts](/resources/contracts/) and [launch records](/resources/history/) before considering a future release.
+All preview balances, posts and quotes are examples. There is no need to send SOL. Verify [contracts](/resources/contracts/) and [launch records](/resources/history/) before considering a future release.

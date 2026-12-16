@@ -26,7 +26,7 @@ try {
       return route.abort();
     });
     const targets = pages.filter(p=>width===320||width===1440||
-      ['index','cards/levels','memes/eligibility','standard/tokenomics','stake/claims'].includes(p.slug));
+      ['index','social/discovery','social/publishing','social/notifications','earn/submit','earn/scoring','earn/claims','cards/levels','memes/eligibility','standard/tokenomics','stake/claims'].includes(p.slug));
     for (const p of targets) {
       const res = await page.goto(origin+p.path);
       assert.equal(res.status(),200);
@@ -41,10 +41,17 @@ try {
       if (['start/wallet','memes/eligibility'].includes(p.slug)) {
         assert.equal(await page.locator('[data-app-link]').getAttribute('href'),'http://127.0.0.1:4198/eligibility');
       }
+      if (p.group==='Social' || p.group==='Earn') {
+        const action = {
+          'social/publishing':'social/compose', 'earn/submit':'social/compose', 'social/notifications':'social/inbox',
+        }[p.slug] ?? p.group.toLowerCase();
+        assert.equal(await page.locator('[data-app-link]').getAttribute('href'), 'http://127.0.0.1:4198/'+action);
+      }
+      assert.equal(await page.locator('[data-rule-version]').getAttribute('data-rule-version'),p.version);
       assert.equal(await page.locator('.context-line a').getAttribute('href'),p.markdown);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,p.slug);
-      if (out && ['index','standard/tokenomics'].includes(p.slug) && [1440,390,320].includes(width)) {
-        await page.screenshot({path:out+'/docs-'+(p.slug==='index'?'guide':'supply')+'-'+width+'.png'});
+      if (out && ['index','standard/tokenomics','social/discovery','earn/claims'].includes(p.slug) && [1440,390,320].includes(width)) {
+        await page.screenshot({path:out+'/docs-'+(p.slug==='index'?'guide':p.slug==='standard/tokenomics'?'supply':p.slug.split('/')[1])+'-'+width+'.png'});
       }
       if (p.slug!=='index') continue;
       if (width>=1024) {
@@ -62,6 +69,8 @@ try {
       }
       await page.locator('dialog input').fill('vesting');
       await page.locator('dialog a[href*="/memes/vesting/"]').first().waitFor();
+      await page.locator('dialog input').fill('CC0');
+      await page.locator('dialog a[href*="/social/cc0/"]').first().waitFor();
       if (out && width===390) await page.screenshot({path:out+'/docs-search-390.png'});
       await page.keyboard.press('Escape');
     }

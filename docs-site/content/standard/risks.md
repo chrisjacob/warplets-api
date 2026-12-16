@@ -14,6 +14,8 @@ Match the [token and pool addresses](/resources/contracts/). Check the final acc
 
 Compare each [distribution](/resources/distributions/) with its budget, settlement date and proof. Market value, earned amounts, claims and realised proceeds describe different things.
 
+Check [individual claim deadlines](/earn/claims/) separately. Distinguish unallocated burns from Treasury receipts for expired Earn awards.
+
 A launched meme can lose all its value. A permanent liquidity lock cannot guarantee a buyer, stable price or future rewards.
 
 [Read the risk guide](/safety/risks/)

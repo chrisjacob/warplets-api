@@ -6,6 +6,7 @@ import { gunzipSync } from 'node:zlib';
 import { origin, pages } from './catalog.mjs';
 import archive from './archive.json' with { type: 'json' };
 import rules from '../../platform/studio/standard-v1.json' with { type: 'json' };
+import community from '../../platform/studio/community-v2.json' with { type: 'json' };
 import preview from '../../platform/site/studio/preview-v1.json' with { type: 'json' };
 import {launchRate, previewBuy} from '../../platform/studio/launch/quote.mjs';
 
@@ -39,7 +40,11 @@ const baseline = {
 
 // A catalog entry without a reviewed rule version must fail closed.
 // Archived editions cannot use the changeable preview schedule or quotes.
-const editions = new Map([['standard-v1', baseline]]);
+const { version, publishing, trust, discovery, walletCooldownDays, earn: competition } = community;
+const editions = new Map([
+  ['standard-v1', baseline],
+  ['community-v2', { ...baseline, version, publishing, trust, discovery, walletCooldownDays, earn: competition }],
+]);
 
 function fieldsFor(page) {
   const fields = editions.get(page.version);
@@ -122,7 +127,10 @@ export function render(page, raw) {
   assert(match,'Use a plain title and a nonempty body in ' + page.file);
   const [,title,body] = match;
   const document = '---\ntitle: ' + JSON.stringify(title) + '\n---\n\n' + body + '\n';
-  const markdown = '# ' + title + '\n\n> Pre-launch guide. Planned rules only. No live sale.\n\n'
+  const notice = page.path.startsWith('/archive/')
+    ? '> Pre-launch guide. Planned rules only. No live sale.'
+    : '> Community preview. Planned rules only. No live sale or payout.';
+  const markdown = '# ' + title + '\n\n' + notice + '\n\n'
     + clean.split('\n').slice(2).join('\n').replace(/\]\(\//g,'](' + origin + '/') + '\n';
   return { ...page, title, document, markdownBody: markdown };
 }

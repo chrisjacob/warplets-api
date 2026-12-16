@@ -16,4 +16,6 @@ The planned Level fee in USD equals the starting Level. Selecting material attri
 
 > Both results are binding. You cannot choose the material result after the draw. Verify the fee, payment currency, randomness and both Card identities before any approval.
 
+Check accrued rewards before an upgrade. Only future accrual uses a changed weight. Existing [Earn snapshots](/earn/multipliers/) keep their original Levels.
+
 No upgrade transaction is available in the preview.

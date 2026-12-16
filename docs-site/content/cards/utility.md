@@ -8,6 +8,10 @@ The preview counts a Card’s useful life in successful meme launches. A 1X Card
 
 The clock starts at the collection’s associated meme launch. A later mint starts earning only if it still has utility. Each meme’s own reward supply follows a separate {{rewardMonths}}-month schedule.
 
+For example, after two further successful launches a 3X Card has one cycle left. The same collection’s 1X Cards have finished earning. A 10X Card reaches its limit on the tenth further success.
+
+Check [weekly Earn use](/earn/multipliers/) independently. A Card may still earn its own rewards while unavailable to a new owner for this week’s posts.
+
 ## What to check
 
 - **Awaiting launch.** An associated meme has yet to launch successfully. There are no active rewards.

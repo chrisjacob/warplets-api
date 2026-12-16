@@ -14,4 +14,4 @@ The planned limit is {{mintLimit}} lifetime primary mints per wallet per collect
 
 ## After collecting
 
-Check **My Cards** for Level, active status, remaining utility, unclaimed rewards and possible [upgrades](/cards/upgrades/). A late mint gets only the remaining utility. There are no rewards for a period before minting.
+Check **My Cards** for Level, active status, remaining utility, unclaimed rewards, [weekly Earn use](/earn/multipliers/), reset time and possible [upgrades](/cards/upgrades/). Unsold Cards can remain available at their original fixed SOL price. A late mint gets only the remaining utility. There are no rewards for a period before minting.

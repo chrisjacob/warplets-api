@@ -28,7 +28,10 @@ const home = page?.slug === 'index';
     const group = location.pathname.split('/')[1] ?? '';
     if (link) {
       const address = location.pathname === '/start/wallet/' || location.pathname === '/memes/eligibility/';
-      const route = ['memes','cards','stake','earn'].includes(group) ? group : '';
+      const compose = ['/earn/submit/','/social/publishing/'].includes(location.pathname);
+      const inbox = location.pathname === '/social/notifications/';
+      const route = compose ? 'social/compose' : inbox ? 'social/inbox'
+        : ['social','memes','cards','stake','earn'].includes(group) ? group : '';
       link.href = 'http://127.0.0.1:4198/' + (address ? 'eligibility' : route);
       link.hidden = false;
     }

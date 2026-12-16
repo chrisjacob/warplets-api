@@ -1,6 +1,16 @@
 # Connecting a wallet
 
-You can browse all five sections and check public eligibility without connecting or signing. Choose **Check address** to open **Eligibility**. Enter only a public Solana address to check it against the local test list.
+You can browse all six sections, create a profile, post and compete without connecting or signing. Choose **Check address** to open **Eligibility**. Enter only a public Solana address to check it against the local test list.
+
+## Before linking a wallet to a profile
+
+A verified link is public. Your profile will show a shortened address linked to an explorer, verified stake with estimated dollars and observation time, and the highest active Card, where available. You cannot hide these details while linked. An address can reveal transaction history and make you a target. Unavailable values stay marked as unknown.
+
+The plan supports an existing self-custody wallet or a dedicated one you control. Use a trusted wallet provider and keep recovery information private. A dedicated wallet can still be connected to other activity through its transactions. Use sample identities only in the preview.
+
+One profile can have one active verified wallet, and each wallet can serve one active profile. Read the public disclosure and the human-readable ownership challenge before consenting. A pasted address or payment trail cannot prove control.
+
+Replacement requires fresh proof and a {{walletCooldownDays}}-day cooldown. A wallet or Card cannot benefit two profiles in the same competition week. Changing wallets cannot improve earlier posts, move a presale entitlement or redirect an authorised [Earn payment](/earn/claims/). A profile recovery cannot recover assets.
 
 ## What each request means
 
@@ -11,17 +21,19 @@ You can browse all five sections and check public eligibility without connecting
 
 ## Viewing your own rank
 
+Holder sign-in is separate from profile verification. The community preview uses simulated proof and requires no real signature.
+
 **My holder rank** appears on Eligibility only when a holder ranking is available. If you do not see it, you can still check a public address. The rank and eligibility results are separate.
 
 1. Choose **My holder rank**, then **Show wallets** to look for compatible wallets.
-2. Select a test wallet and its public address. Review the sign-in message, site, address and expiry.
-3. Select **Sign message** only if you recognise the request. Match the full text in your wallet and cancel if anything differs.
+2. In a test session, check the selected test wallet and its public address. Review the sign-in message, site, address and expiry.
+3. The **Sign message** step belongs only to a separate holder check. Cancel unexpected requests and never use real credentials in the preview.
 
 > Reject any fee, transaction or transfer approval during sign-in. Never share a recovery phrase or private key.
 
 ## Changing accounts
 
-The local session lasts up to 24 hours. Select your shortened address and **Sign out** before changing accounts on a shared device. If prompted to retry, confirm that sign-out completes.
+The local holder session lasts up to 24 hours. Select your shortened address and **Sign out** before changing accounts on a shared device. If prompted to retry, confirm that sign-out completes.
 
 A different wallet starts its own history. Switching addresses does not transfer balances, access or history.
 

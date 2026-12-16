@@ -38,7 +38,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: '10X.meme Docs',
-      description: 'A guide to 10X Meme, 10X Cards and the launch rules. Pre-launch edition.',
+      description: 'Explore Social, Memes, Cards, Stake, Earn and the planned launch rules on 10X.meme. Pre-launch edition.',
       favicon: '/mark.svg',
       expressiveCode: false,
       head: [{ tag: 'link', attrs: {
