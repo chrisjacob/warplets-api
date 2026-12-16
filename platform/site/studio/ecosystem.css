@@ -15,9 +15,28 @@ main.inner>.reading-community:has(~#earn-example){min-height:100svh}
 nav svg{display:none}
 .utility{margin-left:auto;gap:6px 22px;flex-wrap:wrap;font-size:14px}
 .utility a{padding:12px 0}
-footer .preview-switch{display:inline-flex;flex-shrink:0;max-width:100%;gap:8px;align-items:center;color:#d8dfdc;padding:0 14px;min-height:44px;border:1px solid #434b46;border-radius:10px;font-size:14px;font-weight:650}
-footer .preview-switch svg,footer .preview-switch:hover{color:var(--green)}
-footer .preview-switch:hover{border-color:currentColor}
+footer:has(.timeline-picker){flex-wrap:wrap;gap:14px 28px;padding-block:25px}
+.timeline-picker,#timeline-label,#timeline-options{display:flex;align-items:center}
+.timeline-picker{gap:8px 12px;flex-wrap:wrap;font-size:14px}
+#timeline-label{gap:6px;color:var(--muted);font-weight:600}
+#timeline-label svg{width:17px;height:17px}
+#timeline-options{border:1px solid var(--line);border-radius:14px;padding:3px;max-width:100%}
+.timeline-picker button{min-height:44px;font-weight:650}
+#timeline-options button{padding:0 13px;border-radius:10px}
+#timeline-options button[aria-pressed=true]{color:var(--black);background:var(--green);cursor:default}
+#timeline-options button[aria-pressed=false]:hover,.timeline-account{color:var(--green)}
+#timeline-options button:focus-visible{outline-offset:1px}
+.timeline-account:hover{text-decoration:underline}
+.timeline-picker p{width:100%}
+@media(max-width:1160px){
+ footer .timeline-picker{width:100%;border-top:1px solid var(--line);padding-top:16px}
+}
+@media(max-width:540px){
+ .timeline-picker{font-size:13px}
+ #timeline-options{flex:1}
+ #timeline-options button{flex:1;padding:0 6px}
+ .timeline-account{width:100%;text-align:left}
+}
 .notice{text-align:center;background:#342810;color:#ffda90;padding:8px 3%;font-weight:650;font-size:13px}
 .notice button{text-decoration:underline}
 .hero .kicker{color:#fafdfa}

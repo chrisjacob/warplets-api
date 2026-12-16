@@ -32,7 +32,9 @@ test('footer opens an isolated 15-month catalogue and restores ordinary wallet h
       ['/api/studio/community/home','/api/studio/community/earn'].includes(u.pathname)&&!r.postData())return;
     if(u.origin!==origin||u.pathname.startsWith('/api/')||u.pathname.includes('wallet-adapters')||r.method()!=='GET')requests.push(u.pathname);
   });
-  await click('15 months');
+  const demo=page.locator('footer').getByRole('group',{name:'Demo'});
+  assert.equal(await demo.getByRole('button',{name:'First launch',pressed:true}).count(),1);
+  await demo.getByRole('button',{name:'15 months'}).click();
   await page.locator('.newest').waitFor();
   assert.equal(await page.locator('.latest-grid a').count(),4);
   assert.equal(await page.getByText('Review SOL refund',{exact:true}).count(),0);
@@ -81,8 +83,8 @@ test('footer opens an isolated 15-month catalogue and restores ordinary wallet h
   assert.deepEqual(requests,[]);
   await page.goto(origin+'/memes/nova');
   await page.locator('.month-detail').waitFor();
-  await click('Return to first launch');
-  await page.getByRole('button',{name:'15 months'}).waitFor();
+  await demo.getByRole('button',{name:'First launch'}).click();
+  await demo.getByRole('button',{name:'First launch',pressed:true}).waitFor();
   assert.equal(page.url(),origin+'/memes');
   assert.equal(await page.locator('.months-bar').count(),0);
   await page.goto(origin);
@@ -103,7 +105,7 @@ test('a non-loopback host cannot opt in through tab storage or a link',async t=>
   await page.addInitScript(()=>sessionStorage.setItem('studio:15-month-preview:v1','collector'));
   await page.goto('http://studio.invalid/?months=15#local-preview');
   await page.locator('.hero').waitFor();
-  assert.equal(await page.locator('#local-preview,.months-bar,.sample-holding').count(),0);
+  assert.equal(await page.locator('#local-preview,.months-bar,.sample-holding,.timeline-picker').count(),0);
 });
 
 test('monthly layouts scale from narrow screens to desktop without wallet calls or spill',async t=>{

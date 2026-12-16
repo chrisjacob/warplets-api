@@ -71,15 +71,23 @@ async function exercise(page,origin) {
   const login=header.getByRole('link',{name:'Sign in'});
   const profile=header.getByRole('link',{name:'My profile'});
   const holding=page.locator('.sample-holding');
-  const timeline=header.locator('.timeline-picker>button');
+  const timeline=page.locator('footer').getByRole('group',{name:'Demo'});
   async function choose(label){
-    await timeline.click();
-    await button(label).click();
-    await button('Timeline · '+label).waitFor();
+    const choice=timeline.getByRole('button',{name:label,exact:true});
+    await choice.scrollIntoViewIfNeeded();
+    assert.ok(await choice.evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      return r.height>=44&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    }),'Footer choice is reachable above mobile navigation');
+    await choice.click();
+    await timeline.getByRole('button',{name:label,pressed:true}).waitFor();
   }
   const width=async()=>{
     assert.doesNotMatch(await page.locator('body').innerText(),/local preview|demo (sign-in|code|profile)|sample (wallet|collector)|[♡♥↗↓→←↩]/i);
     assert.equal(await header.locator('a[href="/"]').count(),1);
+    assert.equal(await page.locator('header .timeline-picker,.months-bar').count(),0);
+    assert.equal(await timeline.getByRole('button').count(),2);
+    assert.equal(await timeline.getByRole('button',{pressed:true}).count(),1);
     await page.evaluate(()=>document.fonts.ready);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),page.viewportSize().width,page.url());
   };

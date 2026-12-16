@@ -6,7 +6,7 @@ import {Deferred} from './deferred';
 import {doc, featured, FeedProvider, PortfolioProvider, useFeed} from './ecosystem';
 import {LaunchBanner} from './release-data';
 import {Home} from './home';
-import {demo,mode,PreviewButton,DemoTimeline} from './preview-mode';
+import {demo,mode,DemoTimeline} from './preview-mode';
 import {links as communityLinks} from './community-links';
 import {Icon} from './icon';
 import './studio.css';
@@ -64,7 +64,7 @@ function App({alias}:{alias?:string}){
   const detail=slug&&releases.find(r=>r.id===slug);
   const personal=section!=='/social'&&section!=='/eligibility'&&(section!=='/memes'||
     (detail&&(detail.phase!=='upcoming'||detail.deviations)));
-  const content=<main id="main" tabIndex={-1} data-simulation={simulation||undefined} className={marketing?'':'wrap inner'}>
+  const content=<main id="main" tabIndex={-1} data-simulation={simulation||undefined} data-months={months} className={marketing?'':'wrap inner'}>
     <Deferred label={page}>
       {marketing?(months?<MonthHome/>:<Home/>):section==='/'?<Dashboard alias={alias}/>:
         section==='/social'?<Social/>:section==='/memes'?<Memes releases={releases} slug={slug}/>:
@@ -79,26 +79,24 @@ function App({alias}:{alias?:string}){
   </main>;
   return <>
     <a className="skip" href="#main">Skip to content</a>
-    {!demo&&months&&<aside className="months-bar" aria-label="Timeline"><div className="wrap">
-      <span>15 months · {collector?'Portfolio':'Releases'}</span><PreviewButton position="bar"/></div></aside>}
     <header><div className="wrap mast"><Logo/>
       <nav aria-label="Main">{links.map(([url,label,icon])=><a key={url} href={url} aria-current={url===section?'page':undefined}>
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={icon}/></svg>{label}</a>)}</nav>
       <a className="manual" aria-label="Documentation" href={doc('/')}>
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span>Docs</span></a>
-      {demo&&<DemoTimeline/>}
       {demo?<a className="wallet" href={alias?communityLinks.profile:communityLinks.join('/')}>{alias?'My profile':'Sign in'}</a>:
-        months?<PreviewButton position="wallet"/>:<Wallet wallet={wallet} setWallet={setSession} canRank={canRank}/>}
+        !months&&<Wallet wallet={wallet} setWallet={setSession} canRank={canRank}/>}
     </div></header>
     <LaunchBanner release={featured(releases)}/>
     {months||demo?content:<PortfolioProvider key={session?.revision??'public'} session={personal?session:null}>{content}</PortfolioProvider>}
-    <footer className="wrap"><Logo/><PreviewButton position="footer"/>
+    <footer className="wrap"><Logo/>
       <div className="utility">
         <Appearance/>
         <a href="/eligibility">Eligibility</a><a href={doc('/')}>Docs</a>
         <a href={doc('/safety/support/')}>Support</a><a href={doc('/safety/risks/')}>Risks</a>
         <a href={doc('/safety/terms/')}>Terms</a><a href={doc('/safety/privacy/')}>Privacy</a>
       </div>
+      <DemoTimeline/>
     </footer>
   </>;
 }

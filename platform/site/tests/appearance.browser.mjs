@@ -118,7 +118,8 @@ test('dark default, optional light, six public destinations, motion, reflow and 
     }
   }
   await page.getByRole('button',{name:'15 months',exact:true}).click();
-  await page.locator('.months-bar').waitFor();
+  await page.locator('footer').getByRole('button',{name:'15 months',pressed:true}).waitFor();
+  assert.equal(await page.locator('header .timeline-picker,.months-bar').count(),0);
   for(const path of paths){
     await page.goto(origin+path);
     await page.locator('main h1').first().waitFor();
@@ -126,7 +127,7 @@ test('dark default, optional light, six public destinations, motion, reflow and 
     await layout(page,320,'sample-'+(path.slice(1)||'home'));
   }
   await page.getByRole('button',{name:'First launch',exact:true}).click();
-  await page.locator('.months-bar').waitFor({state:'detached'});
+  await page.locator('footer').getByRole('button',{name:'First launch',pressed:true}).waitFor();
   await page.clock.setFixedTime(new Date(now));
   snapshot=true;
   await page.goto(origin+'/memes/10x');
