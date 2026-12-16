@@ -208,7 +208,11 @@ test('T02–05 full Unicode articles reassemble only for the original session an
   for(let i=0;i<4;i++)chunk(i);
   const {id,me}=a.write('',{upload,parts:4,article:true});
   assert.equal(me.used,1);
+  const preview=b.send('read',{}, {feed:'latest'}).posts.find(item=>item.id===id);
+  assert.equal(preview.excerpt,true);
+  assert.equal(preview.text,Array.from(text).slice(0,330).join(''));
   assert.equal(b.send('read',{}, {post:id}).post.text,text);
+  assert.equal(b.send('read',{}, {page:'compose',post:id}).post.text,text);
   assert.throws(()=>a.write('',{upload,parts:4,article:true}),/article/);
   assert.throws(()=>b.write(text+'!',{article:true}),/10000/);
 });

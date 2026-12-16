@@ -140,4 +140,11 @@ test('T02, T05, T22 · linked Earn composer, exact Unicode limit, safe native st
   assert.equal(await still.evaluate(async e=>{await e.decode();return e.naturalWidth;}),320);
   assert.equal(Array.from(await page.locator('.native span').first().textContent()).length,10000);
   await fit(page,390,'media');
+  const permalink=page.url().split('#')[0];
+  await page.goto(origin+'/social?feed=latest');
+  const tile=page.locator('.idea').filter({hasText:'StarSurvey'}).first();
+  await tile.getByText('Read article →').click();
+  assert.equal(page.url(),permalink);
+  await page.locator('.native span').first().waitFor();
+  assert.equal(Array.from(await page.locator('.native span').first().textContent()).length,10000);
 });

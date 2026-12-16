@@ -15,7 +15,7 @@ export type Member=Omit<Creator,'following'|'muted'>&{
   linked:number|null;walletChanged:number|null;recovered:number|null;cards:Card[];usable?:Card|null;reset:number;sustained:boolean;
 };
 export type Contribution={
-  id:string;revision:number;author:Creator;original:number;at:number;article:boolean;text:string;tags:string[];
+  id:string;revision:number;author:Creator;original:number;at:number;article:boolean;excerpt?:boolean;text:string;tags:string[];
   parent:string|null;credit:string;source:string;video:{id:string;available:boolean}|null;media:string[];alt?:string[];copies:string[];
   liked:boolean;likes:number;replies:number;score:Score|null;
 };

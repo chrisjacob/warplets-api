@@ -77,14 +77,14 @@ function Story({post,detail=false}:{post:Contribution;detail?:boolean}){
   const [share,setShare]=useState(own&&detail&&!post.copies.length&&location.hash==='#share');
   const url=links.post(post.id);
   const respond=links.compose(undefined,post.id);
-  const truncated=!detail&&post.text.length>350;
+  const truncated=!detail&&post.excerpt;
   return <article className="idea" aria-label={'Post by '+post.author.name}>
     <div className="author-line" data-creator={post.author.id}><Author author={post.author} at={post.at}/>
       {!own&&<CreatorActions author={post.author}/>}</div>
     {post.parent&&<a className="source-line" href={links.post(post.parent)}>↳ In response to the original post</a>}
     <a className="native" href={url}>{post.article&&<small>Article</small>}
-      <span dir="auto">{truncated?post.text.slice(0,330)+'…':post.text}</span>
-      {truncated&&<span className="read-on">Read article →</span>}</a>
+      <span dir="auto">{truncated?post.text+'…':post.text}</span>
+      {truncated&&<span className="read-on">Read {post.article?'article':'post'} →</span>}</a>
     {post.media.length>0&&<div className="idea-images">{post.media.map((image,i)=>
       <a key={image} href={url}><img src={'/api/studio/community/image/'+image} loading="lazy" alt={post.alt?.[i]||'Image '+(i+1)+' by '+post.author.name}/></a>)}</div>}
     {post.video&&(post.video.available?<figure className="local-film"><strong>▶ Prerecorded video · YouTube preview</strong>

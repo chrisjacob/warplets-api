@@ -47,8 +47,17 @@ export function readCommunity(db,who,q,now,controls,session){
     const author=row&&creators.get(row.person);
     return author&&(direct||!author.muted);
   }
-  function present(p){
+  function present(p,full=false){
     const body=JSON.parse(p.body);
+    // Keep the original revision intact. Only the canonical view and editor
+    // need the full article. Never cut an emoji in half in a feed preview.
+    if(!full&&body.text.length>350){
+      const letters=Array.from(body.text);
+      if(letters.length>350){
+        body.text=letters.slice(0,330).join('');
+        body.excerpt=true;
+      }
+    }
     return {...body,id:p.id,author:creators.get(p.person),at:p.at,original:p.original,revision:p.revision,parent:p.parent,
       likes:p.likes,liked:liked.has(p.id),replies:p.replies,copies:JSON.parse(p.copies),
       score:self===p.person?scoreForAuthor(JSON.parse(p.candidate),now):null};
@@ -70,11 +79,11 @@ export function readCommunity(db,who,q,now,controls,session){
     const replies=windowed('SELECT * FROM posts WHERE parent=? AND removed=0',[p.id],32);
     prepare([p,source,...replies].filter(Boolean));
     if(!visible(p,true))return data;
-    data.post=present(p);
+    data.post=present(p,true);
     if(self===p.person)data.referrals=db.prepare('SELECT shares,visits,joins FROM attribution WHERE post=?').get(p.id)
       ??{shares:0,visits:0,joins:0};
     if(visible(source,true))data.parent=present(source);
-    data.posts=replies.filter(row=>visible(row)).map(present);
+    data.posts=replies.filter(row=>visible(row)).map(p=>present(p));
     return data;
   }
   if(q.page==='compose')return data;
@@ -100,6 +109,6 @@ export function readCommunity(db,who,q,now,controls,session){
       priority:(1+Math.log2(1+p.likes+p.replies))/(1+Math.max(0,now-p.at)/86400000),
       weight:creators.get(p.person).discovery.weight})),40);
   }
-  data.posts=posts.slice(0,q.page==='home'?3:40).map(present);
+  data.posts=posts.slice(0,q.page==='home'?3:40).map(p=>present(p));
   return data;
 }
