@@ -7,6 +7,7 @@ import react from '@vitejs/plugin-react';
 // optional vendor SDKs and the original application. Review shared imports
 // deliberately, including lazy chunks and modules removed by tree shaking.
 const shared = new Set([
+  'studio/community/outrun.json',
   'site/src/wallet-adapters.ts', 'site/studio/preview-v1.json', 'domain/collections/policy.mjs',
   'security/canonical.mjs', 'server/base58.mjs',
   'earn/supported-post.mjs', 'earn/validation.mjs', 'studio/standard-v1.json', 'studio/community-v2.json', 'studio/participation-v3.json',
@@ -17,7 +18,7 @@ const shared = new Set([
   'studio/rewards/pool.mjs', 'studio/rewards/practice/session.mjs',
 ]);
 const artwork = new Set([
-  'assets/warplet-exponential.webp', 'assets/cards-campaign.webp', 'mark.svg',
+  'assets/warplet-exponential.webp', 'assets/cards-campaign.webp', 'assets/outrun.webp', 'mark.svg',
   'assets/BarlowCondensed-BlackItalic-Studio.ttf',
 ]);
 function browserBoundary(): Plugin {

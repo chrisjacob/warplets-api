@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react';
+import {Icon} from './icon';
 
 const key='studio:light';
 function preference(){
@@ -32,7 +33,7 @@ export function Appearance(){
   }
   return <>
     <button className="text" type="button" aria-pressed={light} onClick={toggle}>
-      <span aria-hidden="true">{light?'☀':'◐'}</span> Light theme
+      <Icon name={light?'sun':'moon'}/> Light theme
     </button>
     {failed&&<span role="status">Light theme unavailable. Try reloading.</span>}
   </>;

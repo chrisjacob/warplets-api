@@ -15,7 +15,7 @@ export function Earn(){
   const {data}=usePortfolio();
   return <>
     <CommunityProvider><CurrentResults/></CommunityProvider>
-    {(data||months||posts.length>0)&&<Deferred label="Sample history" anchors="history"><PastResults/></Deferred>}
+    {(data||months||posts.length>0)&&<Deferred label="Reward history" anchors="history"><PastResults/></Deferred>}
     {!months&&<Practice section="earn"/>}
   </>;
 }

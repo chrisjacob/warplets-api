@@ -1,6 +1,7 @@
 import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from 'react';
 import type {Score} from '../../studio/community/earn.mjs';
 import type {ResultsData} from './results';
+import outrun from '../../studio/community/outrun.json';
 
 export type Creator={
   id:string; name:string; wallet:string|null; streak:number; badges:number[]; title:string; percent:number;
@@ -40,6 +41,27 @@ export function useCommunity(){
   if(!state)throw Error('Community unavailable');
   return state;
 }
+// Preserve stored receipts, consent text and user content. Only map known
+// service messages when they are displayed, including older inbox entries.
+const serviceLabels=new Map([
+  ['Use a fictional alias of 3–20 letters, numbers or dashes.','Start your username with a letter. Use 3–20 letters, numbers, underscores or dashes.'],
+  ['Use the original sign-in method or choose another alias.','Use your original sign-in method or choose another username.'],
+  ['Check the local clock and restart recovery.','Check your clock and restart recovery.'],
+  ['Confirm your alias to close the profile.','Confirm your username to close the profile.'],
+  ['Local sessions full. Sign out of unused sessions.','Sign out of unused sessions and try again.'],
+  ['Local assessment paused. Your submission is saved for later review.','Assessment paused. Your submission is saved for later review.'],
+  ['Offline screen passed.','Review complete.'],
+  ['Media is paused. Keep your local draft.','Uploads are paused. Keep your draft and try again later.'],
+  ['Sample wallet verified. Check your public details.','Wallet linked. Check your public details.'],
+  ['Your sample awards are ready to review.','Your awards are ready to review.'],
+  ['Sample history already exists.','Reward history is already available.'],
+  ['Verify a sample wallet before quoting.','Verify a wallet before reviewing costs.'],
+  ['Choose a simulated outcome.','Choose an outcome.'],
+  ['Recheck your selection, deadline and quote. A fresh sample wallet proof is required within five minutes.',
+    'Recheck your selection, deadline and quote. Verify your wallet within five minutes of claiming.']
+]);
+export const serviceLabel=(message:string)=>serviceLabels.get(message)??message;
+
 async function request(input:Record<string,unknown>,revisionKey?:string|null){
   // A preview header outside Social only needs the bounded Home summary.
   const summary=area==='social'?null:page==='earn'?(context.score?null:'earn'):'home';
@@ -48,7 +70,15 @@ async function request(input:Record<string,unknown>,revisionKey?:string|null){
     plainRead?{credentials:'same-origin'}:{method:'POST',credentials:'same-origin',
     headers:{'content-type':'application/json'},body:JSON.stringify({...input,context,revisionKey})});
   const json=await response.json();
-  if(!response.ok)throw Error(json.message||'The preview is busy. Try again shortly.');
+  if(!response.ok)throw Error(serviceLabel(json.message||'Please try again shortly.'));
+  // Older workspaces retain the first editorial posts. Update only their
+  // original seed revisions for display, preserving IDs, replies and records.
+  if(json.topics?.pico)json.topics.pico[2]=outrun.title;
+  for(const p of [json.post,json.parent,...(json.posts??[])]){
+    if(p?.revision!==1)continue;
+    if(p.id==='lunar-relay'&&p.author?.id==='studio-0')p.text=outrun.post;
+    if(p.id==='race-day'&&p.author?.id==='studio-2')p.text=outrun.reply;
+  }
   return json as Community;
 }
 export function CommunityProvider({children}:{children:ReactNode}){
@@ -110,7 +140,7 @@ function CommunitySession({children}:{children:ReactNode}){
           await request({kind:'view',id:result.post.id,revision:result.post.revision},result.revisionKey).catch(()=>result);
       }
       if(!cancelled)setData(result);
-    }).catch(()=>{if(!cancelled)setError('Community unavailable. Other Studio tools remain accessible.');});
+    }).catch(()=>{if(!cancelled)setError('Couldn’t load your feed. Please try again.');});
     const resume=(e:PageTransitionEvent)=>{if(e.persisted)location.reload();};
     const channel='BroadcastChannel' in window?new BroadcastChannel('10x-profile'):null;
     updates.current=channel;

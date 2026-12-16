@@ -1,3 +1,4 @@
+import {Icon} from './icon';
 import { useEffect, useMemo, useState } from 'react';
 import { Facts } from './facts';
 import { previewSchedule } from './release-data';
@@ -27,7 +28,7 @@ function SaleResults({cut,added,token}:{cut:ValidSale;added:boolean;token:string
   const title=pending?'Awaiting pool proof':launched?'Pool activated':cut.passed?'Pool failed · funds recovered':'Raise failed';
   const b=cut.balance, allocated=cut.accepted>0n;
   return <>
-    <p className="kicker">Simulation · {title}</p>
+    <p className="kicker">Settlement · {title}</p>
     <h3>{sol(cut.accepted)} accepted</h3>
     <div className="funding" aria-hidden="true">
       <i style={{flex:String(cut.accepted)}}/><i style={{flex:String(cut.refund)}}/>{cut.grossWithdrawn>0n&&<i style={{flex:String(cut.grossWithdrawn)}}/>}
@@ -85,7 +86,7 @@ function CompareClose({example,changed,choose}:{example:Boundary;changed:boolean
         'All 40 qualify. The sale reaches its minimum. The qualifying Card belongs to an earlier collection.':
       changed?'40 wallets still qualify, but the last bid limits each wallet to 0.999999999 SOL. The sale misses its minimum by 40 lamports.':
         'The final wallet leaves 1 SOL. At the 10M token cap, all 40 wallets can contribute exactly 1 SOL each.'}</p>
-    <p className="small">Fictional wallets. The tested protocol cannot enforce this rule on its own. Deposits are disabled.</p>
+    <p className="small">The protocol cannot enforce this rule on its own. Deposits are disabled.</p>
   </div>;
 }
 export function LaunchExamples() {
@@ -107,7 +108,7 @@ export function LaunchExamples() {
   const linked=cut.ok&&cut.status==='launched'?cut.accepted:null;
   return <>
     <section id="presale" className="split block">
-      <div><p className="kicker">Presale simulator</p><h2>One clearing price.</h2>
+      <div><p className="kicker">Presale calculator</p><h2>One clearing price.</h2>
         <p>Each wallet can receive up to 10 million tokens. That cap can leave part of a raise unfilled even when demand exceeds the maximum.</p>
         <label htmlFor="scenario">Example at US$100 per SOL</label>
         <select id="scenario" value={scenario} onChange={e=>{
@@ -124,9 +125,9 @@ export function LaunchExamples() {
           </optgroup>
         </select>
         {typeof scenario==='number'?<>
-        <p className="small">{scenarios[scenario].description} All examples use fictional wallets. No live demand.</p>
+        <p className="small">{scenarios[scenario].description} These figures exclude live orders.</p>
         <button type="button" className="text" aria-expanded={added} aria-controls="example-wallet" onClick={()=>add(!added)}>
-          {added?'Remove test wallet':'+ Add a test wallet'}
+          <Icon name={added?'minus':'plus'}/> {added?'Remove wallet':'Add a wallet'}
         </button>
         <div id="example-wallet" hidden={!added}>
           <label htmlFor="commit">Commitment in SOL</label>
@@ -145,13 +146,13 @@ export function LaunchExamples() {
           {linked&&<><label htmlFor="vest-days">Days since trading opened · {days}</label>
             <input type="range" id="vest-days" min="0" max="30" value={days} onChange={e=>setDays(Number(e.target.value))}/>
             <p className="small">The allocation vests continuously over 30 days. No upfront unlock. This wallet has made no claims.</p>
-            <a className="link" href="#trading">Try this pool at launch ↓</a></>}
+            <a className="link" href="#trading">Try this pool at launch <Icon name="down"/></a></>}
         </>}
-        {cut.ok&&<a href="#close-result" className="link result-jump">View settlement ↓</a>}
+        {cut.ok&&<a href="#close-result" className="link result-jump">View settlement <Icon name="down"/></a>}
       </div>
       <div id="close-result" tabIndex={-1} className="box" aria-live="polite">
-        {cut.ok?<SaleResults cut={cut} token={token} added={typeof scenario!=='number'||added}/>:<p>Check the test wallet amounts to see the result.</p>}
-        <a href="#scenario" className="link result-jump">Change example ↑</a>
+        {cut.ok?<SaleResults cut={cut} token={token} added={typeof scenario!=='number'||added}/>:<p>Check the wallet amounts to see the result.</p>}
+        <a href="#scenario" className="link result-jump">Change example <Icon name="up"/></a>
       </div>
     </section>
     <Trading key={token+':'+(linked?.toString()??'standalone')} reserve={linked} token={linked?token:'$10X'}/>
@@ -159,14 +160,14 @@ export function LaunchExamples() {
 }
 
 const options:Record<LaunchSchedule,string>={
-  'exact-finish':'Preview · 1s steps, exact 1% end',
+  'exact-finish':'Default · 1s steps, exact 1% end',
   target:'Ideal curve · 1s steps',
   sdk:'SDK · ends at 1.000008%',
   'nine-second':'Exact endpoints · 9s steps',
 };
 const outcomes:Record<string,string>={
   'within-limits':'The example stays within the original limits.',
-  'no-wallet-consent':'Stopped. The simulated wallet declined.',
+  'no-wallet-consent':'Stopped. The wallet declined.',
   'fee-ceiling':'Stopped. The fee exceeds the original limit.',
   'stale-quote':'Stopped before sending. The quote expired. Review a new quote.',
   'stale-observation':'Stopped before sending. Current pool and block height evidence is missing.',
@@ -177,7 +178,7 @@ const outcomes:Record<string,string>={
 };
 function Comparison({second}:{second:number}) {
   return <details className="fee-compare"><summary>Compare fee schedules</summary>
-    <p>Example rates at second {second}, before lamport rounding. The preview uses one-second steps. Other curves are included for comparison only.</p>
+    <p>Example rates at second {second}, before lamport rounding. The default schedule uses one-second steps. Other curves are included for comparison only.</p>
     <Facts items={(Object.keys(options) as LaunchSchedule[]).map(schedule=>{
       const q=launchRate(second,schedule);
       return [options[schedule].split(' · ')[0],fixed(q.feePercent,7)+'%'];
@@ -236,8 +237,8 @@ function Trading({reserve,token}:{reserve:bigint|null;token:string}) {
     play(false);confirm(false);setSecond(90);setSchedule(previewSchedule);
   }
   return <section id="trading" className="split block" data-state={state}>
-    <div><p className="kicker">Public launch simulator</p><h2>The first 90 seconds.</h2>
-      <p>The preview starts at {fixed(launchRate(0,previewSchedule).feePercent,7)}% (90% rounded) and drops every second to exactly 1%. The default shows normal trading after protection.</p>
+    <div><p className="kicker">Launch fee calculator</p><h2>The first 90 seconds.</h2>
+      <p>The trading fee starts at {fixed(launchRate(0,previewSchedule).feePercent,7)}% (90% rounded) and drops every second to exactly 1%. The default shows normal trading after protection.</p>
       <label htmlFor="spend">Example spend in SOL</label>
       <input id="spend" aria-invalid={!quote} aria-describedby={!quote?'quote-error':undefined} inputMode="decimal" value={spend} onChange={e=>setSpend(e.target.value)} maxLength={64}/>
       <label htmlFor="slippage">Maximum slippage</label>
@@ -250,7 +251,7 @@ function Trading({reserve,token}:{reserve:bigint|null;token:string}) {
       </select>
       <label className="ack"><input type="checkbox" checked={ack} onChange={e=>{
         confirm(e.target.checked);play(false);if(!e.target.checked)setSecond(90);
-      }}/>I understand the rate can reach 90%, with fees rounded up to whole lamports. Show the high-fee simulation.</label>
+      }}/>I understand the rate can reach 90%, with fees rounded up to whole lamports. Show the high-fee period.</label>
       <label htmlFor="elapsed">Seconds after activation · {second}s</label>
       <input type="range" id="elapsed" min={0} max={90} step={1} disabled={!ack} value={second}
         aria-valuetext={second+' seconds. '+(amount?fee+' fee. ':'')+notice} onChange={e=>{play(false);setSecond(Number(e.target.value));}}/>
@@ -262,11 +263,11 @@ function Trading({reserve,token}:{reserve:bigint|null;token:string}) {
         {quote&&!stopped&&!unknown&&<span>Minimum · {units(quote.minimumUnits,9)} {token}</span>}
       </div>
       <button className="text" type="button" disabled={!ack} onClick={()=>play(!playing)}>
-        {playing?'Stop simulation':'Play 90-second simulation'}
+        {playing?'Pause fee schedule':'Play fee schedule'}
       </button>
       {(ack||schedule!==previewSchedule)&&<button className="text reset-fees" type="button" onClick={resetFees}>Reset fee controls</button>}
       <Comparison second={second}/>
-      <label htmlFor="latency">Simulated transaction conditions</label>
+      <label htmlFor="latency">Transaction conditions</label>
       <select id="latency" value={scenario} onChange={e=>setScenario(e.target.value)}>
         <option value="short">No price change · 0.5s</option>
         <option value="wallet">Slow wallet · 3s</option>
@@ -277,7 +278,7 @@ function Trading({reserve,token}:{reserve:bigint|null;token:string}) {
         <option value="pending">No confirmation at 16s · sent at 0.5s</option>
         <option value="unknown">Lost response after send</option>
       </select>
-      <a className="link quote-jump" href="#quote-details">Review quote details ↓</a>
+      <a className="link quote-jump" href="#quote-details">Review quote details <Icon name="down"/></a>
     </div>
     <div id="quote-details" tabIndex={-1} className="box fee-box" aria-live={playing?'off':'polite'}><p className="kicker">{reserve?'Presale example':'Separate example'} · {sol(quoteReserveLamports)} + 400M tokens</p>
       {quote?<><h3>{fee} fee</h3>
@@ -285,9 +286,9 @@ function Trading({reserve,token}:{reserve:bigint|null;token:string}) {
           'Blocked. The scheduled rate is above the '+String(ceiling)+'% limit.':
           'Blocked. Whole-lamport rounding takes this fee above the '+String(ceiling)+'% limit.'}</p>}
         {rounded&&!blocked&&<p className="rounding">Whole-lamport rounding raises the effective fee from {fixed(quote.feePercent,7)}% to {fixed(quote.effectiveFeePercent,6)}% on this amount.</p>}
-        {result&&!blocked&&<p className="simulation-outcome">{outcomes[result.status]??'Simulation unavailable. No transaction.'}</p>}
+        {result&&!blocked&&<p className="simulation-outcome">{outcomes[result.status]??'Estimate unavailable. No transaction.'}</p>}
         <Facts items={[
-          ['Scheduled rate',fixed(quote.feePercent,7)+'%'],['Local fee ceiling',String(ceiling)+'%'],
+          ['Scheduled rate',fixed(quote.feePercent,7)+'%'],['Fee ceiling',String(ceiling)+'%'],
           ['Next drop',quote.nextStepSeconds===null?'Finished':quote.nextStepSeconds+'s'],
           ['Protection left',quote.remainingSeconds+'s'],['Trading fee',units(quote.feeLamports,9)+' SOL'],
           ['Net spend',units(quote.netLamports,9)+' SOL'],['Market FDV',units(quote.marketFdvLamports,9)+' SOL'],
@@ -303,7 +304,7 @@ function Trading({reserve,token}:{reserve:bigint|null;token:string}) {
           <Facts items={[['Rechecked '+token,units(result.expectedUnits,9)],
             ['Rechecked entry FDV with fee',units(entryFdv(amount,result.expectedUnits),9)+' SOL']]}/>
         </>}
-        <p className="small">Each example starts at the beginning of the displayed second with fixed reserves. The headline includes lamport rounding and rounds up to six decimal places. Entry FDV uses total spend divided by tokens received, multiplied by the original supply. Price impact compares the net spend with the pool price before the trade. The fee ceiling and timer only govern local review. Network costs are excluded. No live quote or trade.</p></>:<>
+        <p className="small">Each example starts at the beginning of the displayed second with fixed reserves. The headline includes lamport rounding and rounds up to six decimal places. Entry FDV uses total spend divided by tokens received, multiplied by the original supply. Price impact compares the net spend with the pool price before the trade. The fee ceiling and timer apply to this calculation only. Estimates exclude network costs. Trading is disabled.</p></>:<>
         <h3>{noNet?'100% fee':fixed(rate.feePercent,7)+'% scheduled'}</h3>
         <p id="quote-error" role="alert" className="rounding">{noNet?
           'Blocked. Rounding takes the entire spend as a fee. No tokens would be received.':
@@ -314,7 +315,7 @@ function Trading({reserve,token}:{reserve:bigint|null;token:string}) {
           ['Trading fee',noNet?units(amount,9)+' SOL':'Unavailable'],
           ['Net spend',noNet?'0 SOL':'Unavailable'],['Transaction','Disabled']]}/>
       </>}
-      <a className="link quote-jump" href="#spend">Edit example spend ↑</a>
+      <a className="link quote-jump" href="#spend">Edit example spend <Icon name="up"/></a>
     </div>
   </section>;
 }

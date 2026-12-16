@@ -1,4 +1,10 @@
-# November campaign art
+# Studio campaign art
+
+## Outrun the drone · 16 December 2026
+
+`outrun.webp` is original AI-generated campaign art for the Robotics prompt. It is a 1536 × 1024 WebP export. The downloadable art and prompt are offered under CC0 to the extent 10X controls the rights. No brand marks, third-party endorsement or athlete identity are included.
+
+## November campaign art
 
 Two existing WebP files copied unchanged from the restored app-local checkout, platform/site/src/assets/brand (26 November). These are campaign illustrations. They do not assign Card metadata or imply utility for historical Warplets. Both use the existing owner-supplied purple character reference. Original PNGs and prompt records remain in the source checkout. The palette follows the November 26 black, white and green guideline.
 

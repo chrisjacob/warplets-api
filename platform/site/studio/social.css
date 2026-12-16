@@ -36,7 +36,10 @@
 .idea-images img{display:block;width:100%;border-radius:12px;margin-bottom:8px}
 .source-line{display:block;margin-block:14px}
 .reaction-row{color:#bec5c2;gap:0 24px;font-weight:600;font-size:14px;padding-top:6px}
-.reaction-row>*{display:inline-flex;min-height:42px;align-items:center}
+.reaction-row>*{display:inline-flex;min-height:42px;align-items:center;gap:6px}
+.reaction-row .ui-icon,.social-tools .ui-icon,.member-actions .icon-more{width:18px;height:18px}
+.social-tools a:not(.action){gap:6px}
+.inbox-unread{width:7px;height:7px;border-radius:50%;background:var(--green)}
 .reaction-row [aria-pressed=true]{color:#ff8387}
 .post-tools,.write-post details,.write-post fieldset,.creative-brief,.selections-grid article,.local-film{background:var(--sheet);border:1px solid var(--edge);padding:18px 20px;border-radius:16px;min-width:0;margin:14px 0}
 .post-tools summary,.write-post summary{font-weight:650;min-height:24px}
@@ -50,12 +53,21 @@
 .community-error button{font-weight:bold;text-decoration:underline}
 .mobile-topics{display:none}
 .side-feed{display:grid;gap:24px}
-.creative-brief{overflow:hidden;margin:0;padding:0;border-radius:22px}
-.orbit-art{display:block;width:100%;height:auto}
-.creative-brief>div{padding:22px}
-.creative-brief .kicker{font-size:11px;color:var(--green)}
-.creative-brief h3{font-size:clamp(31px,2.6vw,46px);line-height:1;margin:14px 0 6px}
-.creative-brief .source-line{display:inline-block;margin:0 0 0 12px}
+.creative-brief{overflow:hidden;margin:0;padding:0;border-radius:16px;container-type:inline-size}
+.creative-brief>div{padding:20px}
+.creative-brief .kicker{font-size:11px;color:var(--green);margin-bottom:0}
+.creative-brief h3{font-size:clamp(32px,11cqw,49px);line-height:.96;margin:10px 0 14px}
+.race-photo{display:block;width:100%;height:auto}
+.race-brief>div{position:relative;padding-top:0}
+.race-brief h3{font-size:clamp(38px,14cqw,62px);line-height:.91;text-wrap:balance}
+.race-brief .kicker{display:inline-flex;position:relative;transform:translateY(-50%) skew(-8deg);background:var(--green);color:var(--black);padding:4px 9px;font-size:10px;letter-spacing:.11em}
+:root[data-daylight] .community .race-brief .kicker{color:#fff}
+.race-brief p{font-size:15px;line-height:1.45}
+.brief-actions{display:flex;align-items:center;gap:4px 15px;flex-wrap:wrap;margin:12px 0 -8px}
+.brief-actions .source-line{display:flex;margin:0;min-height:42px;align-items:center;font-weight:600}
+.brief-actions .link{font-size:14px;min-height:42px}
+.brief-actions .starter-art{margin-left:auto;display:inline-flex;gap:6px;align-items:center;text-decoration:none;min-height:42px}
+@container(max-width:305px){.creative-brief>div{padding-inline:14px}.brief-actions{column-gap:10px}}
 .choose-topic label{margin-top:0}
 .choose-topic a{display:flex;align-items:center;justify-content:space-between;min-height:46px;border-bottom:1px solid var(--edge);font-size:15px;gap:16px}
 .choose-topic a span{font-size:13px;color:var(--muted);text-align:right}
@@ -81,13 +93,22 @@
 .selections-grid .native:hover{color:var(--green)}
 @media(max-width:850px){
  .social-grid,.selections-grid{grid-template-columns:1fr}
+ .social-grid{row-gap:0}
+ .social-grid .stream,.social-grid .side-feed{display:contents}
+ .social-grid .creative-brief{grid-row:3;margin-block:16px}
+ .social-grid .side-feed>.small{margin-top:24px}
  .social-heading{margin-bottom:18px}
- .mobile-topics{display:block;margin-left:auto}
+ .mobile-topics{display:block;margin:0 0 0 auto;border:0;padding:0}
+ .mobile-topics summary{list-style:none}
+ .mobile-topics summary::-webkit-details-marker{display:none}
+ .mobile-topics[open] summary .icon-chevron{transform:rotate(180deg)}
  .mobile-topics .choose-topic{position:absolute;inset:100% 0 auto;z-index:5;background:#131814;border-radius:14px;border:1px solid #4b554d;max-height:50vh;overflow:auto;padding:16px}
  .side-feed .choose-topic{display:none}
  .social-tools{font-size:14px;gap:8px 16px}
  .social-tools .action{font-size:14px;padding:0 16px;min-height:44px}
- .reaction-row{gap:0 18px}
+ .reaction-row{gap:0 16px}
+ .reaction-row .open-story{margin-left:auto;justify-content:center;min-width:32px}
+ .open-story span{display:none}
  .author-line{gap:8px}
  .author-line .byline{flex:1 1 170px}
  .byline small{font-size:12px}

@@ -1,8 +1,9 @@
+import {Icon} from './icon';
 import {useEffect, useRef, useState, type FormEvent} from 'react';
 import config from '../../studio/community-v2.json';
 import participation from '../../studio/participation-v3.json';
 import {destination, links} from './community-links';
-import {page, query, useCommunity, type Community, type Creator, type Member} from './community';
+import {page, query, serviceLabel, useCommunity, type Community, type Creator, type Member} from './community';
 import {doc} from './guide';
 import {demo} from './preview-mode';
 import './members.css';
@@ -45,39 +46,37 @@ function Join() {
     location.replace(next);
   }
   return <section className="member-join">
-    <p className="kicker">Local simulation · Free profile</p>
-    <h1>{data.me ? 'Signed in' : dashboard?'Demo sign-in':'Join or sign in'}<span>.</span></h1>
-    {data.me ? <a className="action" href={next}>Continue as {data.me.name} →</a> : challenge ?
+    <p className="kicker">10X account</p>
+    <h1>{data.me ? 'Signed in' : challenge?'Confirm sign-in':dashboard?'Sign in':'Join or sign in'}<span>.</span></h1>
+    {data.me ? <a className="action" href={next}>Continue as {data.me.name} <Icon name="arrow"/></a> : challenge ?
       <div className="member-code">
-        <p>{challenge.message}</p>
-        <p>Demo code <strong>{challenge.pin}</strong>. Valid until {utc(challenge.until)}.</p>
-        <p>The code stays in this preview. No message was sent.</p>
+        <p>Continue as <bdi>{alias.trim()}</bdi>.</p>
+        <p>Code <strong>{challenge.pin}</strong> · Expires {utc(challenge.until)}</p>
         <div className="member-tools">
-          <button className="action" ref={code} disabled={busy} onClick={confirm}>Confirm demo code</button>
+          <button className="action" ref={code} disabled={busy} onClick={confirm}>Confirm code</button>
           <button className="link" disabled={busy} onClick={() => show(null)}>Start over</button>
         </div>
       </div> :
       <form onSubmit={begin}>
-        <p>{dashboard?'Try My 10X, Social and Earn with a fictional profile. Switch between the first launch and 15 months of sample holdings at any time.':'Use Google or a 10X account with email. No wallet required.'}</p>
-        <label htmlFor="member-alias">Fictional alias</label>
-        <input id="member-alias" value={alias} onChange={e => name(e.target.value)}
+        <p>{dashboard?'Pick a username or enter yours to return to My 10X.':'Create a free profile to post, follow creators and compete in Earn.'}</p>
+        <label htmlFor="member-alias">Username</label>
+        <input id="member-alias" value={alias} disabled={busy} onChange={e => name(e.target.value)}
           pattern="[a-zA-Z][a-zA-Z0-9_\-]{2,19}" maxLength={20} required autoComplete="off" autoCapitalize="none"
           spellCheck={false} aria-describedby="alias-hint" placeholder="e.g. OrbitWriter"/>
-        <p className="small" id="alias-hint">{dashboard?'Keep this alias or choose your own. Use it again to return to this profile.':
-          'Start with a letter. Use 3–20 letters, numbers, underscores or dashes. Return with the same alias and method on this server.'}</p>
-        <p className="member-callout">{dashboard?'No email or wallet needed. Anyone with this alias can use the same demo profile.':'Both methods are simulated. Anyone with the alias and method can access this demo profile.'}</p>
+        <p className="small" id="alias-hint">Start with a letter. Use 3–20 letters, numbers, underscores or dashes.</p>
+        <p className="member-callout">Keep personal details private. Anyone with this username{!dashboard&&' and sign-in method'} can access this profile.</p>
         <label className="member-check"><input type="checkbox" required checked={ageConfirmed}
           onChange={e => confirmAge(e.target.checked)}/>I am at least {participation.access.minimumAge} years old.</label>
-        {dashboard?<button className="action" type="submit" value="email" disabled={busy||!ageConfirmed}>Continue to demo</button>:<>
+        {dashboard?<button className="action" type="submit" value="email" disabled={busy||!ageConfirmed}>Continue</button>:<>
         <button className="action" type="submit" value="google" disabled={busy||!ageConfirmed}>Continue with Google</button>
         <button className="option" type="submit" value="email" disabled={busy||!ageConfirmed}>Continue with email</button>
         <label className="member-check"><input type="checkbox" checked={recovery} onChange={e => recover(e.target.checked)}/>
           Recover an existing profile and sign out other sessions</label>
-        {recovery && <p>Recovery ends other sessions and cancels previously issued demo codes.
+        {recovery && <p>Recovery ends other sessions and cancels previous sign-in codes.
           Verify your wallet again before claiming. Recovery cannot restore keys or change a payment destination.</p>}
         </>}
-        <p className="small">One earning profile per person. Worldwide participation is planned, subject to local review. Your alias and posts are public.
-          {' '}<a href={doc('/safety/privacy/')}>Privacy guide ↗</a></p>
+        <p className="small">One earning profile per person. Your username and posts are public.
+          {' '}<a href={doc('/safety/privacy/')}>Privacy guide <Icon name="external"/></a></p>
       </form>}
   </section>;
 }
@@ -102,7 +101,7 @@ function FinancialProof({creator}: {creator: Creator | Member}) {
   const {wallet,positions,discovery,highest} = creator;
   if (!wallet) return <p>No verified wallet. Eligible posts use the default 1X.</p>;
   return <div className="member-finance">
-    <p>Sample wallet <a href={links.wallet(wallet)}>{short(wallet)}</a> · Highest active Card {highest ? highest + 'X' : 'none'}</p>
+    <p>Wallet <a href={links.wallet(wallet)}>{short(wallet)}</a> · Highest active Card {highest ? highest + 'X' : 'none'}</p>
     <p>Staked value · {discovery.usd === null ? 'Unavailable' :
       dollars(discovery.usd) + (discovery.missing ? ' known subtotal' : ' estimated')}
       {discovery.asOf != null && ' at ' + utc(discovery.asOf)}</p>
@@ -126,7 +125,7 @@ function Profile({creator}: {creator: Creator | Member}) {
     <div className="member-heading" data-creator={creator.id}>
       <span className="member-avatar" aria-hidden="true">{creator.name.slice(0,2).toUpperCase()}</span>
       <div>
-        <p className="kicker">{own ? 'My profile' : 'Creator'} · Local preview</p>
+        <p className="kicker">{own ? 'My profile' : 'Creator'}</p>
         <h1><bdi>{creator.name}</bdi><span>.</span></h1>
       </div>
       {'following' in creator && <CreatorActions author={creator}/>}
@@ -159,17 +158,16 @@ function Trust({me}: {me: Member}) {
       {me.penalty > 0 && <div><dt>Activity or conduct reduction</dt><dd>−{me.penalty}</dd></div>}
     </dl>
     <p>Post consistently, add original work and take part constructively. You can reach the full daily allowance without financial activity.</p>
-    <p>A verified social identity can contribute up to five Trust points. This optional test uses a simulated account.
-      No outside profile is contacted.</p>
+    <p>Social proof can add up to five Trust points. Linking is optional.</p>
     {!me.social && <label className="member-check">
       <input type="checkbox" checked={consent} onChange={e => agree(e.target.checked)}/>
-      I agree to associate a sample social identity with this profile.</label>}
+      I agree to link a social identity to this profile.</label>}
     <button className="option" disabled={busy || (!consent && !me.social)}
       onClick={async () => {
         const result = await send({kind:'socialProof',consent:true,active:!me.social});
         if (result) agree(false);
-      }}>{me.social ? 'Remove social proof' : 'Simulate social verification'}</button>
-    <a className="link" href={doc('/social/streaks/')}>Streak guide ↗</a>
+      }}>{me.social ? 'Remove social proof' : 'Add social proof'}</button>
+    <a className="link" href={doc('/social/streaks/')}>Streak guide <Icon name="external"/></a>
   </details>;
 }
 
@@ -193,7 +191,7 @@ function VerifyWallet({me}: {me: Member}) {
     if (result?.me?.wallet === wallet) setVerified(wallet);
   }
   return <details className="member-section" id="wallet">
-    <summary>{me.wallet ? 'Verified wallet · ' + me.wallet : 'Link a sample wallet'}</summary>
+    <summary>{me.wallet ? 'Linked wallet · ' + me.wallet : 'Link a wallet'}</summary>
     <p>Publishing and competing are free with a profile alone. To claim, you’ll need fresh proof from an existing self-custody wallet
       or a dedicated wallet you control. Never share a recovery phrase or private key.</p>
     {me.wallet && <>
@@ -205,17 +203,17 @@ function VerifyWallet({me}: {me: Member}) {
         Later posts use eligible Cards you still own.</p>
     </>}
     <p className="member-callout">Linking makes your wallet, estimated stake and highest active Card public.
-      The association can reveal your identity and attract targeting. This preview uses fictional wallets only.</p>
+      The association can reveal your identity and attract targeting.</p>
     {proof ? <div className="member-code">
-      <p>{proof.message}</p>
-      <p>Demo proof valid until {utc(proof.until)}. No real signature or payment.</p>
+      <p>Link {wallet} publicly to <bdi>{me.name}</bdi>? No signature, transaction or transfer.</p>
+      <p>Confirm by {utc(proof.until)}.</p>
       <div className="member-tools">
-        <button className="action" disabled={busy} onClick={verify}>Approve sample proof</button>
+        <button className="action" disabled={busy} onClick={verify}>Confirm link</button>
         <button className="link" disabled={busy} onClick={() => show(null)}>Cancel</button>
       </div>
     </div> : <>
-      <label>Sample wallet
-        <select value={wallet} onChange={e => {choose(e.target.value);agree(false);setVerified('');}}>
+      <label>Wallet
+        <select value={wallet} disabled={busy} onChange={e => {choose(e.target.value);agree(false);setVerified('');}}>
           {data.fixtureWallets.map(id => <option value={id} key={id}>{id}</option>)}
         </select>
       </label>
@@ -223,9 +221,9 @@ function VerifyWallet({me}: {me: Member}) {
         <>
           <label className="member-check"><input type="checkbox" checked={consent} onChange={e => agree(e.target.checked)}/>
             I understand that my linked wallet and holdings will be public.</label>
-          <button className="action" disabled={busy || !consent} onClick={prepare}>Review sample proof</button>
+          <button className="action" disabled={busy || !consent} onClick={prepare}>Review link</button>
         </>}
-      {verified && <p role="status">{verified} verified. <a className="text" href="/earn#claims">Review awards →</a></p>}
+      {verified && <p role="status">{verified} verified. <a className="text" href="/earn#claims">Review awards <Icon name="arrow"/></a></p>}
     </>}
   </details>;
 }
@@ -240,11 +238,10 @@ function Preferences({me}: {me: Member}) {
   }
   return <details id="preferences" className="member-section">
     <summary>Notification preferences</summary>
-    <p>All updates stay in your inbox. Try simulated email and push delivery here.
-      No real message, permission request or subscription.</p>
+    <p>All updates appear in your inbox. Email and push delivery are off.</p>
     <label className="member-check">
       <input type="checkbox" checked={draft.email} onChange={e => set({email:e.target.checked})}/>Email</label>
-    <label>Simulated push permission
+    <label>Push permission
       <select value={draft.permission} onChange={e => {
         const permission = e.target.value;
         set({permission,push:permission === 'allowed'});
@@ -267,7 +264,7 @@ function Preferences({me}: {me: Member}) {
     <label className="member-check"><input type="checkbox" checked={draft.quiet}
       onChange={e => set({quiet:e.target.checked})}/>Quiet mode · Group routine updates</label>
     <p>Security and expiry reminders stay immediate on enabled channels.
-      Lock-screen previews omit private details.</p>
+      Lock-screen alerts omit private details.</p>
     <button className="option" disabled={busy} onClick={async () => {
       const result = await send({kind:'preferences',settings:draft});
       if (result?.me) {edit(result.me.settings);update('Preferences saved.');}
@@ -297,14 +294,14 @@ function Queue() {
     <ol className="member-list">{data.queue.map(item =>
       <li key={item.id}>
         <strong>{item.action} · {utc(item.at)}</strong>
-        <p>{item.reason}</p>
-        {item.action === 'queued' && <a href={links.retry(item.id)}>Review saved draft →</a>}
+        <p>{serviceLabel(item.reason)}</p>
+        {item.action === 'queued' && <a href={links.retry(item.id)}>Review saved draft <Icon name="arrow"/></a>}
         {item.action === 'hold' && <p>This item is awaiting a factual review. No deadline is promised.</p>}
         {['block','correct'].includes(item.action) && <button className="link" disabled={busy}
           onClick={()=>send({kind:'recheck',id:item.id})}>Request a factual review</button>}
         <p className="small">Reference {item.id}</p>
       </li>)}</ol>
-    <a className="link" href={doc('/social/moderation/')}>Moderation and reporting ↗</a>
+    <a className="link" href={doc('/social/moderation/')}>Moderation and reporting <Icon name="external"/></a>
   </details>;
 }
 
@@ -312,13 +309,13 @@ function CloseProfile({me}: {me: Member}) {
   const {data,busy,send} = useCommunity();
   const [alias, setAlias] = useState('');
   return <details id="close-profile" className="member-section">
-    <summary>Close local profile</summary>
-    <p className="member-callout">Closing hides your posts, removes your profile and ends access to this simulation.
-      It cannot revoke an earlier CC0 dedication. Local history, moderation reports, rights evidence and settlement records remain.
+    <summary>Close profile</summary>
+    <p className="member-callout">Closing hides your posts, removes your profile and signs you out.
+      It cannot revoke an earlier CC0 dedication. Account history, moderation reports, rights evidence and settlement records remain.
       This action cannot be undone.</p>
     <p><a className="link" href="/earn#claims">Check claims in Earn</a> before closing.
       For a pending claim, choose <strong>Reconcile batch</strong> first.
-      A new profile using the same alias cannot access these awards.</p>
+      A new profile using the same username cannot access these awards.</p>
     <label>Enter {me.name} to confirm closure
       <input autoComplete="off" autoCapitalize="none" value={alias} onChange={e => setAlias(e.target.value)}/>
     </label>
@@ -363,7 +360,7 @@ function Personal({me}: {me: Member}) {
 function Inbox({me}: {me: Member}) {
   const {data,busy,send} = useCommunity();
   return <>
-    <p className="kicker">Private · Local preview</p>
+    <p className="kicker">Notifications</p>
     <h1>Inbox<span>.</span></h1>
     <div className="member-tools">
       <a href={links.profile} className="link">My profile</a>
@@ -375,14 +372,14 @@ function Inbox({me}: {me: Member}) {
     <ol className="member-list">{data.notices.map(n => <li key={n.id}>
       <a href={destination(n.target)}>
         <span className="member-event">{!n.seen && <strong>New · </strong>}{n.kind} · {utc(n.at)}</span>
-        <bdi>{n.label}</bdi>
+        <bdi>{serviceLabel(n.label)}</bdi>
       </a>
       <p className="small">In app{Object.entries(n.deliveries).map(([key,v]) =>
-        <span key={key}> · {key} {v.status}</span>)}</p>
+        <span key={key}> · {key} {v.status==='simulated'?'not sent':v.status}</span>)}</p>
     </li>)}</ol>
     <div className="member-tools">
       {location.search && <a className="link" href={links.inbox}>Latest notices</a>}
-      {data.older && <a className="link" href={links.inbox+'?notice='+data.older}>Older notices →</a>}
+      {data.older && <a className="link" href={links.inbox+'?notice='+data.older}>Older notices <Icon name="arrow"/></a>}
     </div>
     <p className="small">Open Earn directly for current deadlines. Never sign or send funds from a notification.</p>
   </>;
@@ -406,16 +403,16 @@ export function Members() {
   }, [me?.id]);
   return <div className="member-page" key={me?.id ?? 'guest'}>
     {page === 'wallet' ? <>
-      <p className="kicker">Sample wallet explorer · Local simulation</p>
+      <p className="kicker">Wallet explorer</p>
       <h1>Wallet<span>.</span></h1>
       {owner?.wallet ? <>
-        <p>Sample ID · 10X-preview-{owner.wallet}</p>
-        <a className="link" href={links.creator(owner.id)}>View {owner.name} →</a>
+        <p>Wallet ID · {owner.wallet}</p>
+        <a className="link" href={links.creator(owner.id)}>View {owner.name} <Icon name="arrow"/></a>
         <FinancialProof creator={owner}/>
-      </> : <p>No public association for this sample.</p>}
+      </> : <p>No public profile is linked to this wallet.</p>}
     </> : page === 'creator' ? creator ? <Profile creator={creator}/> : <>
       <h1>Profile unavailable<span>.</span></h1>
-      <a className="link" href={links.feed()}>Back to Social →</a>
+      <a className="link" href={links.feed()}>Back to Social <Icon name="arrow"/></a>
       {me && <a className="link" href={links.profile + '#controls'}>Manage blocks</a>}
     </> : !me || page === 'join' ? <Join/> :
       page === 'inbox' ? <Inbox me={me}/> : <Personal me={me}/>}

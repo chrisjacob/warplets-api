@@ -1,3 +1,4 @@
+import {Icon} from './icon';
 import { useEffect, useState } from 'react';
 import { Facts, quantity } from './facts';
 import { PairHistory, type Pair } from './pair-history';
@@ -56,7 +57,7 @@ function ArchiveView({cards}:{cards:boolean}) {
     if(data&&location.hash==='#'+target) document.getElementById(target)?.scrollIntoView();
   },[data,anchor,cards]);
   return <><section className="split block archive" id={anchor}>
-    {!data?<p role="status">{data===null?'The sample history is unavailable.':'Loading sample history…'}</p>:
+    {!data?<p role="status">{data===null?'History unavailable.':'Loading history…'}</p>:
       data.cards?<CardBrowser history={data.history}/>:<TokenBrowser history={data.history}/>}
   </section>
   {data?.cards&&<PairHistory pairs={data.history.pairs}/>}</>;
@@ -70,26 +71,26 @@ function CardBrowser({history}:{history:History}) {
   const data=series[index], card=data.cards[number];
   return <>
     <div>
-      <p className="kicker">Synthetic collection · {data.id}</p>
+      <p className="kicker">Collection · {data.id}</p>
       <h2>Explore the Cards.</h2>
-      <p>Choose a sample Card to see how time and transfers affect its rewards. The selected Levels illustrate specific cases. Artwork and collector names are placeholders.</p>
+      <p>Choose a Card to see how its Level, age and ownership affect rewards.</p>
       <label htmlFor="edition">Collection after {history.latestIndex} successful launches</label>
       <select id="edition" value={index} onChange={e=>{choose(Number(e.target.value));select(2);}}>
         {series.map((c,i)=><option key={c.id} value={i}>{c.id} · Opened {day(c.opensAt)}</option>)}
       </select>
-      <div className="deck" role="group" aria-label="Sample Cards">
+      <div className="deck" role="group" aria-label="Cards in this collection">
         {data.cards.map((item,i)=><button type="button" aria-pressed={i===number}
           aria-label={item.assetId+', Level '+item.level+'X'} key={item.assetId}
           onClick={()=>select(i)} className={'print '+item.attributes.backdrop}>
           <span>{item.assetId}</span><strong>{item.level}X</strong><span>{item.attributes.model}</span>
         </button>)}
       </div>
-      <a href="#card-details" className="link jump">See {card.assetId} details ↓</a>
+      <a href="#card-details" className="link jump">See {card.assetId} details <Icon name="down"/></a>
       <details className="edition-stats"><summary>Collection statistics · {data.minted} of 1,000 minted</summary>
-      <Facts items={[['Sample mint price',quantity(data.priceLamports)+' SOL'],
+      <Facts items={[['Mint price',quantity(data.priceLamports)+' SOL'],
         ['Minted',data.minted+' / '+data.supply.toLocaleString('en-US')],
         ['Active',String(data.active)],['Collectors',String(data.holders)],['Later launches',String(data.age)]]}/></details>
-      <p className="small">Balances are from a separate test history at {stamp(history.asOf)}. There is no live listing, mint or claim.</p>
+      <p className="small">Illustrative balances as of {stamp(history.asOf)}. Listings, minting and claims are unavailable.</p>
     </div>
     <CardDetails key={card.assetId} card={card} collection={data}/>
   </>;
@@ -116,8 +117,8 @@ function CardDetails({card,collection}:{card:Card;collection:Collection}) {
       <p className="small">{BigInt(reward.beforeTransfer)>0n?'The seller claimed '+quantity(reward.beforeTransfer)+' $'+reward.meme+' before transferring this Card.':'A seller can claim before purchase.'} Verify the current owner and balance again before relying on either.</p>
     </>:<p className="small">No accrued rewards. Minting after the reward period adds no historical balance.</p>}
     <div className="actions sequence">
-      <a className="link" href={'/memes?sample='+(reward?.meme??collection.id)+'#history'}>Inspect this reserve →</a>
-      <a className="link jump" href="#edition">Change Card ↑</a>
+      <a className="link" href={'/memes?sample='+(reward?.meme??collection.id)+'#history'}>Inspect this reserve <Icon name="arrow"/></a>
+      <a className="link jump" href="#edition">Change Card <Icon name="up"/></a>
     </div>
   </div>;
 }
@@ -128,14 +129,14 @@ function TokenBrowser({history}:{history:LaunchHistory}) {
   const [index,choose]=useState(()=>desired?Math.max(0,launches.findIndex(item=>item.id===desired)):0);
   const item=launches[index];
   return <>
-    <div><p className="kicker">Synthetic archive · {day(history.asOf)}</p>
+    <div><p className="kicker">Release history · {day(history.asOf)}</p>
       <h2>Follow a launch.</h2>
-      <p>Explore a separate test history spanning twelve monthly attempts. A failed presale does not advance the Card clock. Earlier collections can keep earning from later memes while active.</p>
+      <p>Compare twelve monthly launch scenarios. A failed presale does not advance the Card clock. Earlier collections can keep earning from later memes while active.</p>
       <label htmlFor="history-launch">Monthly attempt</label>
       <select id="history-launch" value={index} onChange={e=>choose(Number(e.target.value))}>
         {launches.map((l,i)=><option key={l.at} value={i}>{day(l.at)} · {l.id??'Refunded'}</option>)}
       </select>
-      <p className="small">Example dates and token names illustrate accounting only. There are no actual past launches or financial returns here.</p>
+      <p className="small">These calculations illustrate how rewards accrue. They do not represent past returns.</p>
     </div>
     <div className="box" aria-live="polite">
       {item.id!==null?<><p className="kicker">{item.status} · Card reserve</p>
@@ -146,7 +147,7 @@ function TokenBrowser({history}:{history:LaunchHistory}) {
           ['Awaiting claim',quantity(item.cards.claimable)],['Due for burn',quantity(item.cards.toBurn)],
           ['Rounding reserve',quantity(item.cards.roundingReserve)]]}/>
         <p className="small">All values are ${item.id} units. Released units include claims, outstanding rewards, idle allocations due for burn and rounding.</p>
-        <a className="link" href={'/cards?sample='+item.id+'#collection'}>Browse these Cards →</a>
+        <a className="link" href={'/cards?sample='+item.id+'#collection'}>Browse these Cards <Icon name="arrow"/></a>
       </>:<><p className="kicker">No token · No new Cards</p><h3>Refunded</h3>
         <p>In this example every commitment was returned. There is no pool, no new reward budget and no change to the successful-launch index.</p></>}
     </div>

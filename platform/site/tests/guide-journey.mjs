@@ -34,13 +34,22 @@ test('keyboard navigation, archived terms, and the two-way public guide journey'
     await page.waitForURL(guide+'/');
     await page.getByText(/Open preview/).first().click();
     await page.waitForURL(app+'/');
+    const header=page.locator('header');
+    const logo=header.getByRole('link',{name:'10X.meme home',exact:true});
+    const nav=page.getByRole('navigation',{name:'Main'});
+    await logo.waitFor();
+    assert.equal(await header.locator('a[href="/"]').count(),1);
+    assert.equal(await logo.getAttribute('aria-current'),'page');
+    assert.deepEqual(await nav.locator('a:visible').allTextContents(),['Social','Memes','Cards','Stake','Earn']);
     for(const tab of ['Social','Memes','Cards','Stake','Earn','Home']){
-      const target=width<=850&&tab==='Home'?page.locator('.mobile-home'):
-        page.getByRole('navigation',{name:'Main'}).getByRole('link',{name:tab});
+      const target=tab==='Home'?logo:nav.getByRole('link',{name:tab,exact:true});
       await target.click();
       await page.locator('h1').waitFor();
-      assert.equal(await page.locator('nav a[aria-current]').textContent(),tab);
+      assert.equal(await target.getAttribute('aria-current'),'page');
+      assert.equal(await header.locator('[aria-current="page"]').count(),1);
     }
+    assert.equal(page.url(),app+'/');
+    assert.equal(await page.title(),'Home · 10X.meme');
     await page.getByRole('link',{name:'Explore $10X'}).first().click();
     await page.getByRole('link',{name:/Launch rules/}).click();
     await page.waitForURL(guide+'/archive/standard-v1/');

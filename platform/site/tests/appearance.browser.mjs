@@ -117,7 +117,7 @@ test('dark default, optional light, six public destinations, motion, reflow and 
       }
     }
   }
-  await page.getByRole('button',{name:'Preview 15 months',exact:true}).click();
+  await page.getByRole('button',{name:'15 months',exact:true}).click();
   await page.locator('.months-bar').waitFor();
   for(const path of paths){
     await page.goto(origin+path);
@@ -125,7 +125,7 @@ test('dark default, optional light, six public destinations, motion, reflow and 
     await scheme('light');
     await layout(page,320,'sample-'+(path.slice(1)||'home'));
   }
-  await page.getByRole('button',{name:'Exit preview',exact:true}).click();
+  await page.getByRole('button',{name:'First launch',exact:true}).click();
   await page.locator('.months-bar').waitFor({state:'detached'});
   await page.clock.setFixedTime(new Date(now));
   snapshot=true;

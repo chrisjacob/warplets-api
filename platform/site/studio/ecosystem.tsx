@@ -1,3 +1,4 @@
+import {Icon} from './icon';
 import {createContext, useContext, useEffect, useState, type ReactNode} from 'react';
 import {founding, type Release} from './release-data';
 import {isPool,type Pool,type Post} from './participate-data';
@@ -47,7 +48,6 @@ export function FeedProvider({children}:{children:ReactNode}) {
   },[]);
   return <Public.Provider value={feed}>
     {failed&&<div className="notice" role="alert">Release updates unavailable. Showing the founding plan. <button onClick={()=>location.reload()}>Retry</button></div>}
-    {feed.simulation&&<div className="notice">Simulation · Sample releases and activity only</div>}
     {children}
   </Public.Provider>;
 }
@@ -137,7 +137,6 @@ async function readSnapshot(session:Session,signal:AbortSignal):Promise<Snapshot
 // Key this subtree by the non-authenticating revision. Account changes
 // synchronously discard form drafts, pair selections and pending reads.
 export function PortfolioProvider({session,children}:{session:Session|null;children:ReactNode}){
-  const feed=useFeed();
   const [attempt,setAttempt]=useState(0);
   const [state,setState]=useState<State>(session?'loading':'disconnected');
   const [access,setAccess]=useState<Snapshot|null>(null);
@@ -173,7 +172,6 @@ export function PortfolioProvider({session,children}:{session:Session|null;child
   },[session,attempt]);
   function retry(){setState('loading');setAccess(null);setAttempt(n=>n+1);}
   return <Private.Provider value={{state,wallet:session?.wallet??null,data:access?.balances??null,access,retry}}>
-    {access?.simulation&&!feed.simulation&&<div className="notice">Sample wallet · All positions and rewards are simulated</div>}
     {children}
   </Private.Provider>;
 }
@@ -181,11 +179,11 @@ export function PortfolioProvider({session,children}:{session:Session|null;child
 export function PersonalStatus(){
   const {state,retry}=usePortfolio();
   const {months}=useFeed();
-  if(months&&state==='disconnected')return <p>Choose <b>Sample wallet</b> above to explore a collector’s positions without signing in.</p>;
+  if(months&&state==='disconnected')return <p>Choose <b>My portfolio</b> above to view your positions.</p>;
   if(state==='ready')return null;
-  if(state==='disconnected')return <p>Check a public address without signing. You can sign in for a personal rank once a holder list is available. <a className="text" href="/eligibility">Check eligibility →</a></p>;
-  if(state==='loading')return <p role="status">Checking your local snapshot…</p>;
-  if(state==='unavailable')return <p>Balances and rewards are unavailable. This preview can only check local eligibility and holder records.</p>;
+  if(state==='disconnected')return <p>Check a public address without signing. You can sign in for a personal rank once a holder list is available. <a className="text" href="/eligibility">Check eligibility <Icon name="arrow"/></a></p>;
+  if(state==='loading')return <p role="status">Checking your balances…</p>;
+  if(state==='unavailable')return <p>Balances and rewards are unavailable. You can still check eligibility and holder rank.</p>;
   return <p role="alert">{state==='stale'?'Snapshot expired. Amounts are hidden until refreshed.':'Your records could not be verified.'} <button className="text" onClick={retry}>Check again</button></p>;
 }
 
@@ -204,6 +202,6 @@ export function Claims({position,only}:{position:Position;only?:Category}) {
       <p>Claim to your wallet first. If you later choose to stake, verify the claim settled before approving a separate stake. A failed stake leaves the claimed tokens in your wallet.</p>
       <div className="actions"><button disabled className="option">Claim</button><button disabled className="option">Claim &amp; {k==='stake'?'Restake':'Stake'}</button></div></>}
     <p className="small">Transfers are unavailable. Fees, delivery and recovery have yet to be verified. No automatic staking.</p>
-    <a className="link" href={doc(k==='refund'?'/memes/commitments/':k==='cards'?'/cards/rewards/':'/stake/claims/')}>How {k==='refund'?'refunds':'claims'} work →</a>
+    <a className="link" href={doc(k==='refund'?'/memes/commitments/':k==='cards'?'/cards/rewards/':'/stake/claims/')}>How {k==='refund'?'refunds':'claims'} work <Icon name="arrow"/></a>
   </details>)}</div>;
 }

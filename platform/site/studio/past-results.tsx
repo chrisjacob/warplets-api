@@ -1,3 +1,4 @@
+import {Icon} from './icon';
 import {useState} from 'react';
 import {Claims,doc,format,positive,standard,useFeed,usePortfolio} from './ecosystem';
 import type {Post} from './participate-data';
@@ -41,7 +42,7 @@ function CreatorRow({post}: {post: Post}) {
       <span>{release ? <a className="text" href={'/memes/' + release.id}>{'$' + post.ticker}</a> : '$' + post.ticker}
         {' · '}{post.score}/100 raw · {post.settled ? 'Settled' : 'Provisional'}</span>
     </div>
-    {link && <a className="link" href={link.href} target="_blank" rel="noopener noreferrer nofollow ugc">View on {link.platform} ↗</a>}
+    {link && <a className="link" href={link.href} target="_blank" rel="noopener noreferrer nofollow ugc">View on {link.platform} <Icon name="external"/></a>}
   </li>;
 }
 
@@ -57,8 +58,8 @@ function WeeklyBoard() {
   const entries = visible.filter(p => p.week === current).sort((a, b) => a.rank - b.rank);
   return <section id="history" className="weekly-board">
     <div>
-      <p className="kicker">Archive · pre-launch examples</p>
-      <h2>Sample weeks<span>.</span></h2>
+      <p className="kicker">Rankings archive</p>
+      <h2>Past weeks<span>.</span></h2>
       {months && <p>Ranks are global across all memes. Select a meme to browse its competition weeks.</p>}
       <div className={months ? 'monthly-results' : undefined}>
         {months && <div>
@@ -78,8 +79,8 @@ function WeeklyBoard() {
         </div>}
       </div>
       {!entries.length ? <>
-        <p>{months ? 'No sample results for this meme.' : 'No ranked posts yet. Discover creators here after the first weekly review.'}</p>
-        <a className="link" href={doc('/earn/rewards/')}>How weekly rewards work ↗</a>
+        <p>{months ? 'No results for this meme.' : 'No ranked posts yet. Discover creators here after the first weekly review.'}</p>
+        <a className="link" href={doc('/earn/rewards/')}>How weekly rewards work <Icon name="external"/></a>
       </> : <>
         <ol>{(months ? entries.slice(0, limit) : entries).map(post => <CreatorRow post={post} key={post.rank}/>)}</ol>
         {months && limit < entries.length && <button className="option" onClick={() => setLimit(limit + 5)}>
@@ -88,7 +89,7 @@ function WeeklyBoard() {
       </>}
     </div>
     <div className="rubric">
-      <p className="kicker">Historical example · v1</p>
+      <p className="kicker">Archived scoring · v1</p>
       <dl>
         <div><dt>Originality</dt><dd>35</dd></div>
         <div><dt>Relevance</dt><dd>25</dd></div>
@@ -96,7 +97,7 @@ function WeeklyBoard() {
         <div><dt>Organic impact</dt><dd>15</dd></div>
       </dl>
       <p className="small">The archived minimum was {standard.earn.quality}/100 before applying your highest active Card at entry. The archived plan used {standard.earn.rankingInfluence * 100}% Card influence on ranking. These values do not apply to current posts.</p>
-      <a className="link" href={doc('/earn/scoring/')}>How scoring works ↗</a>
+      <a className="link" href={doc('/earn/scoring/')}>How scoring works <Icon name="external"/></a>
     </div>
   </section>;
 }
@@ -106,7 +107,7 @@ export default function PastResults(){
   const {months,posts}=useFeed();
   const {data}=usePortfolio();
   return <>
-    <p className="small">Sample balances and older examples below are separate from current profile results.</p>
+    <p className="small">Wallet balances and past rankings are separate from your current profile results.</p>
     {data&&<MyEntries/>}
     {(months||posts.length>0)&&<WeeklyBoard/>}
   </>;

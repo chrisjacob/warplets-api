@@ -54,7 +54,7 @@ test('invited demo keeps one profile across timelines and never connects a walle
   await other.addInitScript(()=>sessionStorage.setItem('studio:demo-months:v1','collector'));
   await other.goto('https://studio.invalid/?months=15');
   await other.locator('.hero').waitFor();
-  assert.equal(await other.locator('.demo-timeline,.sample-holding').count(),0);
+  assert.equal(await other.locator('.timeline-picker,.sample-holding').count(),0);
   for(const width of [320,390,1366]){
     const page=await device(width,origin);
     await page.goto(origin);
@@ -67,35 +67,43 @@ test('invited demo keeps one profile across timelines and never connects a walle
 async function exercise(page,origin) {
   const button=name=>page.getByRole('button',{name,exact:true});
   const header=page.locator('header');
-  const login=header.getByRole('link',{name:'Demo sign-in'});
+  const login=header.getByRole('link',{name:'Sign in'});
   const profile=header.getByRole('link',{name:'My profile'});
   const holding=page.locator('.sample-holding');
+  const timeline=header.locator('.timeline-picker>button');
+  async function choose(label){
+    await timeline.click();
+    await button(label).click();
+    await button('Timeline · '+label).waitFor();
+  }
   const width=async()=>{
+    assert.doesNotMatch(await page.locator('body').innerText(),/local preview|demo (sign-in|code|profile)|sample (wallet|collector)|[♡♥↗↓→←↩]/i);
+    assert.equal(await header.locator('a[href="/"]').count(),1);
     await page.evaluate(()=>document.fonts.ready);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),page.viewportSize().width,page.url());
   };
   await login.waitFor();
   await width();
   await login.click();
-  const alias=await page.getByLabel('Fictional alias').inputValue();
+  const alias=await page.getByLabel('Username').inputValue();
   assert.match(alias,/^Orbit[a-f0-9]{6}$/);
   const age=page.getByLabel('I am at least 18 years old.');
   assert.equal(await age.isChecked(),false);
-  assert.equal(await button('Continue to demo').isDisabled(),true);
+  assert.equal(await button('Continue').isDisabled(),true);
   await width();
   await age.check();
-  await button('Continue to demo').click();
-  await button('Confirm demo code').click();
+  await button('Continue').click();
+  await button('Confirm code').click();
   const dashboard=page.getByRole('heading',{name:/My 10X/});
   const empty=page.getByText('No token positions or claims in this snapshot.');
   await dashboard.waitFor();
   await empty.waitFor();
   await page.getByText('Welcome back, '+alias,{exact:false}).waitFor();
   await width();
-  await button('15 months').click();
+  await choose('15 months');
   await holding.first().waitFor();
   assert.equal(await holding.count(),15);
-  assert.equal(await button('15 months').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#timeline-options button').last().getAttribute('aria-pressed'),'true');
   await page.getByText('Welcome back, '+alias,{exact:false}).waitFor();
   await width();
   for(const [path,selector,count] of [['/memes','.month-row',15],['/cards#mine','.edition-tile',17],
@@ -106,10 +114,10 @@ async function exercise(page,origin) {
     await profile.waitFor();
     await width();
     if(path==='/cards#mine'){
-      await button('First launch').click();
-      await page.locator('button[aria-pressed="true"]').filter({hasText:'First launch'}).waitFor();
+      await choose('First launch');
+      await page.locator('.card-page:not(.monthly-cards)').waitFor();
       assert.equal(await page.locator(selector).count(),0);
-      await button('15 months').click();
+      await choose('15 months');
       await page.locator(selector).first().waitFor();
     }
   }
@@ -118,7 +126,7 @@ async function exercise(page,origin) {
   await page.goto(origin+'/social/compose');
   const editor=page.locator('textarea').first();
   await editor.fill('Keep this draft');
-  await button('First launch').click();
+  await choose('First launch');
   assert.equal(await editor.inputValue(),'Keep this draft');
   await page.goto(origin);
   await empty.waitFor();
@@ -128,12 +136,12 @@ async function exercise(page,origin) {
   await login.waitFor();
   await page.goto(origin);
   await page.locator('.hero').waitFor();
-  await button('15 months').click();
+  await choose('15 months');
   await holding.first().waitFor();
   assert.equal(await holding.count(),15);
   await page.goto(origin+'/memes/nova');
   await page.locator('.month-detail').waitFor();
-  await button('First launch').click();
+  await choose('First launch');
   await page.waitForURL(origin+'/memes');
-  assert.equal(await button('First launch').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#timeline-options button').first().getAttribute('aria-pressed'),'true');
 }

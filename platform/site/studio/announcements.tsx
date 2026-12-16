@@ -20,17 +20,17 @@ export function AnnouncementDemo() {
       });
       discard(response);
       if(response.status!==202)throw Error();
-      setMessage('Demo request recorded. No email was sent or subscription created.');
+      setMessage('Preference recorded. No email was sent or subscription created.');
       agree(false);
-    } catch {setMessage('The demo is unavailable. No email was sent.');}
+    } catch {setMessage('Couldn’t save your preference. Please try again.');}
     finally {setBusy(false);}
   }
   return <details className="announcements">
-    <summary>Launch announcement demo</summary>
-    <p>Try the opt-in with a reserved test address. The example uses a confirmation step and supports unsubscribe. The preview cannot send email.</p>
+    <summary>Launch updates</summary>
+    <p>Register your interest in launch news. Email delivery is off.</p>
     <form onSubmit={send}>
-      <label className="ack"><input type="checkbox" checked={consent} onChange={e=>agree(e.target.checked)}/>Use demo@example.com to test launch updates. Include the campaign label “{source()}”.</label>
-      <button className="action" disabled={!consent||busy}>Test opt-in</button>
+      <label className="ack"><input type="checkbox" checked={consent} onChange={e=>agree(e.target.checked)}/>Include the campaign label “{source()}” with my request.</label>
+      <button className="action" disabled={!consent||busy}>Save preference</button>
       <p className="result" role="status">{message}</p>
     </form>
   </details>;

@@ -1,3 +1,4 @@
+import {Icon} from './icon';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import type { Adapter, Connection } from '../src/wallet-adapters';
 import { decode58 } from '../../server/base58.mjs';
@@ -278,7 +279,7 @@ export function Wallet({wallet, setWallet, canRank}:{wallet:string|null;setWalle
       <a className="wallet" href={location.pathname==='/eligibility'?'#address':'/eligibility'}>Check address</a>:
     <button onClick={open} disabled={writing} className="wallet"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="6" width="18" height="15" rx="3"/><path d="M4 7V5l12-3v4M21 11h-6v5h6"/></svg>{writing?'Please wait…':retryExit?'Retry sign-out':wallet?short(wallet):'My holder rank'}</button>}
     <dialog ref={dialog} onCancel={close} aria-labelledby="wallet-heading">
-      <button className="close" aria-label="Close wallet" onClick={close}>×</button>
+      <button className="close" aria-label="Close wallet" onClick={close}><Icon name="close"/></button>
       <h2 id="wallet-heading">{retryExit?'Sign out':wallet?'Signed in':review?'Review message':'My holder rank'}</h2>
       {retryExit?<><p role="alert">Sign-out could not be confirmed. Retry closes only the earlier session. A newer sign-in in another tab stays active.</p>
         <button className="action" disabled={writing} onClick={logout}>Retry sign-out</button></>:
@@ -287,7 +288,7 @@ export function Wallet({wallet, setWallet, canRank}:{wallet:string|null;setWalle
           <pre dir="ltr">{review.challenge.message}</pre>
           <div className="actions"><button className="action" disabled={busy} onClick={()=>sign(review)}>Sign message</button>
             <button className="text" onClick={close}>Cancel</button></div></>:<>
-          <p>Connecting shares your selected public address. To see your rank on Home, review one sign-in message with a test wallet. The local session lasts up to 24 hours.</p>
+          <p>Connecting shares your selected public address. To see your rank on Home, review one sign-in message. Use a separate wallet without funds. Your session lasts up to 24 hours.</p>
           <p className="small">No transaction or fee. Never share a recovery phrase or private key.</p>
           {!providers?<button className="action" disabled={busy} onClick={discover}>Show wallets</button>:
           accounts.length?accounts.map((a,i)=><button key={i} className="option address" disabled={busy} onClick={()=>choose(a)}>{a.address}</button>):
@@ -323,7 +324,7 @@ function AccessRules() {
         <div><dt>1 million or more</dt><dd>1.5×</dd></div>
         <div><dt>10 million or more</dt><dd>1.75×</dd></div>
       </dl>
-      <p>Ties favour the wallet that qualified first. The preview breaks any remaining ties with a fixed hash of the wallet address.</p>
+      <p>Ties favour the wallet that qualified first. A fixed hash of the wallet address breaks any remaining ties.</p>
     </details>
   </>;
 }
@@ -442,7 +443,7 @@ export function EligibilityPage({wallet,setCanRank}:RankingAvailability&{wallet:
       setLaunchId(launchId);
       const name=launchId==='founding'?'founding':'presale';
       setResult(eligible===null?'No '+name+' list has been loaded. Eligibility is unknown.':
-        (eligible?'Eligible on':'No access on')+' the local '+name+' list. Version '+v+'.');
+        (eligible?'Eligible on':'No access on')+' the '+name+' list. Version '+v+'.');
     } catch (e) {
       if(ticket===version.current)setResult(e instanceof Error && e.message==='400'?'Enter a valid Solana wallet address.':
         e instanceof Error&&e.message==='429'?'Too many checks. Retry in a minute.':'Check unavailable. Try again later.');
@@ -454,9 +455,9 @@ export function EligibilityPage({wallet,setCanRank}:RankingAvailability&{wallet:
     try {await navigator.clipboard.writeText(link);setCopy('Link copied');} catch {setCopy(link);}
   }
   return <section className="split">
-    <div><p className="kicker">{founding?'Founding presale · $10X':'Presale · Local preview'}</p><h1>Check<br/>eligibility<span>.</span></h1>
+    <div><p className="kicker">{founding?'Founding presale · $10X':'Presale'}</p><h1>Check<br/>eligibility<span>.</span></h1>
       <p className="lead">Use a public Solana address. No wallet connection, signature or fee required.</p>
-      <button className="text address" onClick={share}>{copy} ↗</button></div>
+      <button className="text address" onClick={share}>{copy} <Icon name="external"/></button></div>
     <div className="box">
       <h2>{founding?'Founding list':'Presale list'}</h2>
       <form onSubmit={lookup}>
@@ -467,17 +468,17 @@ export function EligibilityPage({wallet,setCanRank}:RankingAvailability&{wallet:
         <button className="action" disabled={busy||!value.trim()}>{busy?'Checking…':'Check address'}</button>
         <p role="status" className="result">{result}</p>
       </form>
-      <p className="small">Only the public address goes to the local list checker. A match gives no guaranteed allocation. A founding Card does not automatically grant access.</p>
+      <p className="small">We check only your public address. A match gives no guaranteed allocation. A founding Card does not automatically grant access.</p>
       <details><summary>What can 10X ask me to sign?</summary>
         <p><strong>Eligibility check</strong> · Nothing. No contract is involved. Cancel any wallet prompt during this check.</p>
         <p><strong>Optional holder rank</strong> · Connecting shares a public address. A separate sign-in message proves control of that address for this site.</p>
         <p><strong>Transactions</strong> · There is no verified live presale contract here. Never send SOL to secure a place on the list.</p>
-        <div className="actions"><a className="link" href={doc('/start/wallet/')}>Wallet guide ↗</a>
-          <a className="link" href={doc('/resources/contracts/')}>Verify contracts ↗</a></div>
+        <div className="actions"><a className="link" href={doc('/start/wallet/')}>Wallet guide <Icon name="external"/></a>
+          <a className="link" href={doc('/resources/contracts/')}>Verify contracts <Icon name="external"/></a></div>
       </details>
       <AccessRules/>
       <HolderRanking wallet={wallet} launchId={launchId} onLaunch={onLaunch} setCanRank={setCanRank}/>
-      <p className="small">Personal sign-in is offered only when a holder ranking exists. Your dashboard uses that same local session.</p>
+      <p className="small">Wallet sign-in becomes available when the holder rankings are ready. Your dashboard uses the same session.</p>
       <AnnouncementDemo/>
     </div>
   </section>;

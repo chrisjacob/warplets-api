@@ -11,7 +11,7 @@ The planned service is for adults aged {{access.minimumAge}} and over. [Availabi
 3. [Respond](/social/responses/) with your own take. Include the relevant topics and read the [CC0 notice](/social/cc0/) before publishing. A response is a post in its own right.
 4. Go to **Earn** to see how [automatic participation](/earn/participation/) works. Return to **Social** to check your [inbox](/social/notifications/).
 
-**Home** brings you back to the community. With a profile, check your progress and next action. A connected dashboard separates spendable tokens, vested principal, Card rewards, Stake rewards and Earn awards. A missing balance means the app cannot verify it.
+Select the **10X.meme** logo in the upper left to return to **Home**. On a phone, the other five destinations are in the bottom bar. With a profile, check your progress and next action. A connected dashboard separates spendable tokens, vested principal, Card rewards, Stake rewards and Earn awards. A missing balance means the app cannot verify it.
 
 ## Check a release
 

@@ -1,3 +1,4 @@
+import {Icon} from './icon';
 import './releases.css';
 import {links} from './community-links';
 import {lazy, useEffect, useState} from 'react';
@@ -29,7 +30,7 @@ function LaunchPlan() {
     <p>The opening window lasts {participation.presale.recoveryMinutes} minutes after closing. A confirmed missed opening means a full refund of remaining commitments. If the outcome is unknown, refunds wait for reconciliation.</p>
     <p>Regular sales last {standard.presaleHours} hours. If you qualify through a Card, hold the same active Card each time you add funds and at closing. You can regain eligibility by getting it back before closing. It cannot qualify a second buyer.</p>
     <p>If eligibility at closing cannot be verified, the sale is cancelled. Once non-opening is confirmed, remaining commitments are refundable in full. There is no rollover. A failed regular sale cancels its Card drop.</p>
-    <a href={doc('/memes/commitments/')} className="link">Commitments and refunds ↗</a>
+    <a href={doc('/memes/commitments/')} className="link">Commitments and refunds <Icon name="external"/></a>
   </details>;
 }
 
@@ -46,11 +47,11 @@ function ReleaseCover({release:r,detail=false}:{release:Release;detail?:boolean}
       {r.story&&<p>{r.story}</p>}
       {upcoming&&<p className="release-date">{r.opensAt?'Presale scheduled for '+date(r.opensAt):'Launch date pending · No sale open'}</p>}
       <div className="actions">
-        {!detail?<a className="action" href={pathFor(r)}>{action[r.phase]} ${r.ticker} <span aria-hidden="true">→</span></a>:
-          upcoming?<a className="action" href="/eligibility">Check eligibility →</a>:
-          <a className="action" href={hasEvent(r)?'#event':'#position'}>{hasEvent(r)?action[r.phase]:'Holdings & claims'} ↓</a>}
-        {upcoming&&(!detail?<a className="link" href="/eligibility">Check eligibility →</a>:
-          <a className="link" href={doc('/memes/eligibility/')}>How eligibility works ↗</a>)}
+        {!detail?<a className="action" href={pathFor(r)}>{action[r.phase]} ${r.ticker} <span aria-hidden="true"><Icon name="arrow"/></span></a>:
+          upcoming?<a className="action" href="/eligibility">Check eligibility <Icon name="arrow"/></a>:
+          <a className="action" href={hasEvent(r)?'#event':'#position'}>{hasEvent(r)?action[r.phase]:'Holdings & claims'} <Icon name="down"/></a>}
+        {upcoming&&(!detail?<a className="link" href="/eligibility">Check eligibility <Icon name="arrow"/></a>:
+          <a className="link" href={doc('/memes/eligibility/')}>How eligibility works <Icon name="external"/></a>)}
       </div>
       {upcoming&&detail&&<p className="small">Public address only. No wallet connection, signature or fee.</p>}
     </div>
@@ -63,7 +64,7 @@ function MarketRow({release:r}:{release:Release}) {
   return <a className="release-row" href={pathFor(r)}>
     <strong>${r.ticker}</strong><span>{r.name}</span>
     <span>{r.activatedAt?date(r.activatedAt):phases[r.phase]}</span>
-    <span>FDV · {fdv}</span><b aria-hidden="true">→</b>
+    <span>FDV · {fdv}</span><b aria-hidden="true"><Icon name="arrow"/></b>
   </a>;
 }
 
@@ -83,11 +84,11 @@ function Discovery({releases}:{releases:Release[]}) {
   return <>
     <div className="release-intro">
       <h1>Memes<span>.</span></h1>
-      <a className="link" href={doc('/memes/releases/')}>How releases work ↗</a>
+      <a className="link" href={doc('/memes/releases/')}>How releases work <Icon name="external"/></a>
     </div>
     {featured&&<ReleaseCover release={featured}/>}
     {releases.filter(r=>r!==featured&&(hasEvent(r)||r.phase==='upcoming')).map(r=>
-      <a key={r.id} className="release-row" href={pathFor(r)}><strong>${r.ticker}</strong>{r.name} · {phases[r.phase]} →</a>)}
+      <a key={r.id} className="release-row" href={pathFor(r)}><strong>${r.ticker}</strong>{r.name} · {phases[r.phase]} <Icon name="arrow"/></a>)}
     <Library releases={releases} phase="active"/>
     <Library releases={releases} phase="historical"/>
     {featured?.phase==='upcoming'&&!featured.deviations&&<LaunchPlan/>}
@@ -117,7 +118,7 @@ function Position({ticker}:{ticker:string}) {
     {position&&wallet?<><Facts items={[
       ['Liquid',format(position.liquid)],['Staked',format(position.staked)],['Unvested',format(position.unvested)],
     ]}/><Claims position={position}/></>:data?<p>No recorded position.</p>:<PersonalStatus/>}
-    <a className="link" href={doc('/memes/vesting/')}>How vesting works ↗</a>
+    <a className="link" href={doc('/memes/vesting/')}>How vesting works <Icon name="external"/></a>
   </div>;
 }
 
@@ -139,12 +140,12 @@ function TradingHistory({release:r}:{release:Release}) {
         ]}/><p className="small">Snapshot · {date(r.asOf)}. FDV values the full supply at the observed price. Peak values are historical.</p></>:
           <p>Market data unavailable.</p>}
         {legacy&&<p>New rewards have ended. Claimed tokens held in a wallet or staked can still count toward Long-Term Holder status.</p>}
-        <a className="link" href={doc('/memes/holders/')}>Long-Term Holder rankings ↗</a>
+        <a className="link" href={doc('/memes/holders/')}>Long-Term Holder rankings <Icon name="external"/></a>
       </div>
       <div className="box"><p className="kicker">Community</p><h3>Creator highlights</h3>
         {highlights.length?highlights.map(p=><p key={p.url||p.week+'-'+p.rank}><strong>{p.author}</strong> · {p.excerpt}</p>):<p>No settled creator highlights yet.</p>}
-        <div className="actions"><a className="link" href={earn+'#weekly'}>Weekly results →</a>
-          <a className="link" href={earn+'#submit'}>Explore Earn →</a></div>
+        <div className="actions"><a className="link" href={earn+'#weekly'}>Weekly results <Icon name="arrow"/></a>
+          <a className="link" href={earn+'#submit'}>Explore Earn <Icon name="arrow"/></a></div>
       </div>
     </section>
     <Deferred label="staking"><StakePanel ticker={r.ticker} embedded/></Deferred>
@@ -156,12 +157,12 @@ function Detail({release:r}:{release:Release}) {
   const {months}=useFeed();
   return <>
     <div className="topic-actions">
-      <a className="link" href={links.feed(r.id)}>See all posts about {r.name} →</a>
+      <a className="link" href={links.feed(r.id)}>See all posts about {r.name} <Icon name="arrow"/></a>
       <a className="option" href={links.compose(r.id)}>Post about ${r.ticker}</a>
       {r.phase==='historical'&&<p>This topic stays open. New work can qualify for current rewards.</p>}
     </div>
     {!months&&<>
-      <a href="/memes" className="link release-back">← All memes</a>
+      <a href="/memes" className="link release-back"><Icon name="back"/> All memes</a>
       <ReleaseCover release={r} detail/>
     </>}
     {r.deviations&&<p className="event-warning"><strong>Changes from the 10X Standard</strong> · {r.deviations}</p>}
@@ -172,15 +173,15 @@ function Detail({release:r}:{release:Release}) {
         <h2>{upcoming?'Before launch':'Launch record'}</h2>
         {upcoming&&<p>{r.id==='10x'?'Founding access uses a curated list of Solana wallets. A Card alone does not guarantee entry.':'Check the published eligibility rules before committing.'}</p>}
         {!r.deviations&&(months?
-          <p>In this simulation, presale vesting lasts {standard.vestingDays} days and community rewards run for {standard.rewardMonths} months from launch.</p>:
+          <p>Presale vesting lasts {standard.vestingDays} days and community rewards run for {standard.rewardMonths} months from launch.</p>:
           <p>Under the plan, presale tokens vest over {standard.vestingDays} days from actual public launch. Community rewards run for {standard.rewardMonths} months.</p>)}
         <Facts items={[
           ['Public launch',r.activatedAt?date(r.activatedAt):'Unconfirmed'],
           ['Token address',months?'No real token':r.mint??'Not published'],
         ]}/>
         <div className="actions">
-          <a className="link" href={doc('/archive/'+r.spec+'/')}>{r.deviations?'Baseline rules':'Launch rules'} ↗</a>
-          <a className="link" href={doc('/memes/protection/')}>Trading fees ↗</a>
+          <a className="link" href={doc('/archive/'+r.spec+'/')}>{r.deviations?'Baseline rules':'Launch rules'} <Icon name="external"/></a>
+          <a className="link" href={doc('/memes/protection/')}>Trading fees <Icon name="external"/></a>
         </div>
         {upcoming&&!r.deviations&&<LaunchPlan/>}
       </div>
@@ -203,10 +204,10 @@ function Examples() {
     return ()=>window.removeEventListener('hashchange',follow);
   },[]);
   return <details id="release-examples" open={open} onToggle={e=>setOpen(e.currentTarget.open)}>
-    <summary>Try a presale, trading fees and launch history · Local examples</summary>
+    <summary>Presale calculator, trading fees and launch history</summary>
     {open&&<>
-      <p>These fictional cases are independent of any current release. No real funds, prices or participants.</p>
-      <Deferred label="launch simulator" anchors={anchors}><LaunchExamples/></Deferred>
+      <p>Compare how demand and timing affect allocations, refunds and trading costs. These calculations exclude live orders.</p>
+      <Deferred label="launch calculator" anchors={anchors}><LaunchExamples/></Deferred>
       <Deferred label="launch history"><Archive/></Deferred>
     </>}
   </details>;
@@ -219,5 +220,5 @@ export function Memes({releases,slug}:{releases:Release[];slug?:string}) {
     {selected&&<Detail release={selected}/>}
   </MonthlyReleases>;
   if(!slug)return <Discovery releases={releases}/>;
-  return selected?<Detail release={selected}/>:<><h1>Meme unavailable</h1><a className="link" href="/memes">← All memes</a></>;
+  return selected?<Detail release={selected}/>:<><h1>Meme unavailable</h1><a className="link" href="/memes"><Icon name="back"/> All memes</a></>;
 }

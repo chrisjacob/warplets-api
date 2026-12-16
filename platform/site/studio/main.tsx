@@ -8,6 +8,7 @@ import {LaunchBanner} from './release-data';
 import {Home} from './home';
 import {demo,mode,PreviewButton,DemoTimeline} from './preview-mode';
 import {links as communityLinks} from './community-links';
+import {Icon} from './icon';
 import './studio.css';
 import './ecosystem.css';
 
@@ -39,7 +40,6 @@ const MonthHome=lazy(()=>import('./month-home'));
 const InvitedPreview=demo?lazy(()=>import('./invited-preview')):null;
 
 const links=[
-  ['/','Home','M3 10 12 3l9 7v11h-6v-7H9v7H3Z'],
   ['/social','Social','M4 4h16v12H9l-5 4V4ZM8 8h8M8 12h5'],
   ['/memes','Memes','M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM8 14q4 5 8 0M9 9v1m6-1v1'],
   ['/cards','Cards','M9 4h11v15H9zM6 6l-3 14 12 2M13 9l3 5m0-5-3 5'],
@@ -49,51 +49,50 @@ const links=[
 const path=location.pathname;
 const slug=path.startsWith('/memes/')?path.slice(7):undefined;
 const section=slug?'/memes':path.startsWith('/social/')?'/social':path;
-const page=links.find(([url])=>url===section)?.[1]??'Eligibility';
+const page=section==='/'?'Home':links.find(([url])=>url===section)?.[1]??'Eligibility';
 document.title=(slug?'$'+slug.toUpperCase()+' · ':'')+page+' · 10X.meme';
 
-function Logo(){return <a className="logo" aria-label="10X.meme home" href="/">10X<span>.</span>meme</a>;}
+function Logo(){return <a className="logo" aria-label="10X.meme home" href="/" aria-current={section==='/'?'page':undefined}>10X<span>.</span>meme</a>;}
 function App({alias}:{alias?:string}){
   const [canRank,setCanRank]=useState(false);
   const [session,setSession]=useState<Session|null>(null);
   const wallet=session?.wallet??null;
-  const {releases,months,collector}=useFeed();
+  const {releases,months,collector,simulation}=useFeed();
   const marketing=section==='/'&&!wallet&&!collector&&!alias;
   // Discovery, the address checker and the standard upcoming release
   // have no portfolio surface. Keep the header session for sign-out.
   const detail=slug&&releases.find(r=>r.id===slug);
   const personal=section!=='/social'&&section!=='/eligibility'&&(section!=='/memes'||
     (detail&&(detail.phase!=='upcoming'||detail.deviations)));
-  const content=<main id="main" tabIndex={-1} className={marketing?'':'wrap inner'}>
+  const content=<main id="main" tabIndex={-1} data-simulation={simulation||undefined} className={marketing?'':'wrap inner'}>
     <Deferred label={page}>
       {marketing?(months?<MonthHome/>:<Home/>):section==='/'?<Dashboard alias={alias}/>:
         section==='/social'?<Social/>:section==='/memes'?<Memes releases={releases} slug={slug}/>:
         section==='/cards'?<Cards/>:section==='/stake'?<Stake/>:section==='/earn'?<Earn/>:
-        months||demo?<section><p className="kicker">Sample access</p><h1>Eligibility<span>.</span></h1>
-          <p>No presale is open in this scenario. Address checks are off while viewing sample launches.</p>
-          <a className="link" href="/memes">Explore releases →</a></section>:
+        months||demo?<section><p className="kicker">Presale access</p><h1>Eligibility<span>.</span></h1>
+          <p>No presale is open. Address checks are currently unavailable.</p>
+          <a className="link" href="/memes">Explore releases <Icon name="arrow"/></a></section>:
         <><EligibilityPage wallet={wallet} setCanRank={setCanRank}/>
-          <a href={doc('/memes/eligibility/')} className="link">How presale access works →</a></>}
+          <a href={doc('/memes/eligibility/')} className="link">How presale access works <Icon name="external"/></a></>}
     </Deferred>
     {section==='/'&&(months||!marketing)&&<Deferred label="Community"><Selections/></Deferred>}
   </main>;
   return <>
     <a className="skip" href="#main">Skip to content</a>
-    {demo?<DemoTimeline/>:months&&<aside className="months-bar" aria-label="Local preview"><div className="wrap">
-      <span>15 months · {collector?'Sample wallet':'Simulated launches'}</span><PreviewButton position="bar"/></div></aside>}
+    {!demo&&months&&<aside className="months-bar" aria-label="Timeline"><div className="wrap">
+      <span>15 months · {collector?'Portfolio':'Releases'}</span><PreviewButton position="bar"/></div></aside>}
     <header><div className="wrap mast"><Logo/>
       <nav aria-label="Main">{links.map(([url,label,icon])=><a key={url} href={url} aria-current={url===section?'page':undefined}>
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={icon}/></svg>{label}</a>)}</nav>
-      <a className="mobile-home" href="/" aria-current={section==='/'?'page':undefined}>Home</a>
       <a className="manual" aria-label="Documentation" href={doc('/')}>
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span>Docs</span></a>
-      {demo?<a className="wallet" href={alias?communityLinks.profile:communityLinks.join('/')}>{alias?'My profile':'Demo sign-in'}</a>:
+      {demo&&<DemoTimeline/>}
+      {demo?<a className="wallet" href={alias?communityLinks.profile:communityLinks.join('/')}>{alias?'My profile':'Sign in'}</a>:
         months?<PreviewButton position="wallet"/>:<Wallet wallet={wallet} setWallet={setSession} canRank={canRank}/>}
     </div></header>
     <LaunchBanner release={featured(releases)}/>
     {months||demo?content:<PortfolioProvider key={session?.revision??'public'} session={personal?session:null}>{content}</PortfolioProvider>}
-    <footer className="wrap"><Logo/><div className="local-tools"><p>Local preview · No live sales, trades or claims.</p>
-      <PreviewButton position="footer"/></div>
+    <footer className="wrap"><Logo/><PreviewButton position="footer"/>
       <div className="utility">
         <Appearance/>
         <a href="/eligibility">Eligibility</a><a href={doc('/')}>Docs</a>
@@ -104,7 +103,7 @@ function App({alias}:{alias?:string}){
   </>;
 }
 createRoot(document.getElementById('studio')!).render(InvitedPreview?
-  <Deferred label="Demo"><InvitedPreview>{alias=>mode?
+  <Deferred label="10X"><InvitedPreview>{alias=>mode?
     <Months collector><App alias={alias}/></Months>:<App alias={alias}/>}</InvitedPreview></Deferred>:mode?
-  <Deferred label="15-month preview"><Months collector={mode==='collector'}><App/></Months></Deferred>:
+  <Deferred label="15-month history"><Months collector={mode==='collector'}><App/></Months></Deferred>:
   <FeedProvider><App/></FeedProvider>);

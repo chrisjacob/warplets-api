@@ -48,7 +48,7 @@ test('studio responsive routes, quote controls and public eligibility without wa
       if(route==='/stake') await page.locator('#stake-practice').waitFor();
       if(route==='/earn') await page.locator('#report').waitFor();
       await page.evaluate(()=>document.fonts.ready);
-      assert.deepEqual(await page.locator('nav a').allTextContents(),['Home','Social','Memes','Cards','Stake','Earn']);
+      assert.deepEqual(await page.locator('nav a').allTextContents(),['Social','Memes','Cards','Stake','Earn']);
       const copy=await page.locator('body').innerText();
       assert.doesNotMatch(copy,/ATTN|attention tokens?|genesis collection|10k pfp|trend(ing)? tokens/i);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,route+' overflow at '+width);
@@ -73,7 +73,7 @@ test('studio responsive routes, quote controls and public eligibility without wa
         await sale.getByText('≤ 10%',{exact:true}).waitFor();
         await page.locator('#scenario').selectOption('3');
         await page.getByText('0 SOL accepted',{exact:true}).waitFor();
-        await sale.getByRole('button',{name:/Add a test wallet/}).click();
+        await sale.getByRole('button',{name:/Add a wallet/}).click();
         const withdraw=page.locator('#withdraw');
         await withdraw.fill('1.000000001');
         await sale.getByText('39.99999996 SOL',{exact:true}).waitFor();
@@ -200,8 +200,8 @@ test('studio responsive routes, quote controls and public eligibility without wa
         await panel.getByText(/rounding raises the effective fee from 9.9% to 50%/).waitFor();
         await input.fill('1');
         await page.getByText(/quote expired/).waitFor();
-        await page.getByRole('button',{name:'Play 90-second simulation'}).click();
-        await page.getByRole('button',{name:'Stop simulation'}).click();
+        await page.getByRole('button',{name:'Play fee schedule'}).click();
+        await page.getByRole('button',{name:'Pause fee schedule'}).click();
         await ack.uncheck();
         assert.equal(await slider.inputValue(),'90');
         await change.selectOption('sdk');
@@ -213,7 +213,7 @@ test('studio responsive routes, quote controls and public eligibility without wa
         await change.selectOption('exact-finish');
         await page.getByText('1% fee',{exact:true}).waitFor();
         await panel.getByText(/Stopped before sending/).waitFor();
-        assert.equal(await panel.getByText('Local fee ceiling',{exact:true}).locator('..').locator('dd').innerText(),'1%');
+        assert.equal(await panel.getByText('Fee ceiling',{exact:true}).locator('..').locator('dd').innerText(),'1%');
         await latency.selectOption('pending');
         await panel.getByText(/A second trade could fill too/).waitFor();
         assert.equal(await panel.getAttribute('data-state'),'unknown');
@@ -298,10 +298,10 @@ test('studio responsive routes, quote controls and public eligibility without wa
         const step=page.locator('#step');
         await step.waitFor();
         assert.equal(await step.inputValue(),'0');
-        await page.getByRole('button',{name:'Next →'}).click();
+        await page.getByRole('button',{name:'Next'}).click();
         assert.equal(await step.inputValue(),'1');
         await step.selectOption('4');
-        assert.equal(await page.getByRole('button',{name:'Next →'}).isDisabled(),true);
+        assert.equal(await page.getByRole('button',{name:'Next'}).isDisabled(),true);
         assert.match(await page.locator('#example').innerText(),/641,025/);
         const vault=page.locator('#vault');
         const prices=vault.locator('#vault-prices');
@@ -315,7 +315,7 @@ test('studio responsive routes, quote controls and public eligibility without wa
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,'reward vault width');
         if(out&&[390,1440].includes(width)) await vault.screenshot({path:join(out,'vault-'+width+'.png')});
         await prices.selectOption('stale');
-        await vault.getByText(/last sample is stale/).waitFor();
+        await vault.getByText(/last price is stale/).waitFor();
         assert.doesNotMatch(await vault.innerText(),/US\$/);
       }
       if(route==='/earn') {
@@ -360,7 +360,7 @@ test('studio responsive routes, quote controls and public eligibility without wa
         assert.equal(await page.locator('#token-balance option').count(),9);
         await page.locator('#token-balance').selectOption('0');
         await deck.getByText('Unclaimed $SIM03',{exact:true}).waitFor();
-        assert.equal(await deck.getByText('Inspect this reserve →').getAttribute('href'),'/memes?sample=SIM03#history');
+        assert.equal(await deck.getByText('Inspect this reserve').getAttribute('href'),'/memes?sample=SIM03#history');
         await deck.getByText(/A seller can claim before purchase/).waitFor();
         assert.doesNotMatch(await deck.innerText(),/The seller claimed/);
         await page.locator('#token-balance').selectOption({label:'$SIM11'});
@@ -378,7 +378,7 @@ test('studio responsive routes, quote controls and public eligibility without wa
         await story.getByText(/The 2X primary earns again/).waitFor();
         await progress.selectOption('0');
         assert.equal(await story.getByText('Inactive · Weight 0',{exact:true}).count(),2);
-        await story.getByRole('button',{name:'Next step →'}).click();
+        await story.getByRole('button',{name:'Next step'}).click();
         await story.getByText('Active · Weight 2',{exact:true}).waitFor();
         await progress.selectOption('4');
         await story.getByText('65,314.380576883',{exact:true}).waitFor();
@@ -390,10 +390,10 @@ test('studio responsive routes, quote controls and public eligibility without wa
         await progress.selectOption('3');
         await story.getByText('Collector H',{exact:true}).waitFor();
         await story.getByText('75,663.094788777',{exact:true}).waitFor();
-        await story.getByRole('button',{name:'Next step →'}).click();
+        await story.getByRole('button',{name:'Next step'}).click();
         await story.getByText('Buyer received $SIM09',{exact:true}).waitFor();
         await story.getByText('8,095.52722121',{exact:true}).waitFor();
-        assert.equal(await story.getByRole('button',{name:'Next step →'}).isDisabled(),true);
+        assert.equal(await story.getByRole('button',{name:'Next step'}).isDisabled(),true);
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,'paired Card width');
         if(out&&[390,1440].includes(width)) await story.screenshot({path:join(out,'pair-'+width+'.png')});
         const market=page.locator('#market');
@@ -433,12 +433,12 @@ test('studio responsive routes, quote controls and public eligibility without wa
         await page.getByLabel('Public wallet address').fill('invalid');
         await page.getByRole('button',{name:'Check address'}).click();
         await page.getByText(/Enter a valid Solana/).waitFor();
-        await page.getByText('Launch announcement demo').click();
-        const consent=page.getByRole('button',{name:'Test opt-in'});
+        await page.getByText('Launch updates').click();
+        const consent=page.getByRole('button',{name:'Save preference'});
         assert.equal(await consent.isDisabled(),true);
-        await page.getByLabel(/Use demo@example.com/).check();
+        await page.getByLabel(/Include the campaign/).check();
         await consent.click();
-        await page.getByText(/Demo request recorded/).waitFor();
+        await page.getByText(/Preference recorded/).waitFor();
         assert.equal(await page.getByRole('button',{name:'My holder rank'}).count(),0);
         await page.getByRole('link',{name:'Check address'}).click();
         await page.waitForFunction(()=>document.activeElement?.id==='address');
@@ -448,7 +448,7 @@ test('studio responsive routes, quote controls and public eligibility without wa
       await page.goto(origin+'/cards?sample=10X#collection');
       await page.locator('#edition').waitFor();
       assert.equal(await page.locator('#edition').inputValue(),'10');
-      await page.getByText('Inspect this reserve →').click();
+      await page.getByText('Inspect this reserve').click();
       await page.locator('#history-launch').waitFor();
       assert.equal(await page.locator('#history-launch').inputValue(),'11');
       await page.getByRole('link',{name:'Check address'}).click();
@@ -476,8 +476,8 @@ test('90-second clock survives timer suspension, stops at the boundary and cance
   await page.goto('http://127.0.0.1:'+server.address().port+'/memes#trading');
   const panel=page.locator('#trading'),ack=panel.getByRole('checkbox');
   const elapsed=panel.locator('#elapsed');
-  const start=panel.getByRole('button',{name:'Play 90-second simulation'});
-  const stop=panel.getByRole('button',{name:'Stop simulation'});
+  const start=panel.getByRole('button',{name:'Play fee schedule'});
+  const stop=panel.getByRole('button',{name:'Pause fee schedule'});
   await ack.check();
   await panel.locator('#schedule').selectOption('nine-second');
   await page.clock.pauseAt(new Date('2026-12-01T00:00:30Z'));
@@ -541,9 +541,9 @@ test('mobile deep links land on their requested examples and a missing simulator
   });
   await page.goto(origin+'/memes#presale');
   const error=page.getByRole('alert');
-  await error.filter({hasText:/launch simulator is unavailable/}).waitFor();
+  await error.filter({hasText:/launch calculator is unavailable/}).waitFor();
   await page.locator('#history-launch').waitFor();
-  assert.equal(await page.locator('nav a').count(),6);
+  assert.equal(await page.locator('nav a').count(),5);
   await page.getByRole('link',{name:'Check address'}).waitFor();
   unavailable=false;
   await error.getByRole('button',{name:'Reload page'}).click();

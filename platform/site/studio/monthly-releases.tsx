@@ -1,3 +1,4 @@
+import {Icon} from './icon';
 import {useEffect, useRef, useState, type ReactNode} from 'react';
 import {doc, useFeed} from './ecosystem';
 import {isCurrent, pathFor, useSnapshotTime, type Release} from './release-data';
@@ -49,10 +50,10 @@ function Spotlight({release:r,detail=false,filtered=false}:{release:Release;deta
       <p className="lead">{r.name}</p>
       {detail&&<><p>{r.story}</p>{status}</>}
       <div className="actions">
-        {detail?<a className="action" href="#position">Holdings &amp; claims ↓</a>:
-          <a className="action" href={pathFor(r)}>Explore ${r.ticker} →</a>}
-        <a className="link" href={'/cards?collection='+r.id}>{legacy?'Legacy Collection':'View Cards'} →</a>
-        {!detail&&<a className="link" href={links.feed(r.id)}>Community posts →</a>}
+        {detail?<a className="action" href="#position">Holdings &amp; claims <Icon name="down"/></a>:
+          <a className="action" href={pathFor(r)}>Explore ${r.ticker} <Icon name="arrow"/></a>}
+        <a className="link" href={'/cards?collection='+r.id}>{legacy?'Legacy Collection':'View Cards'} <Icon name="arrow"/></a>
+        {!detail&&<a className="link" href={links.feed(r.id)}>Community posts <Icon name="arrow"/></a>}
       </div>
     </div>
     {!detail&&<aside className="month-story"><p>{r.story}</p>{status}</aside>}
@@ -72,7 +73,7 @@ function MonthlyRow({release:r,query,now}:{release:Release;query:string;now:numb
         {end&&<span>{active?'Ends':'Ended'} {end}</span>}
       </span>
       <span className="month-fdv"><span><abbr title="Fully diluted valuation">FDV</abbr></span> {r.market&&isCurrent(r,now)?quantity(r.market.fdv)+' SOL':'Unavailable'}</span>
-      <b aria-hidden="true">→</b>
+      <b aria-hidden="true"><Icon name="arrow"/></b>
     </a>
   </li>;
 }
@@ -96,7 +97,7 @@ function Discovery({releases}:{releases:Release[]}){
   return <>
     <div className="release-intro month-heading">
       <h1>Memes<span>.</span></h1>
-      <a className="link" href={doc('/memes/releases/')}>How releases work ↗</a>
+      <a className="link" href={doc('/memes/releases/')}>How releases work <Icon name="external"/></a>
     </div>
     {spotlight&&<Spotlight release={spotlight} filtered={!!filters.search.trim()}/>}
     <section aria-label="Launch library" className="month-library">
@@ -115,7 +116,7 @@ function Discovery({releases}:{releases:Release[]}){
       </div>
       <div className="month-count" role="status">
         <strong>{list.length} {list.length===1?'release':'releases'}</strong>
-        {filters.phase==='historical'?'Rewards ended. New posts can still qualify for weekly Earn.':'Newest first · Sample valuations in SOL'}
+        {filters.phase==='historical'?'Rewards ended. New posts can still qualify for weekly Earn.':'Newest first · Estimated valuations in SOL'}
       </div>
       <div id="release-results">{list.length?<ul>{list.map(item=><MonthlyRow key={item.id} release={item} query={query} now={now}/>)}</ul>:
         <div className="box"><p>No matching memes. Try a different month or reward status.</p>
@@ -142,7 +143,7 @@ export default function MonthlyReleases({releases,release,children}:{
   const previous=index>=0?list[index+1]:undefined,next=list[index-1];
   return <>
     <div className="month-pager">
-      <a className="link" href={'/memes'+query+'#release-'+release.id}>← {query?'Results':'All memes'}</a>
+      <a className="link" href={'/memes'+query+'#release-'+release.id}><Icon name="back"/> {query?'Results':'All memes'}</a>
       {previous&&<a className="link" href={pathFor(previous)+query} aria-label={'Older meme, $'+previous.ticker}>‹ ${previous.ticker}</a>}
       {next&&<a className="link" href={pathFor(next)+query} aria-label={'Newer meme, $'+next.ticker}>${next.ticker} ›</a>}
     </div>

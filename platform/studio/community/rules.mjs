@@ -1,5 +1,6 @@
 // Offline policy. Nothing here requests a price, a provider token or wallet access.
 import cfg from '../community-v2.json' with {type:'json'};
+import outrun from './outrun.json' with {type:'json'};
 import {createHash} from 'node:crypto';
 export const DAY=86_400_000;
 export const date=at=>new Date(at).toISOString().slice(0,10);
@@ -16,7 +17,7 @@ export const topics={
   zap:['Static Shock','Clean energy','What could you power with a storm?'],
   pearl:['Deep Thinker','Oceans','What does a whale call a submarine?'],
   loaf:['Bread Winners','Materials','Build a home out of something that grows.'],
-  pico:['Pocket Pilot','Robotics','Your robot made the Olympics. Invent its event.'],
+  pico:['Pocket Pilot','Robotics',outrun.title],
   ring:['Outer Circle','Space','Invent a sport for the Moon.'],
   lava:['Slow Burn','Geology','What would you build one kilometre underground?'],
   byte:['Bit by Bit','Computing','Where does a computer fit next?'],

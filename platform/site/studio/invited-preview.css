@@ -1,17 +1,22 @@
-html:has(.demo-timeline){scroll-padding-top:60px}
-.demo-timeline{position:sticky;top:0;z-index:10;background:var(--black);border-bottom:1px solid var(--line)}
-.demo-timeline .wrap,.demo-timeline strong,.demo-timeline [role=group]{display:flex;align-items:center}
-.demo-timeline .wrap{justify-content:space-between;gap:6px;min-height:56px;flex-wrap:wrap}
-.demo-timeline strong{color:var(--green);font-size:11px;text-transform:uppercase;letter-spacing:.13em;gap:7px}
-.demo-timeline strong:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
-.demo-timeline [role=group]{border:1px solid var(--line);padding:2px;border-radius:30px}
-.demo-timeline button{min-height:40px;border-radius:24px;padding:0 16px;font-size:13px;font-weight:700}
-.demo-timeline [aria-pressed=true]{color:var(--black);background:var(--green)}
-.demo-timeline button:focus-visible{outline-offset:1px}
-.demo-timeline [role=alert]{margin:auto;padding:4px;font-size:14px}
+.timeline-picker{position:relative;flex-shrink:0}
+.timeline-picker button{display:flex;align-items:center;gap:7px;min-height:44px;font-size:14px;font-weight:600;white-space:nowrap}
+.timeline-picker .icon-clock{width:19px;height:19px}
+.timeline-picker .icon-chevron{width:14px;height:14px}
+.timeline-picker>button[aria-expanded=true],.timeline-picker button:hover,.timeline-picker button[aria-pressed=true]{color:var(--green)}
+.timeline-picker>button[aria-expanded=true] .icon-chevron{transform:rotate(180deg)}
+#timeline-options{position:absolute;z-index:24;top:calc(100% + 5px);right:0;min-width:178px;border:1px solid var(--line);background:var(--black);border-radius:14px;box-shadow:0 14px 38px #0003;padding:6px}
+#timeline-options button{width:100%;padding:0 12px;justify-content:space-between;border-radius:9px}
+#timeline-options button:is(:hover,:focus-visible){background:color-mix(in srgb,var(--green) 9%,transparent)}
+#timeline-options p{font-size:13px;padding:6px}
 .account-heading .kicker a{overflow-wrap:anywhere}
 .member-join .action+.small{margin-top:16px}
-@media(max-width:380px){
-  .demo-timeline .wrap{width:94%}
-  .demo-timeline button{font-size:12px;padding:0 11px}
+@media(max-width:1200px) and (min-width:851px), (max-width:480px){
+  .timeline-picker button{gap:4px;font-size:13px}
+  .timeline-picker>button .icon-clock{display:none}
+}
+@media(max-width:1030px) and (min-width:851px), (max-width:365px){
+  .timeline-picker>button{width:38px;justify-content:center}
+  .timeline-picker>button .icon-clock{display:inline-block}
+  .timeline-picker>button span{display:none}
+  #timeline-options{right:-20px}
 }

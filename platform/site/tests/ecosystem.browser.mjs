@@ -33,12 +33,12 @@ test('personal dashboard separates every balance, pairs only owned matches, and 
     assert.deepEqual(await tokens.locator('dd').allTextContents(),['24,500.005','20,000','3,800']);
     const claims=tokens.locator('.claims summary');
     assert.deepEqual(await claims.locator('strong').allTextContents(),['0.25 SOL','1,200 $10X','49.5 $10X','82 $10X','55.000000001 $10X']);
-    await page.getByRole('link',{name:'View amounts →'}).click();
+    await page.getByRole('link',{name:'View amounts'}).click();
     await claims.nth(3).click();
     await tokens.locator('details[open]').getByText(/failed stake leaves/).waitFor();
     assert.ok(await tokens.getByRole('button',{name:'Claim & Restake'}).isDisabled());
     await capture(page,'claims',width);
-    await page.getByRole('link',{name:'My Cards →'}).click();
+    await page.getByRole('link',{name:'My Cards'}).click();
     await page.locator('.inventory').waitFor();
     await capture(page,'owned',width);
     const cardClaim=page.locator('.claims details').first();
@@ -272,7 +272,7 @@ test('switching sessions clears personal views before a delayed response and can
   };
   await switchTo('b'.repeat(64),'2'.repeat(44));
   await pending.promise;
-  await page.getByText(/Checking your local snapshot/).waitFor();
+  await page.getByText(/Checking your balances/).waitFor();
   assert.doesNotMatch(await page.locator('body').innerText(),/24,500|11111…11111/);
   await switchTo('c'.repeat(64),'3'.repeat(44));
   await page.getByText(/No token positions/).waitFor();

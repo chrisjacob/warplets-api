@@ -32,7 +32,7 @@ test('footer opens an isolated 15-month catalogue and restores ordinary wallet h
       ['/api/studio/community/home','/api/studio/community/earn'].includes(u.pathname)&&!r.postData())return;
     if(u.origin!==origin||u.pathname.startsWith('/api/')||u.pathname.includes('wallet-adapters')||r.method()!=='GET')requests.push(u.pathname);
   });
-  await click('Preview 15 months');
+  await click('15 months');
   await page.locator('.newest').waitFor();
   assert.equal(await page.locator('.latest-grid a').count(),4);
   assert.equal(await page.getByText('Review SOL refund',{exact:true}).count(),0);
@@ -53,7 +53,7 @@ test('footer opens an isolated 15-month catalogue and restores ordinary wallet h
   assert.equal(await page.locator('.edition-detail').getByText('Reward Period Complete').count(),1);
   await page.goto(origin+'/cards#mine');
   await page.getByRole('heading',{name:'My Cards',exact:true}).waitFor();
-  await click('Sample wallet');
+  await click('My portfolio');
   await page.locator('.edition-tile').first().waitFor();
   assert.equal(await page.locator('.edition-tile').count(),17);
   await page.goto(origin+'/stake#my-stakes');
@@ -82,7 +82,7 @@ test('footer opens an isolated 15-month catalogue and restores ordinary wallet h
   await page.goto(origin+'/memes/nova');
   await page.locator('.month-detail').waitFor();
   await click('Return to first launch');
-  await page.getByRole('button',{name:'Preview 15 months'}).waitFor();
+  await page.getByRole('button',{name:'15 months'}).waitFor();
   assert.equal(page.url(),origin+'/memes');
   assert.equal(await page.locator('.months-bar').count(),0);
   await page.goto(origin);
@@ -115,7 +115,7 @@ test('monthly layouts scale from narrow screens to desktop without wallet calls 
   await page.waitForFunction(()=>document.activeElement?.id==='local-preview');
   await view(page,'footer',1440);
   assert.equal(await page.locator('.months-bar').count(),0);
-  await page.getByRole('button',{name:'Preview 15 months'}).click();
+  await page.getByRole('button',{name:'15 months'}).click();
   await page.locator('.newest').waitFor();
   const pages=[['/','.newest','home'],['/memes','.month-row','memes'],['/memes/10x','.month-detail','archive'],
     ['/cards','.edition-tile','collections'],['/cards?collection=10x','.edition-detail','legacy'],
@@ -128,7 +128,7 @@ test('monthly layouts scale from narrow screens to desktop without wallet calls 
       await view(page,name,width);
     }
     await page.goto(origin);
-    await page.getByRole('button',{name:'Sample wallet'}).click();
+    await page.getByRole('button',{name:'My portfolio'}).click();
     await page.locator('.hold-filters').waitFor();
     await view(page,'dashboard',width);
     await page.getByRole('button',{name:'Public view'}).click();

@@ -1,3 +1,4 @@
+import {Icon} from './icon';
 import { useEffect, useState } from 'react';
 import { Facts, quantity } from './facts';
 import { readJson, requestSignal } from './response';
@@ -31,22 +32,22 @@ function RewardVault({rewards}:{rewards:Rewards}) {
     return 'US$'+(cents/100n).toLocaleString('en-US')+'.'+String(cents%100n).padStart(2,'0');
   };
   return <>
-    <div><p className="kicker">Simulation · {stamp(vault.at)}</p>
+    <div><p className="kicker">As of {stamp(vault.at)}</p>
       <h2>Reward vault<span>.</span></h2>
       <p className="lead">See what the same participant could claim after leaving the stake pool.</p>
       <p>They still own one Card. The buyer of their other Card received its unpaid rewards. The balances below exclude presale tokens and withdrawn stake.</p>
       <label htmlFor="vault-prices">Illustrative price history</label>
       <select id="vault-prices" value={sample} onChange={e=>select(e.target.value as Sample)}>
         <option value="missing">No price data</option>
-        <option value="current">Complete sample</option>
-        <option value="stale">Stale sample</option>
+        <option value="current">Current price</option>
+        <option value="stale">Outdated price</option>
       </select>
       <div aria-live="polite">
-        <Facts items={[['Current example value',money(current)],['Hypothetical value at ATH',money(high)],['Realised proceeds','Unknown']]}/>
-        {sample==='stale'&&<p className="small">The last sample is stale. Both estimates are hidden.</p>}
-        {current&&high&&<p className="small">Sample price US${quantity(current.nanoUsd)} on {stamp(current.at)}. Sample all-time high US${quantity(high.nanoUsd)} on {stamp(high.at)}.</p>}
+        <Facts items={[['Estimated value',money(current)],['Hypothetical value at ATH',money(high)],['Realised proceeds','Unknown']]}/>
+        {sample==='stale'&&<p className="small">The last price is stale. Both estimates are hidden.</p>}
+        {current&&high&&<p className="small">Price US${quantity(current.nanoUsd)} on {stamp(current.at)}. All-time high US${quantity(high.nanoUsd)} on {stamp(high.at)}.</p>}
       </div>
-      <p className="small">Both estimates use the same unclaimed quantity. Tokens may have accrued after the high. These test prices say nothing about a possible sale, profit or future returns.</p>
+      <p className="small">Both estimates use the same unclaimed quantity. Tokens may have accrued after the high. Neither figure predicts proceeds or returns.</p>
     </div>
     <div className="box vault-totals">
       <p className="kicker">Claimable · $10X example</p>
@@ -55,7 +56,7 @@ function RewardVault({rewards}:{rewards:Rewards}) {
       <details><summary>Previously claimed $10X</summary>
         <Facts items={[['Cards',quantity(vault.cards.claimed)],['Stake',quantity(vault.stake.claimed)],['Earn',quantity(vault.earn.claimed)],['Total claimed',quantity(vault.claimed)]]}/>
       </details>
-      <p className="small">Claims are disabled. This example is separate from any connected wallet.</p>
+      <p className="small">Claims are unavailable. These balances are illustrative.</p>
     </div>
   </>;
 }
@@ -75,8 +76,8 @@ function Position({steps}:{steps:Step[]}) {
         ['Stake rewards due',quantity(row.claimable)],['Stake rewards claimed',quantity(row.paid)],
       ]}/></div>
     <div className="actions sequence">
-      <button className="text" disabled={!selected} onClick={()=>setSelected(selected-1)}>← Previous</button>
-      <button className="text" disabled={selected===steps.length-1} onClick={()=>setSelected(selected+1)}>Next →</button>
+      <button className="text" disabled={!selected} onClick={()=>setSelected(selected-1)}><Icon name="back"/> Previous</button>
+      <button className="text" disabled={selected===steps.length-1} onClick={()=>setSelected(selected+1)}>Next <Icon name="arrow"/></button>
     </div>
   </div>;
 }
@@ -86,7 +87,7 @@ function WinnerMath({week}:{week:Report}) {
   if(!row)return null;
   return <details className="winner-math">
     <summary>How each award was calculated</summary>
-    <p>Simulated scoring with {week.model} and prompt {week.promptVersion}. The minimum applies before Card weighting.</p>
+    <p>Scoring method · {week.model}, prompt {week.promptVersion}. The minimum applies before Card weighting.</p>
     {week.breakdown.length>1&&<>
       <label htmlFor="winner">Final ranking</label>
       <select id="winner" value={index} onChange={e=>choose(Number(e.target.value))}>
@@ -110,7 +111,7 @@ function Weekly({data}:{data:Example}) {
   const week=example==='qa'?qa.report:example==='two'?data.multiToken:data.review;
   const date=(ts:number)=>new Date(ts*1000).toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
   return <div className="box">
-    <label htmlFor="report">Synthetic weekly report</label>
+    <label htmlFor="report">Weekly report</label>
     <select id="report" value={example} onChange={e=>choose(e.target.value)}>
       <option value="one">One original meme</option><option value="two">Two overlapping budgets</option>
       <option value="qa">Technical correction</option>
@@ -119,7 +120,7 @@ function Weekly({data}:{data:Example}) {
       <p className="small">Submissions from {date(week.start)} until {date(week.close)} at 00:00 UTC</p>
       {example==='qa'&&<div className="review-steps">
         <p><b>{date(week.reviewAt)} · Provisional review</b><br/>
-          One removed post was excluded. The other {qa.assessed} received simulated scores after 48 hours.</p>
+          One removed post was excluded. The other {qa.assessed} received scores after 48 hours.</p>
         <p><b>{date(week.qaAt)} · Correction</b><br/>
           A technical report identified a capture error. A reviewer corrected the evidence, reran the full cohort and approved the new results.</p>
         <p><b>{date(week.settledAt)} · Settlement</b><br/>
@@ -135,12 +136,12 @@ function Weekly({data}:{data:Example}) {
         <Facts items={[['Emitted',quantity(b.accrued)],['Awarded',quantity(b.paid)],['To burn',quantity(b.toBurn)]]}/>
       </div>)}
     </div>
-    <p className="small">All scores and posts are synthetic. There were no model calls, token payouts or burns.</p>
+    <p className="small">This scorecard illustrates the earlier rules. No tokens were paid or burned.</p>
   </div>;
 }
 const notes={
-  stake:['Follow a stake.', 'A sample participant stakes 100,000 claimed tokens. A 200,000-token founder stake shares the pool on the same terms. Follow the changes as the participant earns a weekly award, withdraws part of the stake, claims and exits.'],
-  cards:['Rewards move with the Card.', 'A sample holder upgrades a Card and submits a contribution, then transfers the Card. The buyer can claim its full balance. The seller keeps the Level already recorded for that submission.'],
+  stake:['Follow a stake.', 'A participant stakes 100,000 claimed tokens. A 200,000-token founder stake shares the pool on the same terms. Follow the changes as the participant earns a weekly award, withdraws part of the stake, claims and exits.'],
+  cards:['Rewards move with the Card.', 'A holder upgrades a Card and submits a contribution, then transfers the Card. The buyer can claim its full balance. The seller keeps the Level already recorded for that submission.'],
   earn:['Follow the points.', 'In the first example a score of 80 and a 2X Card give 160 points. The winner receives 160 of 10,000 shares. Switch examples to see two budgets share the same global winners or follow a technical correction through review and settlement.'],
 };
 export function ExamplePanel({section}:{section:keyof typeof notes}) {
@@ -159,15 +160,15 @@ export function ExamplePanel({section}:{section:keyof typeof notes}) {
   },[data,section]);
   const [title,description]=notes[section];
   return <><section className="split block" id="example">
-    <div><p className="kicker">Local simulation</p><h2>{title}</h2>
-      <p>{description}</p><p className="small">These figures come from test accounts. They have no market value and do not reflect your wallet or predict returns.</p></div>
+    <div><p className="kicker">Worked example</p><h2>{title}</h2>
+      <p>{description}</p><p className="small">These figures illustrate the calculations. They do not reflect your balance or predict returns.</p></div>
     {!data?<p role="status">{error?'Example unavailable.':'Loading example…'}</p>:
       section==='stake'?<Position steps={data.timeline}/>:section==='earn'?<Weekly data={data}/>:<div className="box">
-        <p className="kicker">Simulated transfer · $10X</p>
+        <p className="kicker">Card transfer · $10X</p>
         <Facts items={[['Seller’s first submission',data.card.levelAtSubmission+'X'],
           ['Seller’s next submission',data.card.nextSubmissionLevel+'X'],['Before transfer',quantity(data.card.prior)],
           ['After transfer',quantity(data.card.transferred)],['Buyer claims',quantity(data.card.paid)],['Still available',quantity(data.card.remaining)]]}/>
-        <a className="link" href="/earn#example">See the weekly award →</a>
+        <a className="link" href="/earn#example">See the weekly award <Icon name="arrow"/></a>
       </div>}
   </section>
   {section==='stake'&&<section id="vault" className="split block">

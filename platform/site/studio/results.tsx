@@ -1,3 +1,4 @@
+import {Icon} from './icon';
 import {useEffect, useRef, useState} from 'react';
 import type {Placing, Score} from '../../studio/community/earn.mjs';
 import type {Award, Outage, Quote} from '../../studio/community/claims.mjs';
@@ -65,32 +66,32 @@ function Rules() {
   return <section className="earn-rules" id="rules" tabIndex={-1}>
     <h2>How it works<span>.</span></h2>
     <p>Each post gets {earn.hours} hours. It needs at least {earn.quality} of 70 content points to qualify.
-      This preview simulates the AI assessment.</p>
+      Content points reflect relevance, originality and community value.</p>
     <Breakdown/>
     <details>
       <summary>Which interactions count?</summary>
       <p>Additional legitimate Likes have diminishing returns. The rate uses up to {earn.viewers} distinct
-        signed-in viewers, with small samples discounted. Each creator who makes a meaningful response
+        signed-in viewers, with less weight for smaller audiences. Each creator who makes a meaningful response
         adds one point, up to five. Self-activity, manipulation and external metrics add nothing.</p>
-      <a className="link" href={doc('/earn/scoring/')}>Scoring guide ↗</a>
+      <a className="link" href={doc('/earn/scoring/')}>Scoring guide <Icon name="external"/></a>
     </details>
     <details>
       <summary>Rank, points and Cards</summary>
       <p>Your best eligible raw score sets your rank. Ties favour higher content quality, then
-        originality, then the earlier post. The preview uses stable post IDs for exact ties.</p>
+        originality, then the earlier post. Post IDs resolve exact ties.</p>
       <p>Each post earns its raw score times the highest eligible active Card Level frozen at submission.
         The default is 1X. Only your best points result counts.</p>
       <p>For example, 80 at 10X and 95 at 1X give a rank score of 95 and 800 points.
         Removing either post before settlement changes the result.</p>
-      <a className="link" href={doc('/earn/multipliers/')}>Card rules ↗</a>
+      <a className="link" href={doc('/earn/multipliers/')}>Card rules <Icon name="external"/></a>
     </details>
     <details>
       <summary>How winners share each budget</summary>
       <p>The weekly Top {earn.winners} share each emitting token’s budget. Divide your winning points by
         all winning points or {earn.pointsFloor.toLocaleString('en-US')}, whichever is larger. Your share
-        uses that fraction of each budget. Amounts round down in this simulation.</p>
+        uses that fraction of each budget. Amounts round down to the smallest token unit.</p>
       <p>Unused units burn at settlement. Unclaimed awards go to Treasury at expiry. No new post restarts an old budget.</p>
-      <a className="link" href={doc('/earn/rewards/')}>Weekly rewards ↗</a>
+      <a className="link" href={doc('/earn/rewards/')}>Weekly rewards <Icon name="external"/></a>
     </details>
   </section>;
 }
@@ -163,8 +164,8 @@ function Personal({data}: {data: ResultsData}) {
                 (score.raw + ' × ' + score.level + ' = ' + score.points + ' points. ') : score.reason + '. '}
                 {card ? 'Card at submission · ' + card : score.level === 1 && card === null ?
                   'Default 1X. No eligible Card used.' : 'Level frozen at submission.'}</p>
-              <p className="small">{score.eligibleLikes} eligible Likes · {score.sampleLikes} from {score.viewers} sampled viewers</p>
-              <a className="link" href={links.post(id)}>Read post →</a>
+              <p className="small">{score.eligibleLikes} eligible Likes · {score.sampleLikes} from {score.viewers} viewers counted</p>
+              <a className="link" href={links.post(id)}>Read post <Icon name="arrow"/></a>
             </div>
             <Breakdown score={score}/>
           </div>
@@ -194,10 +195,10 @@ function Review({quote, busy, canClaim, run, cancel, now}: {
   }, [quote.validUntil, now]);
   return <div className="earn-quote">
     <h3 ref={heading} tabIndex={-1}>Review claim</h3>
-    <p>Simulation only · No signature or transfer. Destination <strong>{quote.wallet}</strong>.
+    <p>No signature or transfer. Destination <strong>{quote.wallet}</strong>.
       Approval binds these awards to this wallet even if a batch fails.</p>
-    <p><strong>{allocation(quote.totals)}</strong> in simulated base units.</p>
-    <p>{quote.batches.length === 1 ? 'All selected awards fit in one simulated transaction.' :
+    <p><strong>{allocation(quote.totals)}</strong> in token base units.</p>
+    <p>{quote.batches.length === 1 ? 'All selected awards fit in one batch.' :
       'The selection needs ' + quote.batches.length + ' smaller transactions. Approve each batch separately in deadline order.'}
       {' '}Each batch succeeds or fails as a whole.</p>
     <dl>
@@ -217,21 +218,21 @@ function Review({quote, busy, canClaim, run, cancel, now}: {
       <ul>{batch.lines.map(a => <li key={a.id}>{number(a.units)} {token(a.token)} · Week of {date(a.week)}
         <br/>Claim before {utc(a.deadline)}</li>)}</ul>
     </div>
-    {!canClaim && <p><a href={links.profile + '#wallet'} className="text">Verify the sample wallet</a> before approving.</p>}
+    {!canClaim && <p><a href={links.profile + '#wallet'} className="text">Verify the wallet</a> before approving.</p>}
     <p role="status">{expired ? 'Quote expired. Review a fresh quote to continue.' :
       'Quote valid until ' + utc(quote.validUntil) + '. Costs and batch sizes are examples.'}</p>
     {index > 0 && <p>Start with the earliest expiry. To claim a different group first, change your selection.</p>}
     <div className="earn-tools">
       <button className="action" disabled={busy || !canClaim || expired || index !== 0}
-        onClick={() => claim('confirmed')}>Simulate claim</button>
+        onClick={() => claim('confirmed')}>Confirm example claim</button>
       <button className="link" disabled={busy} onClick={cancel}>Cancel review</button>
     </div>
     <details>
-      <summary>Test an interruption</summary>
+      <summary>Interrupted claims</summary>
       <p>Keep the result pending until you reconcile, or let the batch fail and get a new quote.</p>
       <div className="earn-tools">
         <button className="option" disabled={busy || !canClaim || expired || index !== 0} onClick={() => claim('pending')}>Leave pending</button>
-        <button className="option" disabled={busy || !canClaim || expired || index !== 0} onClick={() => claim('failed')}>Simulate failure</button>
+        <button className="option" disabled={busy || !canClaim || expired || index !== 0} onClick={() => claim('failed')}>Mark as failed</button>
       </div>
     </details>
   </div>;
@@ -294,16 +295,16 @@ function Awards({data, act}: Props) {
     } finally { wait(false); }
   }
   return <section className="earn-awards" id="claims" tabIndex={-1}>
-    <p className="kicker">Claims · Simulation only</p>
+    <p className="kicker">Claims</p>
     <h2>Reward history<span>.</span></h2>
     <p>Each award expires {earn.expiryDays} days after its own settlement. Combining awards keeps every deadline.
       Unclaimed awards then go to Treasury.</p>
-    {!me ? <a className="link" href={links.join('/earn#claims')}>Sign in to see awards →</a> :
+    {!me ? <a className="link" href={links.join('/earn#claims')}>Sign in to see awards <Icon name="arrow"/></a> :
       !awards.length ? <>
-        <p>You have no settled awards. Try a separate set of fictional weeks to test claims.</p>
-        <button className="option" disabled={busy} onClick={() => run({kind: 'rehearse'})}>Load sample awards</button>
+        <p>No settled awards yet. Explore an example to see how fees and deadlines work.</p>
+        <button className="option" disabled={busy} onClick={() => run({kind: 'rehearse'})}>Explore award history</button>
       </> : <>
-        <p className="small">Amounts in simulated token base units. Fees in simulated lamports. All dates use UTC.</p>
+        <p className="small">Example awards in token base units. Fees are in lamports. All dates use UTC.</p>
         {pending.map(id => <div className="earn-pending" key={id}>
           <p>Batch {id} is pending. Check the outcome before trying again.</p>
           <button className="option" disabled={busy} onClick={() => run({kind: 'resolve', batch: id})}>Reconcile batch</button>
@@ -343,7 +344,7 @@ function Awards({data, act}: Props) {
               {a.reported ? <p role="status">Deadline review requested. <a className="text" href={links.profile + '#queue'}>View report</a></p> :
                 <button className="link" disabled={busy} onClick={() => run({kind:'claimIssue',id:a.id})}>
                   Request deadline review</button>}
-              <p>A local report leaves the deadline unchanged. <a className="text" href={doc('/safety/support/')}>Support guide ↗</a></p>
+              <p>Requesting a review leaves the deadline unchanged. <a className="text" href={doc('/safety/support/')}>Support guide <Icon name="external"/></a></p>
             </details>
           </li>)}
         </ul>
@@ -351,13 +352,13 @@ function Awards({data, act}: Props) {
           More awards · {filtered.length - limit} left</button>}
         {!history && <>
           {(!wallet || !proof) && <p>
-            <a className="text" href={links.profile + '#wallet'}>{wallet ? 'Verify your wallet again' : 'Link a sample wallet'}</a>
+            <a className="text" href={links.profile + '#wallet'}>{wallet ? 'Verify your wallet again' : 'Link a wallet'}</a>
             {' '}before approval. Proof must be less than five minutes old and newer than any profile recovery.
           </p>}
           <div className="earn-tools">
             <button ref={reviewButton} className="action" disabled={!chosen.length || !wallet || busy || !!pending.length}
               onClick={() => run({kind: 'quote', ids: chosen})}>Review costs · {chosen.length}</button>
-            <a className="link" href={doc('/earn/claims/')}>Claim guide ↗</a>
+            <a className="link" href={doc('/earn/claims/')}>Claim guide <Icon name="external"/></a>
           </div>
           {active && <Review key={quote.id} quote={quote} busy={busy} canClaim={proof} now={now}
             run={run} cancel={() => {dismiss(quote.id); reviewButton.current?.focus();}}/>}
@@ -387,14 +388,14 @@ export function Results({data, act}: Props) {
   return <div className="earn-results">
     <section className="earn-opening" id="submit" tabIndex={-1}>
       <div>
-        <p className="kicker"><span className="dot"/>Creator rewards · Local simulation</p>
+        <p className="kicker"><span className="dot"/>Creator rewards</p>
         <h1>Earn<span>.</span></h1>
         <p className="lead">Create great content. Reach the Top {earn.winners}. Multiply your winning points with Cards.</p>
         <p>Eligible posts and responses enter automatically. No wallet, stake or external sharing required.</p>
         <div className="earn-tools">
-          <a className="action" href={compose()}>Write a post <span aria-hidden="true">→</span></a>
-          <a className="link" href="#score">My score ↓</a>
-          <a className="link" href="#claims">Claims ↓</a>
+          <a className="action" href={compose()}>Write a post <span aria-hidden="true"><Icon name="arrow"/></span></a>
+          <a className="link" href="#score">My score <Icon name="down"/></a>
+          <a className="link" href="#claims">Claims <Icon name="down"/></a>
         </div>
       </div>
       <div className="earn-showcase">
@@ -403,7 +404,7 @@ export function Results({data, act}: Props) {
           <p className="kicker">{row ? 'My weekly rank' : 'Weekly rewards'}</p>
           <strong>{row ? '#' + row.rank : 'Top ' + earn.winners}</strong>
           <p>{row ? row.raw + '/100 · ' + row.points + ' points' : 'Monday to Sunday · UTC'}</p>
-          <a className="link" href="#weekly">View results ↓</a>
+          <a className="link" href="#weekly">View results <Icon name="down"/></a>
         </div>
       </div>
     </section>

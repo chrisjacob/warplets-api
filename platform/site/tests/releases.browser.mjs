@@ -63,7 +63,7 @@ async function fixture(t,width){
     snapshot=releases?{releases,simulation,pools:[],posts:[]}:null;
     const response=await page.goto(origin+path);
     assert.equal(response.status(),200);
-    if(releases&&simulation&&expectFeed)await page.getByText(/Sample releases and activity only/).waitFor();
+    if(releases&&simulation&&expectFeed)await page.locator('main[data-simulation="true"]').waitFor();
     await page.locator('h1').first().waitFor();
   }
   async function fits(label){
@@ -122,7 +122,7 @@ test('every route prioritizes the event without opening a wallet or navigating o
     await banner.waitFor();
     assert.match(await banner.innerText(),item===sale?/presale/i:/public launch/i);
     assert.equal(await banner.locator('a').getAttribute('href'),'/memes/10x#event');
-    assert.equal(await page.locator('nav a').count(),6);
+    assert.equal(await page.locator('nav a').count(),5);
   }
   await banner.locator('a').click();
   await page.locator('#event .event-quote').waitFor();

@@ -15,14 +15,12 @@ main.inner>.reading-community:has(~#earn-example){min-height:100svh}
 nav svg{display:none}
 .utility{margin-left:auto;gap:6px 22px;flex-wrap:wrap;font-size:14px}
 .utility a{padding:12px 0}
-.local-tools{flex-shrink:0;max-width:100%}
-.local-tools .preview-switch{display:inline-flex;gap:8px;align-items:center;color:#d8dfdc;padding:0 14px;min-height:42px;margin-top:8px;border:1px solid #434b46;border-radius:10px;font-size:14px;font-weight:650}
-.local-tools .preview-switch svg,.local-tools .preview-switch:hover{color:var(--green)}
-.local-tools .preview-switch:hover{border-color:currentColor}
+footer .preview-switch{display:inline-flex;flex-shrink:0;max-width:100%;gap:8px;align-items:center;color:#d8dfdc;padding:0 14px;min-height:44px;border:1px solid #434b46;border-radius:10px;font-size:14px;font-weight:650}
+footer .preview-switch svg,footer .preview-switch:hover{color:var(--green)}
+footer .preview-switch:hover{border-color:currentColor}
 .notice{text-align:center;background:#342810;color:#ffda90;padding:8px 3%;font-weight:650;font-size:13px}
 .notice button{text-decoration:underline}
 .hero .kicker{color:#fafdfa}
-.preview-tag{color:#eee;border-left:1px solid #ffffff70;padding-left:12px;margin-left:3px;font-size:10px;letter-spacing:.1em}
 .hero .lead{max-width:min(445px,45%)}
 .hero-copy .action span{font-size:20px}
 .billboard{padding:40px 0;gap:clamp(22px,3vw,48px);border-top:1px solid var(--line)}
@@ -93,8 +91,7 @@ nav svg{display:none}
  .collection-feature{gap:8px}
  .collection-feature .campaign{margin:auto;max-width:440px}
  .utility{margin-left:0}
- footer{display:block}footer .logo{display:inline-block;margin:12px 0 20px}
- footer p{margin-bottom:10px}
+ footer .utility{width:100%}
  .next,.sendoff{flex-direction:column;align-items:flex-start;margin-bottom:34px}
 }
 @media(max-width:640px){
@@ -123,7 +120,6 @@ nav svg{display:none}
  .claims summary strong{display:block;margin:6px 0 0}
 }
 @media(max-width:359px){
- .mast{gap:4px}.mast .wallet{padding:0 10px;font-size:13px}
  .cycle-grid{grid-template-columns:1fr}
  .hero .actions{gap:15px}
  .hero .actions .action{padding:0 14px}
@@ -133,8 +129,7 @@ nav svg{display:none}
  .cycle-grid a,.action,.wallet,.link,.utility a,nav a{transition:color .16s,border-color .16s,background-color .16s}
 }
 
-/* One persistent Home link plus five labelled destinations on small screens. */
-.mobile-home{display:none}
+/* The brand returns home. Keep the five other destinations within reach. */
 .topic-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px 24px;margin:18px 0 26px}
 @media(min-width:851px) and (max-width:1140px){
  .mast{gap:14px}nav{margin-left:5px;gap:clamp(12px,1.7vw,22px)}nav a{font-size:14px}
@@ -142,22 +137,15 @@ nav svg{display:none}
 }
 @media(max-width:850px){
  header{position:sticky;top:0;z-index:19}
- .mobile-home{display:inline-flex;align-items:center;min-height:44px;font-weight:650;font-size:.85rem}
- .mobile-home[aria-current]{color:var(--green)}
- .mast nav a:first-child{display:none}
  .mast nav a{font-size:clamp(12px,.84rem,17px);overflow-wrap:anywhere;min-width:0;text-align:center}
  .mast nav{width:100%;margin:0;gap:0}
  html{scroll-padding-top:84px}
  main.inner:has(.community){padding-top:30px}
- .mast .logo{font-size:25px}
 }
 @media(max-width:400px){
- .mast{gap:6px;width:94%}.mast .logo{font-size:22px}.mast .wallet{font-size:13px;padding:0 10px}.mast .manual{width:36px}
- .mobile-home{font-size:13px}
+ .mast{gap:10px;width:94%}
+ .mast .wallet{font-size:13px;padding:0 10px}
+ .mast .manual{flex-shrink:0}
 }
 
 .selection-slot{min-height:120px}
-@media(max-width:400px){
- .mast{gap:10px}.mast .manual{width:32px;flex-shrink:0}
- .mast .logo{font-size:21px}
-}

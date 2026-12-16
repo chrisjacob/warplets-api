@@ -32,9 +32,9 @@ export function Practice({section}: {section: 'stake' | 'earn'}) {
       setOpen(e.currentTarget.open);
       if (e.currentTarget.open) setLoaded(true);
     }}>
-    <summary>{section === 'stake' ? 'Practice staking and claims' : 'Explore a weekly scorecard'} · Simulation</summary>
+    <summary>{section === 'stake' ? 'Staking and claims calculator' : 'Explore a weekly scorecard'}</summary>
     {loaded && <>
-      {section === 'stake' && <Deferred label="staking simulator" anchors="stake-practice"><StakePractice/></Deferred>}
+      {section === 'stake' && <Deferred label="staking calculator" anchors="stake-practice"><StakePractice/></Deferred>}
       <Deferred label="reward example" anchors="example"><ExamplePanel section={section}/></Deferred>
     </>}
   </details>;

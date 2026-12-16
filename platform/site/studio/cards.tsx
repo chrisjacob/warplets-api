@@ -1,3 +1,4 @@
+import {Icon} from './icon';
 import {lazy, useEffect, useState} from 'react';
 import {Claims, doc, format, PersonalStatus, standard, useFeed, usePortfolio, type Collectible} from './ecosystem';
 import {Deferred} from './deferred';
@@ -17,7 +18,7 @@ function Upgrade({level,age}:{level:number;age?:number}){
   const cycles=age===undefined?null:Math.max(0,level+1-age);
   const inactive=age===undefined?null:levels.slice(0,age).reduce((sum,n)=>sum+n,0);
   return <div className="upgrade">
-    <p><strong>Primary → {level+1}X.</strong> Its artwork stays the same. The second Card gets a random Level using the original mint odds. Both stay in your wallet.</p>
+    <p><strong>Primary <Icon name="arrow"/> {level+1}X.</strong> Its artwork stays the same. The second Card gets a random Level using the original mint odds. Both stay in your wallet.</p>
     <p>The second Card can go down, stay the same or go up. A low result could end its utility immediately. Neither Card restarts its reward period.</p>
     {cycles!==null&&inactive!==null&&<p className="small">Primary after pairing · {cycles} active {cycles===1?'cycle':'cycles'} left.
       At this collection age, {inactive} of the {standard.cardCount.toLocaleString('en-US')} original draws
@@ -67,7 +68,7 @@ function Mine(){
   const primary=data.cards.find(c=>c.id===id)??data.cards[0];
   return <section className="split owned">
     <div><h2>My Cards</h2>
-      <p>Sample art · Choose a Card to inspect its utility and rewards.</p>
+      <p>Choose a Card to inspect its utility and rewards.</p>
       <div className="inventory" role="group" aria-label="Select a Card">{data.cards.map(c=><button key={c.id} aria-pressed={primary.id===c.id}
         onClick={()=>select(c.id)}>
         <img src={art} loading="lazy" alt=""/><strong>{c.level}X · {c.id}</strong><span>{c.collection}</span>
@@ -92,13 +93,13 @@ function InspectCard({primary,age}:{primary:Collectible;age?:number}){
       <p className="small">{primary.active?
         'This balance doesn’t verify weekly use. If another profile used this Card, the next owner must wait until Monday at 00:00 UTC.':
         'This Level is unavailable for new posts.'} A sale or upgrade preserves existing scores. Earn awards stay with the creator.</p>
-      <a className="link" href={links.profile}>Check usable Level on my profile →</a>
+      <a className="link" href={links.profile}>Check usable Level on my profile <Icon name="arrow"/></a>
       {matches.length?<>{months&&!primary.active&&<p>Pairing is still possible. Utility returns only if the new Level exceeds the number of successful launches since activation.</p>}
       <label htmlFor="material">Second Card for this upgrade</label><select id="material" value={material} onChange={e=>pair(e.target.value)}>
         <option value="">Choose a matching Card</option>{matches.map(m=><option key={m.id} value={m.id}>{m.id} · {m.level}X</option>)}
       </select>{matches.some(m=>m.id===material)&&<Upgrade key={primary.id+':'+material} level={primary.level} age={age}/>}</>:
       <p>{primary.level===10?'Highest Level reached.':!primary.pairable?'This Card cannot be upgraded.':'No matching Card in this wallet.'}</p>}
-      <a className="link" href={doc('/cards/upgrades/')}>Pairing rules ↗</a>
+      <a className="link" href={doc('/cards/upgrades/')}>Pairing rules <Icon name="external"/></a>
     </div>;
 }
 
@@ -116,39 +117,39 @@ function Collection(){
         </div>
         <div className="rarity" aria-live="polite"><strong>{levels[level-1]} of 1,000</strong><span>{levels[level-1]/10}% initial share · {level}X weight while active</span></div>
         <p className="small">Explore the distribution. A mint would draw randomly from the remaining inventory. You cannot choose the Level.</p>
-        <div className="actions"><a className="link" href={doc('/cards/levels/')}>Levels &amp; rarity ↗</a>
-          <a className="link" href={doc('/cards/rewards/')}>Card rewards ↗</a></div>
+        <div className="actions"><a className="link" href={doc('/cards/levels/')}>Levels &amp; rarity <Icon name="external"/></a>
+          <a className="link" href={doc('/cards/rewards/')}>Card rewards <Icon name="external"/></a></div>
       </div>
     </section>
     <section className="card-terms split">
       <div><h3>Before you collect</h3><p>The founding collection has no confirmed sale date or price. If $10X never launches, utility may never start. A Card gives no automatic entry to its own presale.</p>
         <details><summary>How do rewards reach my wallet?</summary>
           <p>Rewards build up on a minted, active Card. They don’t arrive in your wallet automatically. The current owner can request a claim, even after utility ends.</p>
-          <p>In the example the owner pays a network fee when claiming. Token accounts and claim records can require separate SOL deposits. Claims are unavailable and final costs are unconfirmed.</p>
-          <a className="link" href={doc('/cards/rewards/')}>How Card claims work ↗</a>
+          <p>Under the proposed rules, the owner pays a network fee when claiming. Token accounts and claim records can require separate SOL deposits. Claims are unavailable and final costs are unconfirmed.</p>
+          <a className="link" href={doc('/cards/rewards/')}>How Card claims work <Icon name="external"/></a>
         </details>
         <details><summary>Mint price, ownership and refunds</summary>
           <p>Paid founding mints and reservations are closed. Refund terms still need confirmation. Check the final terms before buying a transferable Card. Assume no discretionary refund. Statutory rights are unaffected.</p>
-          <p>Regular mints in the preview open around {preview.regularMintDelayHours} hours after a successful launch. Previous active Cards can keep earning during the wait.</p>
+          <p>Regular mints are planned to open around {preview.regularMintDelayHours} hours after a successful launch. Previous active Cards can keep earning during the wait.</p>
           <p>The planned price is fixed in SOL per collection, plus buyer-paid fees. The limit of {standard.mintLimit} lifetime primary mints per wallet per collection does not limit secondary ownership.</p>
         </details>
-        <a className="link" href={doc('/cards/collecting/')}>Collecting guide ↗</a></div>
+        <a className="link" href={doc('/cards/collecting/')}>Collecting guide <Icon name="external"/></a></div>
       <div><h3>Pair to upgrade</h3><p>Choose two Cards you own from the same collection and Level. Your primary moves up one Level. Your second Card draws again and may lose utility. Both survive.</p>
         <p>Unclaimed rewards stay with the Card. Check again before any secondary purchase. No compatible marketplace listing has been verified.</p>
-        <div className="actions"><a className="link" href={doc('/cards/upgrades/')}>Upgrade rules ↗</a><a className="link" href={doc('/cards/markets/')}>Marketplace safety ↗</a></div>
+        <div className="actions"><a className="link" href={doc('/cards/upgrades/')}>Upgrade rules <Icon name="external"/></a><a className="link" href={doc('/cards/markets/')}>Marketplace safety <Icon name="external"/></a></div>
       </div>
       <div><h3>Weekly Earn</h3>
         <p>Your highest usable Level when you post multiplies that post’s points. Your best raw score decides rank.
           The weekly budget and all winners’ points determine each payout.</p>
         <p>A verified active 1X Card and the default 1X give equal points. Each Card serves one profile per week.
           Check weekly use before buying. It resets Monday at 00:00 UTC.</p>
-        <a className="link" href={doc('/earn/multipliers/')}>How weekly use works ↗</a></div>
+        <a className="link" href={doc('/earn/multipliers/')}>How weekly use works <Icon name="external"/></a></div>
       <div><h3>Count launches</h3>
         <p>A 5X Card lasts for five successful launch cycles, starting with the collection’s launch. Even a 1X Card
           can qualify for the next regular presale while active. Late mints earn only from minting and keep the same clock.</p>
         <p>Each Meme releases Card rewards over {standard.rewardMonths} months. Active Cards share them by Level.
           Card rewards released with no eligible Cards are set aside to burn.</p>
-        <a className="link" href={doc('/cards/utility/')}>How utility works ↗</a></div>
+        <a className="link" href={doc('/cards/utility/')}>How utility works <Icon name="external"/></a></div>
     </section>
   </>;
 }
@@ -172,7 +173,7 @@ export function Cards(){
         mine?<Mine/>:<Collection/>}
     </div>
     {!months&&<details id="card-examples" open={show} onToggle={e=>expand(e.currentTarget.open)}>
-      <summary>Try a pairing and explore sample collections</summary>
+      <summary>Try a pairing and explore collections</summary>
       {show&&<><LevelStudy/><Deferred label="marketplace example" anchors="market"><Market/></Deferred>
         <Deferred label="Card collection"><Archive cards/></Deferred>
         <Deferred label="reward example" anchors="example"><Example section="cards"/></Deferred></>}

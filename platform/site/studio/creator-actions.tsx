@@ -1,5 +1,6 @@
 import {useCommunity,type Creator} from './community';
 import {links} from './community-links';
+import {Icon} from './icon';
 const currentPath = () => location.pathname + location.search;
 export function CreatorActions({author}: {author: Creator}) {
   const {data,busy,send} = useCommunity();
@@ -12,7 +13,7 @@ export function CreatorActions({author}: {author: Creator}) {
       {author.following ? 'Following' : 'Follow'}
     </button>
     <details>
-      <summary aria-label={'Manage ' + author.name}>•••</summary>
+      <summary aria-label={'Manage ' + author.name}><Icon name="more"/></summary>
       <div>
         <button disabled={busy} onClick={() => send({kind:'mute',id:author.id,active:!author.muted})}>
           {author.muted ? 'Unmute' : 'Mute'}</button>

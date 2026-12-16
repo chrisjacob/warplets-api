@@ -1,6 +1,7 @@
+import {Icon} from './icon';
 import {useEffect,useState,type FormEvent} from 'react';
 import {links} from './community-links';
-import {context,query,useCommunity,type Community} from './community';
+import {context,query,serviceLabel,useCommunity,type Community} from './community';
 import config from '../../studio/community-v2.json';
 import {doc} from './guide';
 
@@ -66,7 +67,7 @@ export default function Composer(){
   useEffect(()=>{if(retry&&data.me)void send({kind:'queued',id:retry}).then(r=>setDraft(r?.draft));},[retry]);
   if(!data.me)return <div className="write-post"><p className="kicker">Create on 10X</p><h1>Join in<span>.</span></h1>
     <p>A free profile is enough to publish and compete. You can add a wallet later.</p>
-    <a className="action" href={links.join(location.pathname+location.search)}>Create profile or sign in →</a></div>;
+    <a className="action" href={links.join(location.pathname+location.search)}>Create profile or sign in <Icon name="arrow"/></a></div>;
   if(context.post&&!data.post)return <p>That contribution is unavailable. <a href="/social">Back to Social</a></p>;
   if(retry&&!draft)return <p>Checking the saved submission…</p>;
   return <WritePost draft={draft}/>;
@@ -122,10 +123,10 @@ function WritePost({draft}:{draft?:Community['draft']}){
       revision:draft?draft.revision-1:original?.revision,media:media.map(m=>m.id),alt:media.map(m=>m.alt),retry:query.get('retry'),
       copies:copies.split('\n').map(x=>x.trim()).filter(Boolean)});
     if(value?.action==='approve'&&value.id)location.assign(links.post(value.id)+(!edit&&!copies.trim()?'#share':''));
-    else if(value?.reason)setMessage(value.reason);
+    else if(value?.reason)setMessage(serviceLabel(value.reason));
   }
   return <div className="write-post">
-    <a className="link" href={parent?links.post(parent):'/social'}>← Back to {parent?'post':'Social'}</a>
+    <a className="link" href={parent?links.post(parent):'/social'}><Icon name="back"/> Back to {parent?'post':'Social'}</a>
     <h1>{edit?'Edit post':parent?'Respond':'New post'}<span>.</span></h1>
     <p>{me.name} · {me.used} of {me.limit} posts today · Resets at 00:00 UTC</p>
     {edit?<p>Edits are open for 15 minutes from first publication. Reassessment replaces your Card snapshot, time and scoring engagement.</p>:
@@ -143,13 +144,13 @@ function WritePost({draft}:{draft?:Community['draft']}){
         {Object.entries(data.topics).map(([id,[name,topic]])=><button type="button" key={id} title={name}
           aria-pressed={tags.includes(id)} disabled={tags.length===limits.tags&&!tags.includes(id)}
           onClick={()=>choose(id)}>{topic}</button>)}</div>
-        <button className="link" type="button" onClick={suggest}>Suggest tags · local example</button>
+        <button className="link" type="button" onClick={suggest}>Suggest tags</button>
       </fieldset>
       <details open={!!original?.media.length||!!source||!!video||!!credit}>
         <summary>Images, video and sources</summary>
-        <label>Up to four images · Local previews only<input type="file" multiple disabled={uploading||busy}
+        <label>Up to four images<input type="file" multiple disabled={uploading||busy}
           accept="image/png,image/jpeg,image/webp" onChange={e=>{void upload(Array.from(e.target.files??[]));e.target.value='';}}/></label>
-        <p>Use fictional material you control. Metadata is stripped. No personal photos or sensitive information.</p>
+        <p>Use images you have the right to share. We remove metadata. Keep personal photos and sensitive information private.</p>
         <div className="idea-images">{media.map(({src},i)=><button type="button" key={i}
           onClick={()=>setMedia(old=>old.filter((_,j)=>j!==i))}><img src={src} alt={'Attachment '+(i+1)}/>Remove</button>)}</div>
         {media.map((m,i)=><label key={m.id}>Description for image {i+1}
@@ -165,7 +166,7 @@ function WritePost({draft}:{draft?:Community['draft']}){
         <label>Direct links to your own copies, one per line<textarea rows={2} value={copies} onChange={e=>setCopies(e.target.value)}/></label>
         <p>These public links may identify your other accounts. You can change them later.</p></details>}
       <label className="assent"><input type="checkbox" checked={cc0} onChange={e=>setCc0(e.target.checked)} required/>{data.notice}</label>
-      <p><a className="link" href={doc('/social/cc0/')}>How CC0 works ↗</a> · Public under {me.name}. Use prepared examples only.</p>
+      <p><a className="link" href={doc('/social/cc0/')}>How CC0 works <Icon name="external"/></a> · Public under {me.name}.</p>
       {message&&<p role="alert">{message}</p>}
       <button className="action" disabled={busy||uploading||count>max||!cc0||!tags.length||!text.trim()}>
         {uploading?'Adding images…':busy?'Checking…':edit?'Publish revision':parent?'Publish response':'Publish post'}</button>

@@ -1,3 +1,4 @@
+import {Icon} from './icon';
 import {useEffect, useRef, useState} from 'react';
 import {format, positive, useFeed, usePortfolio, doc} from './ecosystem';
 import {links} from './community-links';
@@ -91,12 +92,12 @@ export default function MonthlyPools() {
     </div>
     <p className="small" role="status">{view === 'active' ? 'Estimated APR assumes 365 days at the current rate. Rewards stop when each pool ends. No automatic compounding.' :
       view === 'historical' ? 'Reward periods are complete. Open a pool to check a past stake or claim.' :
-      !data ? 'Choose Sample wallet to explore personal positions without signing.' :
+      !data ? 'Open your wallet view to see stakes and rewards.' :
       !pools.mine.length ? 'No stakes or staking rewards in this snapshot.' :
       'Each amount uses its own Meme’s token. Open a position to review rewards or withdraw part or all of your stake.'}</p>
     {pools[view].map(r => <PoolRow key={r.id} release={r} mine={view === 'mine'} open={selected === r.id}
       toggle={() => switchView(view, selected === r.id ? undefined : r.id)}/>)}
-    {view === 'active' && <a className="link" href={doc('/stake/rates/')}>APR and APY ↗</a>}
+    {view === 'active' && <a className="link" href={doc('/stake/rates/')}>APR and APY <Icon name="external"/></a>}
     <details>
       <summary>How does Stake affect Social?</summary>
       <p>Pool rewards depend on your share of that pool. Cards and referrals give no boost.
@@ -104,11 +105,11 @@ export default function MonthlyPools() {
       <p>If no one is staked, the 10X Treasury receives only the rewards for that empty interval.
         Holding, burning or selling those units requires a separate decision.</p>
       <p>For You can use verified stake across active releases, valued with each token’s shared seven-day
-        time-weighted USD price. This sample wallet has no verified prices. Dollar value is unavailable
+        time-weighted USD price. Without verified prices, dollar value is unavailable
         and discovery stays at the ordinary 1.00× weight.</p>
       <p>Changes affect future recommendations. They don’t change points, guarantee views or block withdrawals.
         Trust considers sustained staking separately.</p>
-      <a className="link" href={links.profile}>View profile and Trust →</a>
+      <a className="link" href={links.profile}>View profile and Trust <Icon name="arrow"/></a>
     </details>
   </section>;
 }

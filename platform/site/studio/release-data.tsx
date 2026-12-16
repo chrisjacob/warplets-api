@@ -1,3 +1,4 @@
+import {Icon} from './icon';
 import {useEffect, useState} from 'react';
 import art from './assets/warplet-exponential.webp';
 import standard from '../../studio/standard-v1.json';
@@ -80,7 +81,7 @@ export function LaunchBanner({release:r}:{release:Release}) {
       <strong>${r.ticker} · {status}</strong>
       <span>{available?<>{sale?'Until close':'Protection left'} <b role="timer">{remaining(deadline,now)}</b></>:
         (deadline&&deadline<=now?(sale?'Awaiting settlement':'Protection ended'):'Timing unconfirmed')}</span>
-      <b>{sale?'Review presale':'Review fees'} <span aria-hidden="true">→</span></b>
+      <b>{sale?'Review presale':'Review fees'} <span aria-hidden="true"><Icon name="arrow"/></span></b>
     </a>
   </aside>;
 }

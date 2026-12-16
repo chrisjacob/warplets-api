@@ -1,3 +1,4 @@
+import {Icon} from './icon';
 import {Practice} from './reward-practice';
 import {lazy, useEffect, useId, useState} from 'react';
 import {Deferred} from './deferred';
@@ -79,7 +80,7 @@ function ManageStake({liquid, staked, ticker, active, embedded}: {
       'Only claimed tokens in your wallet can be staked. No minimum or lockup.' :
       'Withdraw part or all. Accrued rewards stay claimable. A change may affect future discovery. It does not change Earn scores.'}</p>
     <button className="action" disabled>{name} unavailable</button>
-    <p className="small">Preview only. Transactions and network fees are unverified. No tokens will move.</p>
+    <p className="small">Transactions are unavailable. No tokens will move.</p>
   </div>;
 }
 
@@ -102,13 +103,13 @@ export function StakePanel({ticker, embedded = false}: {ticker: string; embedded
           <ManageStake key={wallet + ':' + ticker + active} ticker={ticker} liquid={position.liquid}
             staked={position.staked} active={active} embedded={embedded}/>}
       </div> : !embedded && (data ? <p>No stake or balance recorded for this meme.</p> :
-        months ? <p>Choose Sample wallet to preview your stakes and claims.</p> : <PersonalStatus/>)}
+        months ? <p>Open your wallet view to see stakes and claims.</p> : <PersonalStatus/>)}
       {pool && <PoolStats pool={pool}/>}
     </div>
     {months && release?.phase === 'historical' && <p>New rewards have ended. Existing stakes and earned rewards remain in your balance until withdrawn or claimed.</p>}
-    {embedded && <a className="link" href={months && release ? '/stake?meme=' + release.id : '/stake'}>Explore Stake →</a>}
-    {months && release && !embedded && <a className="link" href={'/memes/' + release.id}>View meme →</a>}
-    <a className="link" href={doc('/stake/rates/')}>How rates work ↗</a>
+    {embedded && <a className="link" href={months && release ? '/stake?meme=' + release.id : '/stake'}>Explore Stake <Icon name="arrow"/></a>}
+    {months && release && !embedded && <a className="link" href={'/memes/' + release.id}>View meme <Icon name="arrow"/></a>}
+    <a className="link" href={doc('/stake/rates/')}>How rates work <Icon name="external"/></a>
   </article>;
 }
 
@@ -119,11 +120,11 @@ function StakeIntro() {
     <div>
       <p className="kicker">Token rewards · No lockup</p>
       <h1>Stake<span>.</span></h1>
-      <p>Verified stake can affect future discovery, up to 1.25× in this preview. It never multiplies Earn scores or staking rewards. <a className="link" href={doc('/social/discovery/')}>How discovery works ↗</a></p>
+      <p>Verified stake can affect future discovery, up to 1.25×. It never multiplies Earn scores or staking rewards. <a className="link" href={doc('/social/discovery/')}>How discovery works <Icon name="external"/></a></p>
       <p className="lead">{data ? 'Only stake tokens you’ve claimed. Withdraw any amount.' : months ?
         'Compare pools. Your share depends on the amount staked.' :
         'Stake claimed tokens to share a meme’s rewards. Your share depends on the amount staked. Cards give no boost here.'}</p>
-      <a className="link" href={doc('/stake/staking/')}>How staking works ↗</a>
+      <a className="link" href={doc('/stake/staking/')}>How staking works <Icon name="external"/></a>
     </div>
     <svg viewBox="0 0 336 222" aria-hidden="true" focusable="false">
       <g fill="none" stroke="#335344" transform="rotate(-14 168 111)">
@@ -174,7 +175,7 @@ function StakeDiscovery() {
         <div>
           <strong>No active pools</strong>
           <p>Compare rates after launch, once stake and reward balances are verified.</p>
-          <a className="link" href="/memes">Explore the release →</a>
+          <a className="link" href="/memes">Explore the release <Icon name="arrow"/></a>
         </div>
       </div> :
       <>
@@ -182,10 +183,10 @@ function StakeDiscovery() {
           {active.map(r => <article className="box stake-panel" key={r.id}>
             <h3>{'$' + r.ticker}</h3>
             <PoolSummary release={r}/>
-            <a className="link" href={'/memes/' + r.id}>View meme →</a>
+            <a className="link" href={'/memes/' + r.id}>View meme <Icon name="arrow"/></a>
           </article>)}
         </div>
-        <p className="small">Returns can change as tokens enter and leave a pool. No automatic compounding or assumed APY. <a className="text" href={doc('/stake/rates/')}>APR and APY ↗</a></p>
+        <p className="small">Returns can change as tokens enter and leave a pool. No automatic compounding or assumed APY. <a className="text" href={doc('/stake/rates/')}>APR and APY <Icon name="external"/></a></p>
       </>}
   </section>;
 }

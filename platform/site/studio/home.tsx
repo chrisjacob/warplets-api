@@ -1,3 +1,4 @@
+import {Icon} from './icon';
 import {lazy,useEffect,useRef,useState} from 'react';
 import {Deferred} from './deferred';
 const Selections=lazy(()=>import('./social').then(m=>({default:m.Selections})));
@@ -28,7 +29,7 @@ export function Framework(){
     <div><p className="kicker">Regular launch rules</p>
       <h2>The 10X <br/>Standard<span>.</span></h2>
       <p>Different memes. Same principles. Each launch needs proof before it can carry the Standard.</p>
-      <a className="link" href={doc('/standard/fair-launch/')}>Read the Standard ↗</a></div>
+      <a className="link" href={doc('/standard/fair-launch/')}>Read the Standard <Icon name="external"/></a></div>
     <dl>
       <div><dt>One presale price</dt><dd>{capPercent}% supply cap per wallet</dd></div>
       <div><dt>Permanent initial liquidity</dt><dd>All accepted SOL goes to the pool</dd></div>
@@ -48,12 +49,12 @@ export function Home(){
   return <>
     <section className="hero"><img src={hero} alt="A purple astronaut steps into orbit above Earth" fetchPriority="high"/>
       <div className="wrap hero-copy">
-        <p className="kicker"><span className="dot"/>10X on Solana <span className="preview-tag">Local preview</span></p>
+        <p className="kicker"><span className="dot"/>10X on Solana</p>
         <h1>Make memecoins<br/><span>long-term</span><br/>again.</h1>
         <p className="lead">One original meme. One thousand collectible Cards. Our goal is a successful launch every month.</p>
-        <div className="actions"><a className="action" href={pathFor(current)}>{actionFor(current)} <span aria-hidden="true">↗</span></a>
-          <a className="link" href="/social">Explore Social →</a>
-          <a className="link" href="#participate">How it works ↓</a></div>
+        <div className="actions"><a className="action" href={pathFor(current)}>{actionFor(current)} <span aria-hidden="true"><Icon name="external"/></span></a>
+          <a className="link" href="/social">Explore Social <Icon name="arrow"/></a>
+          <a className="link" href="#participate">How it works <Icon name="down"/></a></div>
       </div>
     </section>
     <div className="wrap">
@@ -63,37 +64,37 @@ export function Home(){
           <h2>{current.name}<span>.</span></h2></div>
         <div><p>{current.story??'Meet the community behind this release.'}</p>
           {planned&&!current.opensAt&&<p className="small">Dates pending. Presale hasn’t opened yet.</p>}</div>
-        <a className="link" href={planned?'/eligibility':pathFor(current)}>{planned?'Check eligibility':actionFor(current)} →</a>
+        <a className="link" href={planned?'/eligibility':pathFor(current)}>{planned?'Check eligibility':actionFor(current)} <Icon name="arrow"/></a>
       </section>
       <CommunitySection/>
       <Framework/>
       <section className="block cycle" id="participate">
         <p className="kicker">How it works</p><h2>Collect. Hold. <span>Create.</span></h2>
         <div className="cycle-grid">{steps.map(([url,title,copy],i)=><a href={url} key={url}>
-          <span>0{i+1} <b aria-hidden="true">↗</b></span><h3>{title}</h3><p>{copy}</p></a>)}</div>
+          <span>0{i+1} <b aria-hidden="true"><Icon name="external"/></b></span><h3>{title}</h3><p>{copy}</p></a>)}</div>
         <p>Come back for the next release. Your holder history and active Cards can matter again, even when a meme’s rewards finish.</p>
-        <a href={doc('/start/flywheel/')} className="link">See how releases connect ↗</a>
+        <a href={doc('/start/flywheel/')} className="link">See how releases connect <Icon name="external"/></a>
       </section>
       <section className="split block intro collection-feature">
         <img className="campaign" src={cardArt} alt="Concept art for the founding collection, a grinning purple mascot in pixel sunglasses" loading="lazy"/>
         <div><p className="kicker">Founding collection · Concept art</p><h2>10X Cards<span>.</span></h2>
           <p className="lead">Ten Levels. A thousand Cards. A new theme with each collection.</p>
           <p>Keep your favourites or pair two matching Levels to upgrade one. Both Cards stay in your collection.</p>
-          <a className="action" href="/cards">Explore Cards ↗</a></div>
+          <a className="action" href="/cards">Explore Cards <Icon name="external"/></a></div>
       </section>
       <section className="split block community">
         <div><p className="kicker">Community</p><h2>{highlight?'Winning work':'The first brief'}<span>.</span></h2>
           {highlight?<><p className="lead">“{highlight.excerpt}”</p><p>{highlight.author} · Week of {highlight.week}</p></>:
           <><p className="lead">What would you 10X?</p><p>The founding theme is exponential progress. Tell the story of a leap you wish the world would take. Publish once with a free profile.</p></>}
-          <a href="/earn" className="link">{highlight?'View results':'Explore Earn or Burn'} →</a></div>
+          <a href="/earn" className="link">{highlight?'View results':'Explore Earn or Burn'} <Icon name="arrow"/></a></div>
         <div className="ledger"><p className="kicker">Release record</p>
-          {released.length?released.map(r=><a className="link" key={r.id} href={pathFor(r)}>${r.ticker} · {r.phase} →</a>):
+          {released.length?released.map(r=><a className="link" key={r.id} href={pathFor(r)}>${r.ticker} · {r.phase} <Icon name="arrow"/></a>):
             <p>The first release is still ahead. Look here for confirmed launches, reward distributions and weekly winners.</p>}
-          <a className="link" href={doc('/resources/history/')}>Launch history ↗</a>
+          <a className="link" href={doc('/resources/history/')}>Launch history <Icon name="external"/></a>
         </div>
       </section>
       <section className="sendoff"><h2>The future is exponential<span>.</span></h2>
-        <a className="action" href={pathFor(current)}>{actionFor(current)} ↗</a></section>
+        <a className="action" href={pathFor(current)}>{actionFor(current)} <Icon name="external"/></a></section>
     </div>
   </>;
 }
@@ -110,5 +111,5 @@ function CommunitySection(){
     return ()=>observer.disconnect();
   },[]);
   return <div ref={node} className="selection-slot">{visible?
-    <Deferred label="Community"><Selections/></Deferred>:<a className="link" href="/social">From the community →</a>}</div>;
+    <Deferred label="Community"><Selections/></Deferred>:<a className="link" href="/social">From the community <Icon name="arrow"/></a>}</div>;
 }

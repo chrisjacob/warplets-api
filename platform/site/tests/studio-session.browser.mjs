@@ -183,7 +183,7 @@ test('cross-tab switching clears stale private state, late reads and old provide
   await a.page.getByText(/Your rank #1/).waitFor();
   await a.page.getByText('Use ' + b.user.label).click();
   await a.page.getByRole('button', { name: 'Check address' }).click();
-  await a.page.getByText(/No access on the local founding list/).waitFor();
+  await a.page.getByText(/No access on the founding list/).waitFor();
   await walletButton(a.page, b.user).waitFor();
   await b.page.evaluate(() => window.disconnectFixture());
   for (const { page } of [a, b]) await walletButton(page).waitFor();
@@ -392,7 +392,7 @@ test('manual paging detects a list update and restarts a changed ranking without
   await page.locator('#address').fill(b.user.wallet);
   const lookup=page.getByRole('button',{name:'Check address'});
   await lookup.click();
-  await page.getByText(/No access on the local founding list/).waitFor();
+  await page.getByText(/No access on the founding list/).waitFor();
   const writer=new DatabaseSync(accessFile);
   try {
     applyWhitelist(writer,{launchId:'founding',kind:'founding',operator:'qa',requestId:'extend',expectedVersion:1,
@@ -405,7 +405,7 @@ test('manual paging detects a list update and restarts a changed ranking without
   await page.getByText(/Check this address again/).waitFor();
   assert.equal(checks,1);
   await lookup.click();
-  await page.getByText(/Eligible on the local founding list. Version 2/).waitFor();
+  await page.getByText(/Eligible on the founding list. Version 2/).waitFor();
   // Simulate a preview restart after page two, with the wallet still connected.
   await page.route('**/api/studio/holders',route=>route.fulfill({status:412}),{times:1});
   const prior=page.waitForRequest('**/api/studio/holders');
@@ -432,7 +432,7 @@ test('a connected wallet without a holder rank can independently qualify on a re
   await page.getByText(/Your connected wallet has no rank/).waitFor();
   await page.getByText('Use '+user.label).click();
   await page.getByRole('button',{name:'Check address'}).click();
-  await page.getByText(/Eligible on the local presale list/).waitFor();
+  await page.getByText(/Eligible on the presale list/).waitFor();
   assert.doesNotMatch(await page.locator('main').innerText(),/private|cohort|risk|founding list/i);
 });
 
@@ -463,7 +463,7 @@ test('public checks and opening the rank explanation never discover a wallet or 
   assert.equal(lookups.length,0);
   await field.fill('  '+user.wallet+' ');
   await check.click();
-  await page.getByText(/Eligible on the local founding list/).waitFor();
+  await page.getByText(/Eligible on the founding list/).waitFor();
   assert.equal(lookups.length,1);
   assert.deepEqual(lookups[0].postDataJSON(),{wallet:user.wallet});
   await walletButton(page).click();
@@ -480,7 +480,7 @@ test('public checks and opening the rank explanation never discover a wallet or 
   assert.deepEqual(auth,['/api/v1/auth/challenges','/api/v1/auth/verify']);
   await field.fill(b.user.wallet);
   await check.click();
-  await page.getByText(/No access on the local founding list/).waitFor();
+  await page.getByText(/No access on the founding list/).waitFor();
   assert.equal(lookups.length,2);
   assert.deepEqual(lookups[1].postDataJSON(),{wallet:b.user.wallet});
   assert.equal(await lookups[1].headerValue('cookie'),null);
@@ -491,7 +491,7 @@ test('public checks and opening the rank explanation never discover a wallet or 
     }}),{times:1});
     await check.click();
     await page.getByText(/Check unavailable/).waitFor();
-    assert.equal(await page.getByText(/Eligible on the local/).count(),0);
+    assert.equal(await page.getByText(/Eligible on the/).count(),0);
   }
 });
 

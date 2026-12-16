@@ -1,3 +1,4 @@
+import {Icon} from './icon';
 import { useState } from 'react';
 import { Facts, quantity } from './facts';
 import './pair-history.css';
@@ -27,15 +28,15 @@ export function PairHistory({pairs}:{pairs:Pair[]}) {
   };
   return <section id="pair-history" aria-labelledby="pair-title" className="split block archive">
     <div>
-      <p className="kicker">Completed upgrades · Simulation</p>
+      <p className="kicker">Card upgrades</p>
       <h2 id="pair-title">Two Cards.<br/>One clock<span>.</span></h2>
-      <p>Follow two sample upgrades from the archive. The primary gains one Level. The second draws a new Level. Both keep their original launch date.</p>
+      <p>Compare two upgrade outcomes. The primary gains one Level. The second draws a new Level. Both keep their original launch date.</p>
       <label htmlFor="pair-sample">Recorded example</label>
       <select id="pair-sample" value={selected} onChange={e=>{select(Number(e.target.value));move(1);}}>
         {pairs.map((p,i)=><option key={p.id} value={i}>{p.id} · {p.age===1?'One later launch':'Two later launches'}</option>)}
       </select>
-      <p className="small">Example fee · US${pair.paidUsd} {pair.rerollArtwork?'including a new design for the second Card':'for Levels only'}. These fixed examples illustrate past outcomes. They cannot predict a draw.</p>
-      <a className="link" href={'/cards?sample='+id+'#collection'}>View the original collection →</a>
+      <p className="small">Example fee · US${pair.paidUsd} {pair.rerollArtwork?'including a new design for the second Card':'for Levels only'}. The outcome of a new draw can differ.</p>
+      <a className="link" href={'/cards?sample='+id+'#collection'}>View the original collection <Icon name="arrow"/></a>
     </div>
     <div className="box">
       <label htmlFor="pair-step">Follow the rewards</label>
@@ -43,8 +44,8 @@ export function PairHistory({pairs}:{pairs:Pair[]}) {
         {stages.map(({phase},i)=><option key={phase} value={i}>{i+1}. {names[phase]}</option>)}
       </select>
       <div className="actions sequence">
-        <button className="text" disabled={!step} onClick={()=>move(step-1)}>← Back</button>
-        <button className="text" disabled={step===stages.length-1} onClick={()=>move(step+1)}>Next step →</button>
+        <button className="text" disabled={!step} onClick={()=>move(step-1)}><Icon name="back"/> Back</button>
+        <button className="text" disabled={step===stages.length-1} onClick={()=>move(step+1)}>Next step <Icon name="arrow"/></button>
       </div>
       <div aria-live="polite">
         <p className="pair-caption">{info[frame.phase]}</p>

@@ -1,3 +1,4 @@
+import {Icon} from './icon';
 import {useState} from 'react';
 import {launchRate, previewBuy} from '../../studio/launch/quote.mjs';
 import {parseSol} from '../../studio/launch/disclosure.mjs';
@@ -40,8 +41,8 @@ function Presale({r,now}:{r:Release;now:number}) {
       <p>Commit US${standard.commitmentUsd.map(n=>n.toLocaleString('en-US')).join('–')} in SOL at the opening rate. Withdraw until close. At least {standard.minWallets} eligible wallets must fund US${standard.raiseUsd[0].toLocaleString('en-US')} in accepted commitments.</p>
       <p>One final price. Proportional allocations are capped at {standard.capPercent}% of supply per wallet. Excess SOL is refundable. A failed presale calls for a full refund.</p>
       <p className="event-warning">Deposits and withdrawals are disabled. Settlement and independent recovery still need verification.</p>
-      <div className="actions"><a className="link" href="/eligibility">Check eligibility →</a>
-        <a className="link" href={doc('/memes/commitments/')}>Commitments and refunds ↗</a></div>
+      <div className="actions"><a className="link" href="/eligibility">Check eligibility <Icon name="arrow"/></a>
+        <a className="link" href={doc('/memes/commitments/')}>Commitments and refunds <Icon name="external"/></a></div>
     </div>
   </section>;
 }
@@ -54,7 +55,7 @@ function Funding({release,sale}:{release:Release;sale:NonNullable<Release['sale'
   const fdv=quantity(String(accepted*5n/2n));
   const openingFdv=accepted%2n?(fdv.includes('.')?fdv.padEnd(fdv.indexOf('.')+10,'0'):fdv+'.000000000')+'5':fdv;
   return <div className="box event-book">
-    <p className="kicker">Funded commitments · Simulation</p>
+    <p className="kicker">Funded commitments</p>
     <h3>{sol(funded)}</h3>
     <progress aria-label="Funded toward maximum raise" max="10000" value={Number((funded>max?max:funded)*10000n/max)}/>
     <p className="small">Against a maximum raise of {sol(max)}</p>
@@ -90,7 +91,7 @@ function FeeReview({r,second,pool}:{r:Release;second:number;pool:NonNullable<Rel
   const aboveLimit=quote&&quote.feeLamports*100n>BigInt(cap)*quote.spendLamports;
   return <div className="event-quote split">
     <div>
-      <p className="kicker">Manual review · Simulation</p>
+      <p className="kicker">Review your estimate</p>
       <label htmlFor="review-spend">Maximum spend in SOL</label>
       <input id="review-spend" inputMode="decimal" value={spend} maxLength={16}
         aria-invalid={!quote} aria-describedby={!quote?'spend-help':undefined}
@@ -135,15 +136,15 @@ function Protection({r,now}:{r:Release;now:number}) {
   return <section id="event" className={'event-stage protection-review'+(early?' high-fee':'')}>
     <div className="split">
       <div>
-        <p className="kicker">Public launch · ${r.ticker} · Simulation</p>
+        <p className="kicker">Public launch · ${r.ticker}</p>
         <h2>{current?<><span>{percent(current.feePercent)}</span> trading fee</>:'Fee unavailable'}</h2>
         {current&&deadline?<p className="lead">{early?<><strong role="timer">{remaining(deadline,now)}</strong> until the normal {standard.normalFeePercent}% fee</>:'Protection ended · Normal fee period'}</p>:
           <p role="status">Current pool, timing or fee data is missing or stale. Estimates are unavailable.</p>}
       </div>
       <div>
         <p className="event-warning">Fees can take up to {standard.openingFeePercent}% of a purchase during the first {standard.protectionSeconds} seconds. Waiting avoids launch fees. The price can still fall to zero.</p>
-        <p className="small">The preview opens at {percent(launchRate(0,previewSchedule).feePercent)} ({standard.openingFeePercent}% rounded) and drops every second to {standard.normalFeePercent}% at {standard.protectionSeconds} seconds. Any 10X fee share is unverified. No live pool is verified.</p>
-        <a className="link" href={doc('/memes/protection/')}>How launch protection works ↗</a>
+        <p className="small">The fee starts at {percent(launchRate(0,previewSchedule).feePercent)} ({standard.openingFeePercent}% rounded) and drops every second to {standard.normalFeePercent}% at {standard.protectionSeconds} seconds. Any 10X fee share is unverified. No live pool is verified.</p>
+        <a className="link" href={doc('/memes/protection/')}>How launch protection works <Icon name="external"/></a>
       </div>
     </div>
     {current&&pool&&second!==null&&<FeeReview key={r.id+':'+r.asOf} r={r} second={second} pool={pool}/>}

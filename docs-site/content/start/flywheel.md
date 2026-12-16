@@ -4,7 +4,7 @@ A new technology can become a topic for years. A monthly Meme gives it a story, 
 
 ## A week in the community
 
-Imagine a robot at the Olympics. You invent its event, a reader draws the medals and a third creator writes a [response](/social/responses/) about a relay on the Moon. Each contribution has its own public link. Relevant topic tags let people find the same work from several places.
+A downhill rider races a drone that knows every turn. You draw a faster line through the rock garden. A reader cuts a film from the drone’s point of view. Another rider writes a [response](/social/responses/) about how the rain changed the trail overnight. Each contribution has its own public link. Topic tags help people find the same work from several places.
 
 Tomorrow you can follow those creators, see their new ideas and publish a different take. Eligible posts enter [Earn](/earn/participation/) automatically. Sharing outside 10X is optional.
 

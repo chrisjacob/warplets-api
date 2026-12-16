@@ -1,3 +1,4 @@
+import {Icon} from './icon';
 import {useState} from 'react';
 import {Claims, doc, featured, format, PersonalStatus, positive, useFeed, usePortfolio, type Position} from './ecosystem';
 import {isCurrent, pathFor, phaseDeadline, useSnapshotTime} from './release-data';
@@ -11,7 +12,7 @@ function HoldingDetails({p}:{p:Position}){
     <Facts items={[['Liquid in wallet',format(p.liquid)],['Staked',format(p.staked)],['Unvested presale',format(p.unvested)]]}/>
     <h4 id={'claims-'+p.ticker} tabIndex={-1}>Available to claim</h4>
     <Claims position={p}/>
-    {positive(p.earn)&&<p className="small">Sample Earn total only. See <a className="text" href="/earn#claims">Earn claims</a> for
+    {positive(p.earn)&&<p className="small">See <a className="text" href="/earn#claims">Earn claims</a> for
       separate profile awards, deadlines and fees.</p>}
   </>;
 }
@@ -29,11 +30,11 @@ function Holdings({positions}:{positions:Position[]}){
         <button aria-expanded={opened===p.ticker} aria-controls={'holding-'+p.ticker} onClick={()=>open(opened===p.ticker?'':p.ticker)}>
           <strong>${p.ticker}</strong>
           <small>{r.phase==='historical'?'Ended':'Active'}</small>
-          <span>{format(p.liquid)} liquid</span><b aria-hidden="true">{opened===p.ticker?'−':'+'}</b>
+          <span>{format(p.liquid)} liquid</span><b aria-hidden="true"><Icon name={opened===p.ticker?'minus':'plus'}/></b>
         </button>
         <div id={'holding-'+p.ticker} hidden={opened!==p.ticker}>
           {opened===p.ticker&&<div className="sample-amounts"><HoldingDetails p={p}/>
-            <a className="link" href={pathFor(r)}>View ${p.ticker} →</a></div>}
+            <a className="link" href={pathFor(r)}>View ${p.ticker} <Icon name="arrow"/></a></div>}
         </div>
       </article>)}
   </>;
@@ -63,10 +64,10 @@ export function Dashboard({alias}:{alias?:string}){
   return <div className="account">
     <div className="account-heading"><h1>My 10X<span>.</span></h1>
       <p className="kicker"><span className="dot"/>{alias?
-        <a href={links.profile}>{alias} · {months?'Sample collector':'Demo profile'}</a>:
-        months?'Sample collector':(access?.simulation?'Sample wallet':'Signed in')+' · '+short(wallet)}</p></div>
+        <a href={links.profile}>@{alias}</a>:
+        months?'Portfolio':'Signed in · '+short(wallet)}</p></div>
     <section className="next"><div><p className="kicker">Up next</p><h2>{label}</h2><p>{explanation}</p>
-      <a href={months&&position?'/memes/'+position.ticker.toLowerCase()+'#position':link} className="action">{link.startsWith('#')?'View amounts':'Explore'} →</a></div>
+      <a href={months&&position?'/memes/'+position.ticker.toLowerCase()+'#position':link} className="action">{link.startsWith('#')?'View amounts':'Explore'} <Icon name="arrow"/></a></div>
     </section>
     <div className="balance-layout">
       <section><h3>My tokens</h3>
@@ -76,24 +77,24 @@ export function Dashboard({alias}:{alias?:string}){
             <HoldingDetails p={p}/>
           </article>)}
         <p className="small">Only liquid tokens are spendable. Unvested tokens, amounts to claim and SOL refunds are shown separately.</p>
-        <a className="link" href={doc('/memes/vesting/')}>How vesting works ↗</a>
+        <a className="link" href={doc('/memes/vesting/')}>How vesting works <Icon name="external"/></a>
       </section>
       <section><h3>My status</h3>
         <Facts items={[
           ['Active Cards',count===undefined?'Unavailable':String(count)],
           ['Highest active Level',data?(data.highestLevel?data.highestLevel+'X':'None'):'Unavailable'],
           ['Long-Term Holder rank',access?.rank?'#'+access.rank:'Unconfirmed'],
-          ['Local presale list',access?.eligible==null?'Unknown':access.eligible?'Eligible':'Not listed'],
+          ['Presale list',access?.eligible==null?'Unknown':access.eligible?'Eligible':'Not listed'],
         ]}/>
-        {access&&<p className="small">Local snapshot · {new Date(access.asOf).toISOString().slice(0,19).replace('T',' ')} UTC. A rank alone does not confirm presale access.</p>}
-        <div className="actions"><a className="link" href="/cards#mine">My Cards →</a><a className="link" href="/stake#my-stakes">My stakes →</a></div>
+        {access&&<p className="small">As of {new Date(access.asOf).toISOString().slice(0,19).replace('T',' ')} UTC. A rank alone does not confirm presale access.</p>}
+        <div className="actions"><a className="link" href="/cards#mine">My Cards <Icon name="arrow"/></a><a className="link" href="/stake#my-stakes">My stakes <Icon name="arrow"/></a></div>
         <h3>Weekly Earn</h3>
         <p>Eligible posts and responses enter Earn automatically, including new work about past releases.</p>
         <p className="small">No stake required. Your highest usable Card at posting multiplies points.
           A Card already used by someone else this week can’t help until Monday at 00:00 UTC.
           Without a usable Card you start at 1X. Check weekly use on your profile.</p>
-        <div className="actions"><a className="link" href={links.profile}>My profile →</a>
-          <a className="link" href="/earn#score">My scores →</a></div>
+        <div className="actions"><a className="link" href={links.profile}>My profile <Icon name="arrow"/></a>
+          <a className="link" href="/earn#score">My scores <Icon name="arrow"/></a></div>
       </section>
     </div>
   </div>;

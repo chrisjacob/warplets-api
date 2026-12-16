@@ -15,7 +15,7 @@
   --red:#aa1d2c;
 
   header,nav {background:#fff;border-color:var(--line)}
-  nav a,.manual,.local-tools .preview-switch {color:var(--copy)}
+  nav a,.manual,footer .preview-switch {color:var(--copy)}
   nav [aria-current],nav a:hover,.manual:hover,.utility a:hover {color:var(--green)}
   .utility button {font-size:14px;color:var(--green)}
   .skip,.stamp,.action {background:var(--neon)}
@@ -27,7 +27,7 @@
   .text:hover,.link:hover,#release-examples>summary:hover {color:var(--green)}
   .box,dialog,.stake-wait,.earn-rules,.earn-quote,.earn-pending {background:#fff;border-color:var(--line)}
   pre,.sendoff,.next:not(.account *) {background:var(--wash);border-color:var(--line)}
-  .wallet,.option,.local-tools .preview-switch,.compare-close label,.member-follow,.practice-button {border-color:var(--field)}
+  .wallet,.option,footer .preview-switch,.compare-close label,.member-follow,.practice-button {border-color:var(--field)}
   .wallet:hover,.option:hover,.compare-close label:has(:checked) {background:var(--wash);border-color:var(--green);color:var(--green)}
   .print:focus-visible,.compare-close label:has(:focus-visible) {outline-color:var(--green)}
   input,select,.post-tools textarea,.write-post textarea {background:white;border-color:var(--field);color:var(--paper)}

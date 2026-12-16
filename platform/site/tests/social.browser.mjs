@@ -44,9 +44,19 @@ test('T01, T22, 73 · six routes, header Home, narrow text, motion, public topic
     await page.locator('.idea').first().waitFor();
     await fit(page,width,'feed');
     assert.deepEqual(await page.locator('nav a:visible').allTextContents(),
-      [...width>850?['Home']:[], 'Social','Memes','Cards','Stake','Earn']);
-    assert.equal(await page.locator('.mobile-home:visible').count(),width<=850?1:0);
+      ['Social','Memes','Cards','Stake','Earn']);
+    assert.equal(await page.locator('header a[href="/"]:visible').count(),1);
+    assert.equal(await page.locator('header .logo').getAttribute('aria-label'),'10X.meme home');
     assert.equal(await page.locator('nav [aria-current]').innerText(),'Social');
+    const prompt=page.getByRole('complementary',{name:'Creative challenge'});
+    await prompt.getByRole('heading',{name:'Outrun the drone.'}).waitFor();
+    const art=prompt.getByRole('img');
+    await art.evaluate(async img=>{img.loading='eager';await img.decode();});
+    assert.equal(await art.evaluate(img=>img.naturalWidth),1536);
+    assert.equal(await prompt.locator('a[download]').getAttribute('href'),await art.getAttribute('src'));
+    assert.equal(await prompt.locator('a.link').getAttribute('href'),'/social/compose?tag=pico');
+    assert.equal(await page.locator('.reaction-row').first().locator('svg').count()>=3,true);
+    assert.doesNotMatch(await page.locator('body').innerText(),/local preview|robot Olympics|made the Olympics|[♡♥↩↗]/i);
     await page.keyboard.press('Tab');
     assert.equal(await page.evaluate(()=>document.activeElement.className),'skip');
     await page.keyboard.press('Enter');
@@ -67,15 +77,15 @@ test('T01, T22, 73 · six routes, header Home, narrow text, motion, public topic
 test('T01–04, 73 · follow a shared post into a topic, publish once, return from inbox and find the same result',async t=>{
   const {page,origin}=await setup(t);
   await page.goto(origin+'/social/post/telescope?via=share');
-  await page.getByText('Source ↗').waitFor();
+  await page.getByRole('link',{name:'Source',exact:true}).waitFor();
   await page.getByRole('link',{name:'#Big ideas'}).first().click();
   await page.locator('.topic-context').waitFor();
   await page.getByRole('link',{name:/New post/}).click();
   await page.getByRole('link',{name:/Create profile or sign in/}).click();
-  await page.getByLabel('Fictional alias').fill('SpaceArtist');
+  await page.getByLabel('Username').fill('SpaceArtist');
   await page.getByLabel('I am at least 18 years old.').check();
   await get(page,'button','Continue with email').click();
-  await get(page,'button','Confirm demo code').click();
+  await get(page,'button','Confirm code').click();
   const body=page.getByLabel('Your contribution');
   await body.fill('What if an orchestra of satellites played music using the northern lights?');
   await get(page,'button','Article').click();
@@ -110,10 +120,10 @@ test('T02, T05, T22 · linked Earn composer, exact Unicode limit, safe native st
   await page.locator('.earn-opening .action').click();
   assert.equal(new URL(page.url()).search,'?tag=pico');
   await page.getByRole('link',{name:/Create profile or sign in/}).click();
-  await page.getByLabel('Fictional alias').fill('StarSurvey');
+  await page.getByLabel('Username').fill('StarSurvey');
   await page.getByLabel('I am at least 18 years old.').check();
   await get(page,'button','Continue with email').click();
-  await get(page,'button','Confirm demo code').click();
+  await get(page,'button','Confirm code').click();
   await get(page,'button','Article').click();
   assert.equal(await get(page,'button','Robotics').getAttribute('aria-pressed'),'true');
   const body=page.getByLabel('Your contribution');
@@ -145,7 +155,7 @@ test('T02, T05, T22 · linked Earn composer, exact Unicode limit, safe native st
   const permalink=page.url().split('#')[0];
   await page.goto(origin+'/social?feed=latest');
   const tile=page.locator('.idea').filter({hasText:'StarSurvey'}).first();
-  await tile.getByText('Read article →').click();
+  await tile.getByText('Read article').click();
   assert.equal(page.url(),permalink);
   await page.locator('.native span').first().waitFor();
   assert.equal(Array.from(await page.locator('.native span').first().textContent()).length,10000);

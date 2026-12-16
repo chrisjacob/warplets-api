@@ -1,3 +1,4 @@
+import {Icon} from './icon';
 import {useRef, useState, type ComponentType} from 'react';
 import {Claims, doc, positive, standard, useFeed, usePortfolio, type Collectible} from './ecosystem';
 import {links} from './community-links';
@@ -41,15 +42,15 @@ function CollectionDetail({release,age}:Edition){
           'Check weekly use before any transfer. A Card assigned to another profile can still accrue Card rewards but can’t multiply a buyer’s points until Monday at 00:00 UTC.':
           'Past posts keep their original Levels. The topic remains open for new work.'}</p>
         <div className="actions">
-          <a className="link" href={pathFor(release)}>Explore ${release.ticker} →</a>
-          <a className="link" href={links.feed(release.id)}>Community posts →</a>
-          <a className="link" href={doc(legacy?'/cards/legacy/':'/cards/utility/')}>{legacy?'Legacy Collections':'How utility works'} ↗</a>
+          <a className="link" href={pathFor(release)}>Explore ${release.ticker} <Icon name="arrow"/></a>
+          <a className="link" href={links.feed(release.id)}>Community posts <Icon name="arrow"/></a>
+          <a className="link" href={doc(legacy?'/cards/legacy/':'/cards/utility/')}>{legacy?'Legacy Collections':'How utility works'} <Icon name="external"/></a>
         </div>
       </div>
     </section>
     {!!owned?.length&&<section className="edition-owned">
       <h3>In My Cards</h3>
-      {owned.map(c=><a key={c.id} className="link" href={cardPath(c)}>{c.id} · {c.level}X · {c.active?'Active':'Inactive'} →</a>)}
+      {owned.map(c=><a key={c.id} className="link" href={cardPath(c)}>{c.id} · {c.level}X · {c.active?'Active':'Inactive'} <Icon name="arrow"/></a>)}
     </section>}
   </>;
 }
@@ -90,7 +91,7 @@ function Gallery({items,mine}:{items:Edition[];mine:boolean}){
       </label>
     </div>
     <p role="status" className="edition-caption">{matches.length} {mine?(matches.length===1?'Card':'Cards'):(matches.length===1?'collection':'collections')}
-      {mine?' · Sample wallet':filter===complete?' · Utility complete at every Level':' · Only minted, active Cards earn rewards'}</p>
+      {mine?' · In wallet':filter===complete?' · Utility complete at every Level':' · Only minted, active Cards earn rewards'}</p>
     {matches.length?<div className="edition-grid">{matches.map(item=>{
       const {release:r,age,card}=item;
       const status=age>=levels?'Legacy':card?(card.active?'Active':'Inactive'):age===0?'Newest':'Active';
@@ -109,7 +110,7 @@ export default function SeriesCards({mine,Inspect}:{mine:boolean;Inspect:Inspect
   const {releases}=useFeed();
   const {data}=usePortfolio();
   if(mine&&!data)return <div className="box"><h2>My Cards</h2>
-    <p>Choose Sample wallet above to explore a collector’s Cards, upgrades and rewards.</p></div>;
+    <p>Open your wallet view to see Cards, upgrades and rewards.</p></div>;
   const editions=releases.filter(r=>r.activatedAt&&(r.phase==='active'||r.phase==='historical'))
     .map((release,age)=>({release,age}));
   const items:Edition[]=mine?editions.flatMap(e=>data!.cards.filter(c=>c.collection===e.release.ticker)
@@ -117,18 +118,18 @@ export default function SeriesCards({mine,Inspect}:{mine:boolean;Inspect:Inspect
   const id=new URLSearchParams(location.search).get(mine?'card':'collection');
   const choice=items.find(e=>(mine?e.card?.id:e.release.id)===id);
   if(id)return <>
-    <a className="link" href={mine?'/cards#mine':'/cards'}>← {mine?'My Cards':'All collections'}</a>
-    {!choice?<p role="status">This item is unavailable in the sample.</p>:choice.card?
+    <a className="link" href={mine?'/cards#mine':'/cards'}><Icon name="back"/> {mine?'My Cards':'All collections'}</a>
+    {!choice?<p role="status">This item is unavailable.</p>:choice.card?
       <section className="split edition-detail owned">
         <div><SeriesArt release={choice.release} className="edition-cover"/>
-          <a className="link" href={collectionPath(choice.release)}>{choice.release.name} collection →</a></div>
+          <a className="link" href={collectionPath(choice.release)}>{choice.release.name} collection <Icon name="arrow"/></a></div>
         <Inspect primary={choice.card} age={choice.age}/>
       </section>:<CollectionDetail {...choice}/>}
   </>;
   const claims=mine&&data?.positions.filter(p=>positive(p.cards));
   return <>
     {mine&&data&&<p className="small">Highest active Level · {data.highestLevel?data.highestLevel+'X':'None'}.
-      This sample wallet doesn’t verify weekly use. Check your <a className="text" href={links.profile}>profile</a> for
+      Check your <a className="text" href={links.profile}>profile</a> for
       the highest Level available to your next post.</p>}
     <Gallery items={items} mine={mine}/>
     {claims&&claims.length>0&&<details className="edition-owned">
@@ -137,10 +138,10 @@ export default function SeriesCards({mine,Inspect}:{mine:boolean;Inspect:Inspect
       {claims.map(p=><Claims key={p.ticker} position={p} only="cards"/>)}
     </details>}
     <div className="actions">
-      <a className="link" href={doc('/cards/utility/')}>Active utility ↗</a>
-      <a className="link" href={doc('/cards/rewards/')}>Card rewards ↗</a>
-      <a className="link" href={doc('/earn/multipliers/')}>Weekly Earn use ↗</a>
-      <a className="link" href={doc('/cards/legacy/')}>Legacy Collections ↗</a>
+      <a className="link" href={doc('/cards/utility/')}>Active utility <Icon name="external"/></a>
+      <a className="link" href={doc('/cards/rewards/')}>Card rewards <Icon name="external"/></a>
+      <a className="link" href={doc('/earn/multipliers/')}>Weekly Earn use <Icon name="external"/></a>
+      <a className="link" href={doc('/cards/legacy/')}>Legacy Collections <Icon name="external"/></a>
     </div>
   </>;
 }

@@ -1,3 +1,4 @@
+import {Icon} from './icon';
 import {useFeed} from './ecosystem';
 import {Framework} from './home';
 import {pathFor} from './release-data';
@@ -20,9 +21,9 @@ export default function MonthHome(){
       <div className="newest-copy">
         <p className="lead">{latest.story}</p>
         <div className="actions">
-          <a className="action" href={pathFor(latest)}>Explore ${latest.ticker} ↗</a>
-          <a className="link" href={links.feed(latest.id)}>See community posts →</a>
-          <a className="link" href={'/cards?collection='+latest.id}>View Cards →</a>
+          <a className="action" href={pathFor(latest)}>Explore ${latest.ticker} <Icon name="external"/></a>
+          <a className="link" href={links.feed(latest.id)}>See community posts <Icon name="arrow"/></a>
+          <a className="link" href={'/cards?collection='+latest.id}>View Cards <Icon name="arrow"/></a>
         </div>
       </div>
     </section>
@@ -32,7 +33,7 @@ export default function MonthHome(){
       <a href="/memes?phase=historical"><b>{releases.length-active}</b>Rewards ended</a>
     </section>
     <section className="block">
-      <div className="latest-head"><h2>Recent releases<span>.</span></h2><a className="link" href="/memes">View all {releases.length} →</a></div>
+      <div className="latest-head"><h2>Recent releases<span>.</span></h2><a className="link" href="/memes">View all {releases.length} <Icon name="arrow"/></a></div>
       <div className="latest-grid">
         {releases.slice(0,4).map(r=><a key={r.id} href={pathFor(r)}>
           <SeriesArt release={r}/><strong>${r.ticker}</strong><span>{month.format(r.activatedAt)}</span>
@@ -44,15 +45,15 @@ export default function MonthHome(){
         <h2>Make memecoins <span>long-term</span> again.</h2>
         <p>We aim for one original Meme and a thousand Cards each month. The topic stays open after its rewards end. A new post about any past release can still compete this week.</p>
         <div className="actions">
-          <a className="link" href={links.compose(latest.id)}>Post about ${latest.ticker} →</a>
-          <a className="link" href="/cards?status=legacy">See Legacy Collections →</a>
+          <a className="link" href={links.compose(latest.id)}>Post about ${latest.ticker} <Icon name="arrow"/></a>
+          <a className="link" href="/cards?status=legacy">See Legacy Collections <Icon name="arrow"/></a>
         </div>
       </div>
       <div className="ledger">
-        <p className="kicker">From the archive · Sample winner</p>
+        <p className="kicker">From the archive · Weekly winner</p>
         {winner&&<><p className="lead">“{winner.excerpt}”</p><p>{winner.author} · ${winner.ticker} · Week of {winner.week}</p></>}
-        <a className="link" href="/earn#weekly">Weekly results →</a>
-        <a className="link" href="/stake">Compare stakes →</a>
+        <a className="link" href="/earn#weekly">Weekly results <Icon name="arrow"/></a>
+        <a className="link" href="/stake">Compare stakes <Icon name="arrow"/></a>
       </div>
     </section>
     <Framework/>
