@@ -4,6 +4,7 @@ import { lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { origin, pages } from './catalog.mjs';
+import archive from './archive.json' with { type: 'json' };
 import rules from '../../platform/studio/standard-v1.json' with { type: 'json' };
 import preview from '../../platform/site/studio/preview-v1.json' with { type: 'json' };
 import {launchRate, previewBuy} from '../../platform/studio/launch/quote.mjs';
@@ -19,7 +20,7 @@ const rows = [
   ['Presale', presale], ['Permanent initial liquidity', liquidity],
   ['Card rewards', cards], ['Stake rewards', stake], ['Earn or Burn', earn],
 ];
-const fields = {
+const baseline = {
   ...rules,
   preview,
   previewOpeningPercent:opening.feePercent,
@@ -35,6 +36,20 @@ const fields = {
     ...rules.levels.map((n,i) => '| ' + (i+1) + 'X | ' + n + ' |').reverse(),
   ].join('\n'),
 };
+
+// A catalog entry without a reviewed rule version must fail closed.
+// Archived editions cannot use the changeable preview schedule or quotes.
+const editions = new Map([['standard-v1', baseline]]);
+
+function fieldsFor(page) {
+  const fields = editions.get(page.version);
+  assert(fields && fields.version === page.version, 'Unknown guide version ' + page.version);
+  if (page.path.startsWith('/archive/')) {
+    assert.equal(page.path, '/archive/' + page.version + '/', 'Wrong archive version');
+    return Object.fromEntries(Object.entries(fields).filter(([name]) => !name.startsWith('preview')));
+  }
+  return fields;
+}
 
 export const brand = {
   'mark.svg':'../platform/site/studio/mark.svg',
@@ -92,9 +107,10 @@ export function publicText(source) {
 
 // Only the explicitly marked numerical slots can expand. No evaluation or imports.
 export function render(page, raw) {
+  const fields = fieldsFor(page);
   const text = raw.replace(/\r\n/g,'\n').trim().replace(/\{\{([\w.]+)\}\}/g,(_,key) => {
     if (['allocationTable','levelsTable'].includes(key)) return fields[key];
-    const value = key.split('.').reduce((obj,k) => Object.hasOwn(obj,k) ? obj[k] : undefined,fields);
+    const value = key.split('.').reduce((obj,k) => obj != null && Object.hasOwn(obj,k) ? obj[k] : undefined,fields);
     assert(Number.isFinite(value),'Unknown public number ' + key);
     return format(value);
   });
@@ -116,10 +132,16 @@ export function guides() {
   assert.equal(rules.levels.reduce((a,b) => a+b,0),rules.cardCount);
   assert.equal(new Set(pages.map(page => page.path)).size,pages.length);
   assert.deepEqual(inventory('content'),pages.map(p => p.file).sort(),'Only manifest content may be published');
-  return pages.map(page => {
+  const entries = pages.map(page => {
     assert(/^(?:index\.mdx|[a-z-]+\/[a-z0-9-]+\.md)$/.test(page.file));
     return render(page,readFileSync('content/'+page.file,'utf8'));
   });
+  for (const entry of entries.filter(p => p.path.startsWith('/archive/'))) {
+    const hash = createHash('sha256').update(entry.markdownBody).digest('hex');
+    assert.equal(hash,archive[entry.path],'Archived text changed. Add a separately reviewed version.');
+  }
+  for (const path of Object.keys(archive)) assert(entries.some(p => p.path === path),'Archived page missing');
+  return entries;
 }
 
 export function llms(entries) {

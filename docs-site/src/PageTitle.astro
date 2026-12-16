@@ -15,9 +15,9 @@ const home = page?.slug === 'index';
   {home && <p>Make memecoins <em>long-term</em> again.</p>}
 </div>
 {page && (
-  <div class="edition" data-pagefind-ignore>
+  <div class="edition" data-rule-version={page.version} data-pagefind-ignore>
     <strong>Pre-launch</strong>
-    <span>Planned rules · No live sale</span>
+    <span>{page.path.startsWith('/archive/') ? 'Historical rules' : 'Planned rules'} · No live sale</span>
     <a hidden data-app-link>Open preview ↗</a>
   </div>
 )}

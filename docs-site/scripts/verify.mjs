@@ -5,7 +5,7 @@ import { origin } from './catalog.mjs';
 import { brand, checkScripts, generatedAsset, guides, inventory, llms, publicText, searchPath } from './publication.mjs';
 import { assetHeaders } from './headers.mjs';
 import archive from './archive.json' with {type:'json'};
-import current from '../../platform/studio/standard-v1.json' with {type:'json'};
+import baseline from '../../platform/studio/standard-v1.json' with {type:'json'};
 
 const guidesToVerify = guides();
 const output = new Set(inventory('dist'));
@@ -24,6 +24,7 @@ for (const p of guidesToVerify) {
   routes.add(p.path);
   assert.equal(get(md),p.markdownBody,'Stale Markdown for '+p.path);
   assert(html.get(p.path).includes('href="'+p.markdown+'"'),'Missing Markdown link on '+p.path);
+  assert(html.get(p.path).includes('data-rule-version="'+p.version+'"'),'Missing rule version on '+p.path);
   if (p.path.startsWith('/archive/')) {
     const hash = createHash('sha256').update(p.markdownBody).digest('hex');
     assert.equal(hash,archive[p.path],'Archived text changed. Add a separately reviewed version.');
@@ -77,7 +78,7 @@ const studio = '../platform/site/studio/';
 for (const filename of readdirSync(studio).filter(f=>f.endsWith('.tsx'))) {
   const source = readFileSync(studio+filename,'utf8');
   for (const [,arg] of source.matchAll(/(?<!function )\bdoc\(([^)]+)\)/g)) {
-    const links = arg === "'/archive/'+r.spec+'/'" ? ['/archive/'+current.version+'/']
+    const links = arg === "'/archive/'+r.spec+'/'" ? ['/archive/'+baseline.version+'/']
       : [...arg.matchAll(/['"](\/[^"']*)['"]/g)].map(match => match[1]);
     assert(links.length,'Review dynamic doc link in '+filename);
     for(const path of links) {

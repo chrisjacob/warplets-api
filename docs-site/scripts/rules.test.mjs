@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
 import {checkScripts, generatedAsset, guides, render, publicText, searchPath} from './publication.mjs';
 import {pages} from './catalog.mjs';
@@ -8,6 +10,22 @@ import {SUPPLY, TOKEN, RESERVES, SOL, DAY, emissionEnd, vested} from '../../plat
 import {MINT_LIMIT, LEVEL_QUOTAS} from '../../platform/studio/cards/cards.mjs';
 import {openingTerms, TOKEN_CAP, maximumRaise} from '../../platform/studio/presale.mjs';
 import {launchRate} from '../../platform/studio/launch/quote.mjs';
+
+test('Historical sources remain byte-identical after normalising checkout line endings',()=>{
+  const digest = file => createHash('sha256').update(readFileSync(file,'utf8').replaceAll('\r\n','\n')).digest('hex');
+  assert.equal(digest('content/archive/standard-v1.md'),'29c33033e56b4d05b15188bfbcabcbb055ebd481f1dadbc86bb28320207359e9');
+  assert.equal(digest('../platform/studio/standard-v1.json'),'8865e061a34d63f6d5dd35ee3b27b3fef633374e9183ea7a1775848159edd8d4');
+  const archive = guides().find(p => p.slug==='archive/standard-v1');
+  assert.equal(archive.version,'standard-v1');
+  assert.equal(createHash('sha256').update(archive.markdownBody).digest('hex'),
+    '05487896810a82b052dd5e0137779f672aaa35e8fa2a10058cfce6e2588685b7');
+  for (const key of ['previewOpeningPercent','preview.foundingTargetHours','publishing.tags']) {
+    assert.throws(()=>render(archive, '# Test\n\n{{'+key+'}}'), /Unknown public number/);
+  }
+  for (const version of [undefined, 'unknown']) {
+    assert.throws(()=>render({...pages[0],version},'# Test\n\nPlain prose'), /Unknown guide version/);
+  }
+});
 
 test('Published allocations, reserves, vesting and emission periods match the local model',()=>{
   assert.equal(rules.version,'standard-v1');

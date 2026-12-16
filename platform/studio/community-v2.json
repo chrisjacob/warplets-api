@@ -1,0 +1,75 @@
+{
+  "version": "community-v2",
+  "nav": [
+    "Home",
+    "Social",
+    "Memes",
+    "Cards",
+    "Stake",
+    "Earn"
+  ],
+  "publishing": {
+    "post": 500,
+    "article": 10000,
+    "images": 4,
+    "tags": 3,
+    "editMinutes": 15
+  },
+  "trust": {
+    "tiers": [
+      [0, "Normie", 3],
+      [25, "Fren", 5],
+      [50, "Based", 7],
+      [75, "Chad", 10],
+      [100, "GigaChad", 10]
+    ],
+    "maxima": [
+      15,
+      15,
+      25,
+      15,
+      10,
+      5,
+      5,
+      10
+    ],
+    "milestones": [
+      3,
+      7,
+      10,
+      30,
+      100,
+      365,
+      1000
+    ]
+  },
+  "discovery": {
+    "priceDays": 7,
+    "tiers": [
+      [0, 1],
+      [10, 1.05],
+      [100, 1.1],
+      [1000, 1.15],
+      [10000, 1.2],
+      [100000, 1.25]
+    ]
+  },
+  "walletCooldownDays": 7,
+  "earn": {
+    "quality": 20,
+    "rankingInfluence": 0,
+    "winners": 100,
+    "pointsFloor": 10000,
+    "weights": [
+      20,
+      30,
+      20,
+      15,
+      10,
+      5
+    ],
+    "viewers": 100,
+    "hours": 24,
+    "expiryDays": 100
+  }
+}
