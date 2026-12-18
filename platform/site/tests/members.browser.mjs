@@ -23,6 +23,9 @@ async function lab(t) {
   });
   async function device() {
     const page = await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'});
+    // The server uses a moving fixture clock. A wall-clock browser otherwise
+    // rejects every fresh session once the fixture date is a day in the past.
+    await page.clock.install({time:new Date(now())});
     page.setDefaultTimeout(8000);
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', msg => { if (/Content Security Policy/i.test(msg.text())) errors.push(msg.text()); });
