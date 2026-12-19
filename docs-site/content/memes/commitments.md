@@ -11,7 +11,7 @@ A commitment is SOL set aside for a presale. Subtract withdrawals to find your *
 
 ## Founding schedule
 
-The plan sets a **{{presale.targetHours}}-hour target**. An early close requires all funding conditions and at least {{presale.noticeHours}} hours’ notice. Rescheduling requires fresh notice of at least {{presale.noticeHours}} hours.
+The plan sets a **{{presale.targetHours}}-hour target**. An early close requires all funding conditions and at least {{presale.noticeHours}} hours’ notice. It must happen at the announced instant. Missing that instant, even by one second, or rescheduling requires fresh notice of at least {{presale.noticeHours}} hours for another early close.
 
 If the target passes without a valid close, funding can continue until the hard deadline {{presale.backstopYears}} year after it opens. The deadline cannot move later. No opening date is confirmed.
 
@@ -31,7 +31,9 @@ A wallet confirmed ineligible at close receives no tokens. Its remaining commitm
 
 For a regular sale, funding stops at the original cutoff. If eligibility at that time cannot be verified, the sale is cancelled. A later ownership check cannot replace the missing evidence. There is no extension or rollover.
 
-A successful sale requires a verified public opening within {{presale.recoveryMinutes}} minutes of close. Once a failure to open is confirmed, your full remaining commitment becomes refundable, after subtracting withdrawals and prior refunds.
+A successful sale requires a verified public opening within {{presale.recoveryMinutes}} minutes of close. Trading may start at close and must start **before** the full {{presale.recoveryMinutes}} minutes have elapsed. The window runs from the valid close or hard cutoff. A late check cannot extend it. Once non-opening and the recovery of funds are confirmed, your full remaining commitment becomes refundable, after subtracting withdrawals and prior refunds.
+
+For example, if the sale closes at 12:00 UTC, an opening at 12:59:59 is in time. An opening at 13:00:00 is late. Evidence arriving later can still establish that trading opened in time.
 
 **If opening is uncertain, funds stay frozen while the records are checked.** Refunds for a cancelled or failed sale require confirmation that no opening occurred. The refund covers every buyer’s remaining principal, deducting prior withdrawals and refunds.
 

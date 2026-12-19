@@ -48,7 +48,10 @@ test('same final ledger and access evidence cannot hide a withdrawal or a differ
   const {fundingDigest,...old}=reference.pins;
   await assert.rejects(reference.review(old),/fields/);
   const direct=await reference.review(reference.pins);
-  for (const change of [{split:true},{at:launch+1},{slot:13}]) {
+  await assert.rejects(scenario(t,opening,{at:launch+1}),/published close policy/);
+  assert.throws(()=>fundingBook([...reference.events.slice(0,-1),
+    {...reference.events.at(-1),at:launch+1}],reference.operator.terms),/Unexpected close/);
+  for (const change of [{split:true},{slot:13}]) {
     const other=await scenario(t,opening,change);
     assert.deepEqual(reference.manifest,other.manifest);
     assert.deepEqual({...other.pins,fundingDigest},reference.pins);

@@ -52,6 +52,8 @@ export function checkDistributions(operator,cut,events,trusted,expectedDigest,as
     demand.refund===cut.refund && demand.current===cut.accepted+cut.refund &&
     lpQuote===cut.accepted && lpTokens===cut.lpTokens && lpTokens===RESERVES.liquidity,
     'Launch or settlement mismatch');
+  check(launchedAt<Math.min(cut.closedAt,operator.terms?.deadline??cut.closedAt)+3600,
+    'Invalid distribution chronology at or after expiry');
 
   const balances=new Map();
   let accepted=0n,tokens=0n,refunds=0n,qualified=0;

@@ -48,6 +48,54 @@ test('notice is fixed before opening, independent from the three-day target and 
   assert.equal(closed.accessDigest, run.audit().digest);
 });
 
+test('L03 · An operator replay cannot hide a disputed opening or unlock claims',t=>{
+  const {run,event,apply,fund}=session(t);
+  fund();
+  apply('close',{slot:2},noticeAt);
+  const opening=event('activate',{lpQuote:40n*SOL,lpTokens:RESERVES.liquidity,
+    permanentlyLocked:true,authoritiesRevoked:true,finalized:true},noticeAt+1);
+  const receipt=run.observe(opening);
+  assert.equal(run.observe(opening),receipt);
+  assert.throws(()=>run.observe({...opening,at:noticeAt+2}),/replay/);
+  assert.equal(run.demand().status,'disputed');
+  assert.equal(run.balance(one,noticeAt+DAY).claimable,0n);
+  assert.throws(()=>run.privateLaunchedCut());
+  assert.throws(()=>apply('claim',{wallet:one,amount:1n},noticeAt+DAY),/pending/);
+});
+
+test('Q3 postponement retains the hard stop and requires 24 hours or more of fresh notice',t=>{
+  assert.throws(()=>session(t,{noticeAt:opensAt+3*DAY-1}),/notice/);
+  const {run,event,apply,fund}=session(t);
+  fund();
+  const prior=run.terms.noticeDigest,at=noticeAt+5;
+  const fresh={priorDigest:prior,noticeAt:at+DAY,noticeEvidence:'renewed'};
+  for(const patch of [{priorDigest:'stale'},{noticeEvidence:foundingTerms.noticeEvidence},
+    {noticeAt:at+DAY-1},{noticeAt:deadline}]){
+    assert.throws(()=>apply('postpone',{...fresh,...patch},at),/24 hours/);
+    assert.equal(run.terms.noticeDigest,prior);
+  }
+  const notice=event('postpone',fresh,at);
+  const receipt=run.observe(notice);
+  assert.notEqual(receipt.noticeDigest,prior);
+  assert.equal(run.observe(notice),receipt);
+  assert.equal(run.terms.deadline,deadline);
+  assert.throws(()=>apply('close',{slot:2},fresh.noticeAt-1),/published/);
+  const next={priorDigest:receipt.noticeDigest,noticeAt:at+3*DAY,noticeEvidence:'renewed2'};
+  apply('postpone',next,at+1);
+  assert.throws(()=>apply('close',{slot:2},fresh.noticeAt),/published/);
+  const closed=next.noticeAt;
+  for (const delay of [1,10,110]) assert.throws(()=>apply('close',{slot:2},closed+delay),/published/);
+  apply('close',{slot:2},closed);
+  assert.equal(run.demand().closedAt,closed);
+  const proof={lpQuote:40n*SOL,lpTokens:RESERVES.liquidity,permanentlyLocked:true,
+    authoritiesRevoked:true,finalized:true};
+  assert.throws(()=>apply('activate',proof,closed+3600),/elapsed/);
+  assert.equal(run.demand().status,'awaiting-pool');
+  assert.equal(run.balance(one,closed+3600).refundable,0n);
+  apply('activate',proof,closed+3599);
+  assert.equal(run.demand().launchedAt,closed+3599);
+});
+
 test('over 10K addresses are deduplicated across cohorts without counting them as funded', t => {
   const { run, apply } = session(t);
   const entries = Array.from({ length: 10_001 }, (_, i) => entry(label(i + 1)));

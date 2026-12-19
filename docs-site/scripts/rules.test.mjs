@@ -122,6 +122,9 @@ test('Funding, return of the same Card, unresolved ownership and uncertain openi
     assert.match(text('cards/markets'),/cannot qualify a second buyer/);
     const close=text('memes/commitments');
     assert.match(close,/fresh notice of at least 24 hours/);
+    assert.match(close,/announced instant.*one second.*fresh notice/);
+    assert.match(close,/12:59:59 is in time.*13:00:00 is late/);
+    assert.match(close,/late check cannot extend it.*recovery of funds/);
     assert.match(close,/hard deadline 1 year after it opens/);
     assert.match(close,/original cutoff.*cannot be verified.*cancelled.*no extension or rollover/);
     assert.match(close,/opening is uncertain.*frozen.*confirmation that no opening occurred/);

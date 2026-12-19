@@ -5,7 +5,7 @@ import { transaction } from '../../storage/database.mjs';
 import { auditWhitelist } from '../access/audit.mjs';
 import { digest, fields, id, integer, requireInput as check } from '../access/validation.mjs';
 import { admissionState, applyWhitelist, initWhitelist } from '../access/whitelist.mjs';
-import { requireTime } from '../economics.mjs';
+import { DAY, requireTime } from '../economics.mjs';
 import { Sale } from '../sale.mjs';
 import { privateHistory } from './history.mjs';
 
@@ -21,13 +21,14 @@ export class FoundingRehearsal {
   #slot = 0;
   #slotAt;
   #closed = false;
+  #notices = new Set();
   #seen = new Map();
 
   constructor({ saleId, opensAt, publishedAt, noticeAt, noticeEvidence,
     usdMicrosPerSol, observedAt, mantissa, exponent, rounded }) {
-    // noticeAt is the earliest announced manual close. Publication is a
-    // separate observation. No minimum duration or publication proof is assumed.
-    check(requireTime(publishedAt) <= requireTime(opensAt) && requireTime(noticeAt) > opensAt,
+    // The target is the only manual close instant. No simulated notice confers
+    // authority to publish or to close without the minimum viable funding.
+    check(requireTime(publishedAt) <= requireTime(opensAt) && requireTime(noticeAt) >= opensAt+3*DAY,
       'Require prior notice and a future close window.');
     this.#sale = new Sale({ saleId: id(saleId), founding: true, opensAt, noticeAt,
       usdMicrosPerSol, observedAt, mantissa, exponent, rounded });
@@ -35,6 +36,7 @@ export class FoundingRehearsal {
       publishedAt, noticeAt, noticeEvidence: id(noticeEvidence) };
     this.#terms = Object.freeze({ ...this.#sale.terms, ...policy,
       noticeDigest: digest(['10x.founding.notice.v1', policy]) });
+    this.#notices.add(noticeEvidence);
     this.#at = publishedAt;
     this.#db = new DatabaseSync(':memory:');
     initWhitelist(this.#db);
@@ -94,11 +96,13 @@ export class FoundingRehearsal {
     check(saleId === this.terms.saleId, 'Wrong sale.');
     const prior = this.#seen.get(id(eventId));
     if (prior) {
+      if(['close','activate','recover'].includes(kind)&&prior.event.kind===kind&&
+          !isDeepStrictEqual(event,prior.event))this.#sale.observe(event);
       check(isDeepStrictEqual(event, prior.event), 'Conflicting replay.');
       return prior.receipt;
     }
     check(requireTime(at) >= this.#at, 'Out-of-order event.');
-    if (controls.has(kind) || kind === 'deposit' || kind === 'close') {
+    if (controls.has(kind) || kind === 'deposit' || kind === 'close' || kind==='postpone') {
       check(!this.#closed, 'Admission window closed.');
       check(expectedVersion === this.version, 'Admission version changed.');
     }
@@ -108,7 +112,19 @@ export class FoundingRehearsal {
       check(slot!==this.#slot || at===this.#slotAt, 'Inconsistent observation time.');
     }
     let sale;
-    if (controls.has(kind)) {
+    if(kind==='postpone') {
+      fields(event,[...versioned,'noticeAt','noticeEvidence','priorDigest']);
+      const {noticeAt,noticeEvidence,priorDigest}=event;
+      check(at>=this.terms.opensAt&&at>this.terms.publishedAt&&priorDigest===this.terms.noticeDigest&&
+        requireTime(noticeAt)>this.terms.noticeAt&&noticeAt>=at+DAY&&noticeAt<this.terms.deadline&&
+        !this.#notices.has(id(noticeEvidence)),'Require fresh notice at least 24 hours before a later target.');
+      const policy={saleId,opensAt:this.terms.opensAt,deadline:this.terms.deadline,
+        publishedAt:at,noticeAt,noticeEvidence,priorDigest};
+      this.#sale.postpone(at,noticeAt);
+      this.#terms=Object.freeze({...this.#terms,...policy,
+        noticeDigest:digest(['10x.founding.postpone.v1',policy])});
+      this.#notices.add(noticeEvidence);
+    }else if (controls.has(kind)) {
       check(at < this.terms.deadline, 'Admission window closed.');
       if (kind === 'import') {
         fields(event, [...versioned, 'entries']);
@@ -127,11 +143,14 @@ export class FoundingRehearsal {
       fields(event, [...versioned, 'slot', ...(kind === 'deposit' ? ['wallet', 'amount'] : [])]);
       if (kind === 'deposit') sale = this.#deposit(event);
       else {
+        check(at===this.terms.noticeAt||at>=this.terms.deadline,'Outside published close policy');
         sale = this.#sale.observe(event, wallet => this.admission(wallet).eligible);
         this.#closed = true;
       }
     } else {
       // Sale enforces timing, recovery evidence, withdrawal and entitlement limits.
+      if(kind==='activate'&&this.#closed)check(at<Math.min(this.#sale.demand().closedAt,this.terms.deadline)+3600,
+        'Opening recovery window elapsed.');
       sale = this.#sale.observe(event);
     }
     if (positioned) {

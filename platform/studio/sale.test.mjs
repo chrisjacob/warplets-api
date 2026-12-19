@@ -7,7 +7,7 @@ import {TOKEN_CAP} from './presale.mjs';
 const start = Date.parse('2028-02-29T15:00:00Z')/1000;
 const eligible=()=>true;
 const terms={saleId:'10X',opensAt:start,observedAt:start,usdMicrosPerSol:100_000_000n};
-const founding={...terms,founding:true,noticeAt:start+DAY};
+const founding={...terms,founding:true,noticeAt:start+3*DAY};
 let counter=0;
 const event=(kind,at,fields={})=>({saleId:'10X',kind,at,eventId:'id'+counter++,...fields});
 function seed(count,config=terms,amount=SOL) {
@@ -44,11 +44,14 @@ test('founding target distinct from hard deadline, bounded early closure with fr
   assert.equal(sale.terms.target,start+3*DAY);
   assert.equal(sale.terms.deadline,Date.parse('2029-02-28T15:00:00Z')/1000);
   assert.throws(()=>sale.observe(event('close',start+1),eligible));
-  assert.throws(()=>sale.observe(event('close',start+DAY),()=>null),/eligibility/);
-  assert.throws(()=>sale.observe(event('close',start+DAY),w=>w!=='w0'),/success/);
-  sale.observe(event('close',start+DAY),eligible);
-  assert.throws(()=>sale.observe(event('withdraw',close,{wallet:'w0',amount:SOL})));
-  assert.throws(()=>sale.observe(event('close',close),eligible));
+  const target=founding.noticeAt;
+  assert.throws(()=>new Sale({...founding,noticeAt:target-1}),/notice|announced/);
+  assert.throws(()=>sale.observe(event('close',target),()=>null),/eligibility/);
+  assert.throws(()=>sale.observe(event('close',target),w=>w!=='w0'),/success/);
+  assert.throws(()=>sale.observe(event('close',target+1),eligible),/published/);
+  sale.observe(event('close',target),eligible);
+  assert.throws(()=>sale.observe(event('withdraw',target,{wallet:'w0',amount:SOL})));
+  assert.throws(()=>sale.observe(event('close',target),eligible));
   assert.equal(sale.demand().status,'awaiting-pool');
   assert.equal(sale.balance('w0',close+DAY).claimable,0n);
 });
@@ -69,7 +72,8 @@ test('regular failure with 39 valid wallets refunds every wallet, including lost
 test('all SOL locked or no vesting. Late actual launch starts vesting and prevents duplicate claims',()=>{
   const sale=seed(40);
   sale.observe(event('close',close),eligible);
-  const at=close+DAY;
+  const at=close+3599;
+  assert.throws(()=>sale.observe(event('activate',close+DAY,pool)),/elapsed/);
   for(const bad of [{lpQuote:1n},{lpTokens:1n},{permanentlyLocked:false},{finalized:false},{authoritiesRevoked:false}])
     assert.throws(()=>sale.observe(event('activate',at,{...pool,...bad})));
   sale.observe(event('activate',at,pool));
@@ -97,6 +101,41 @@ test('pending or ambiguous pool cannot release refunds. Recovery requires full c
   assert.equal(sale.demand().qualifying,50);
   assert.equal(sale.demand().recovered,400n*SOL);
   assert.throws(()=>sale.observe(event('activate',close,pool)));
+});
+
+test('L01–04 replay preserves strict close, launch, vesting and recovery evidence',()=>{
+  for(const offset of [-1,0,3599,3600,3601,86400]){
+    const s=seed(40);
+    const c=event('close',close),attempt=event('activate',close+offset,pool);
+    const receipt=s.observe(c,eligible);
+    assert.equal(s.observe(c),receipt);
+    if(offset===0||offset===3599){
+      const r=s.observe(attempt);
+      assert.equal(s.observe(attempt),r);
+      assert.throws(()=>s.observe({...attempt,at:attempt.at+1}),/replay/);
+      assert.equal(s.demand().status,'disputed');
+      assert.throws(()=>s.privateLaunchedCut());
+      assert.throws(()=>s.observe(event('claim',attempt.at+30*DAY,{wallet:'w0',amount:1n})),/pending/);
+      for(const t of [0,14,30*DAY-1,30*DAY]){
+        assert.equal(s.balance('w0',attempt.at+t).released,TOKEN_CAP*BigInt(t)/BigInt(30*DAY));
+        assert.equal(s.balance('w0',attempt.at+t).claimable,0n);
+      }
+    }else{
+      assert.throws(()=>s.observe(attempt),/elapsed|order/);
+      assert.equal(s.demand().status,'awaiting-pool');
+      assert.equal(s.balance('w0',close+DAY).refundable,0n);
+      assert.throws(()=>s.observe(event('recover',close+DAY,
+        {noPool:true,finalized:true,recovered:pool.lpQuote-1n})),/recovery/);
+      const recovery=event('recover',close+DAY,{noPool:true,finalized:true,recovered:pool.lpQuote});
+      assert.equal(s.observe(recovery),s.observe(recovery));
+      const payment=event('refund',close+DAY,{wallet:'w0',amount:SOL});
+      assert.equal(s.observe(payment),s.observe(payment));
+      assert.equal(s.balance('w0',close+DAY).refundable,0n);
+    }
+  }
+  const late=seed(40);
+  late.observe(event('close',close+3600),eligible);
+  assert.throws(()=>late.observe(event('activate',close+3600,pool)),/elapsed/);
 });
 
 test('eligibility callbacks cannot nest observations or distort pending totals',()=>{

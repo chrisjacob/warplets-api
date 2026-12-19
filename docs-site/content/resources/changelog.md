@@ -1,5 +1,9 @@
 # Changelog
 
+## 19 December 2026
+
+[Commitments and refunds](/memes/commitments/) clarifies when a missed founding close requires fresh notice and shows the last second of the planned opening window. The hard deadline stays fixed. No sale or opening date is confirmed.
+
 ## 16 December 2026
 
 You can [choose a portrait](/start/first-steps/) in **My profile**. The same avatar appears on posts and in creator rankings.

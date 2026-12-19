@@ -20,7 +20,7 @@ const toJson=value=>JSON.parse(JSON.stringify(value,(_,v)=>typeof v==='bigint'?S
 
 function funding(db) {
   initWhitelist(db);
-  const opensAt=start-3*DAY;
+  const opensAt=start-60-3*DAY;
   const timestampUs=String(opensAt*1_000_000);
   const price=decodePythSolUsd({type:'streamUpdated',parsed:{timestampUs,priceFeeds:[{
     priceFeedId:901,price:'10000000000',exponent:-8,confidence:1000,publisherCount:9,

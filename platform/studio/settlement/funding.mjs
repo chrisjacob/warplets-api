@@ -22,7 +22,7 @@ export function fundingBook(events,{saleId,opensAt,deadline,terms,noticeAt}) {
     if (kind==='close') {
       fields(event,[...common,'expectedVersion']);
       integer(expectedVersion);
-      check(index===events.length-1 && at>=(noticeAt??deadline),'Unexpected close');
+      check(index===events.length-1 && (at===noticeAt||at>=deadline),'Unexpected close');
       head=digest([head,event]);
       continue;
     }

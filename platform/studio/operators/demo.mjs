@@ -61,7 +61,7 @@ export function rehearse(outcome) {
     }
     record('observe', deadline, cut(14, [moved]));
     record('close', deadline, { slot: 14 });
-    const at = deadline + DAY;
+    const at = deadline + (outcome==='launch'?14:DAY);
     if (outcome === 'launch') {
       record('activate', at, { lpQuote: 40n * SOL, lpTokens: RESERVES.liquidity,
         permanentlyLocked: true, authoritiesRevoked: true, finalized: true });

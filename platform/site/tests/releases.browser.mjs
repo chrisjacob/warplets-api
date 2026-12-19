@@ -94,6 +94,8 @@ for(const width of [320,390,1440])test('release discovery, active and historical
   await page.getByText(/Withdraw before close/).waitFor();
   const plan=page.locator('.release-plan');
   await plan.getByText(/72 hours.*24 hours.*one-year deadline/).waitFor();
+  await plan.getByText(/announced instant requires fresh notice/).waitFor();
+  await plan.getByText(/starts at close.*60 minutes.*must start before the window ends.*cannot extend/).waitFor();
   await plan.getByText(/60 minutes.*wait for reconciliation/).waitFor();
   await plan.getByText(/48 hours.*same active Card.*regain eligibility.*second buyer/).waitFor();
   await plan.getByText(/refundable in full.*no rollover/).waitFor();

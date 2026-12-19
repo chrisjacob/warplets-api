@@ -31,11 +31,12 @@ export function rehearseFounding(outcome) {
     // The three-day target passes without enough participating wallets.
     assert.throws(() => record('close', target, { slot: 2 }), /success conditions/);
     const expansion = target + DAY;
+    record('postpone', target, { priorDigest:run.terms.noticeDigest,noticeAt:expansion,noticeEvidence:'renewed' });
     record('import', expansion, { entries: [entry(cohort[0]), entry(addition), entry(addition)] });
     const closedAt = outcome === 'expiry' ? deadline : expansion;
     if (outcome !== 'expiry') record('deposit', expansion, { wallet: addition, slot: 3, amount: SOL });
     record('close', closedAt, { slot: 4 });
-    const at = closedAt + DAY;
+    const at = closedAt + (outcome==='launch'?14:DAY);
     if (outcome === 'recover') {
       record('recover', at, { recovered: 40n * SOL, noPool: true, finalized: true });
     } else if (outcome === 'launch') {

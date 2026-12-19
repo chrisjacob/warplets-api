@@ -28,7 +28,7 @@ test('39 large wallets and one small commitment can still miss the minimum',()=>
   assert.equal(ok.current,3901n*SOL);
   assert.equal(ok.qualifying,40);
   assert.equal(ok.accepted,40n*SOL);
-  assert.equal(ok.launchedAt,ok.closedAt+DAY);
+  assert.equal(ok.launchedAt,ok.closedAt+60);
   assert.equal(ok.balance.claimable,5_000_000n*TOKEN);
   assert.equal(showExtra('1','launched',0).balance.claimable,0n);
   assert.equal(showExtra('1','launched',30).balance.claimable,10_000_000n*TOKEN);

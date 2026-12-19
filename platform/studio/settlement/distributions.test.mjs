@@ -6,7 +6,7 @@ import {Sale} from '../sale.mjs';
 import {checkDistributions,distributionDigest} from './distributions.mjs';
 
 const pins={saleId:'regular',closeId:'close',fundingDigest:'a'.repeat(64)};
-const {saleId}=pins, launch=3*DAY, end=launch+30*DAY;
+const {saleId}=pins, launch=2*DAY+60, end=launch+30*DAY;
 const allotment=RESERVES.presale/40n, firstSecond=allotment/BigInt(30*DAY);
 const pin=events=>distributionDigest(pins.fundingDigest,events);
 
@@ -104,6 +104,8 @@ test('launch, demand, allocations and every wallet balance must agree, including
     assert.throws(()=>review(end,[{...activate,...patch}]),/mismatch/);
   const operator={demand:()=>({...sale.demand(),launchedAt:cut.closedAt-1}),balance:sale.balance.bind(sale)};
   assert.throws(()=>review(end,[{...activate,at:cut.closedAt-1}],operator),/chronology/);
+  operator.demand=()=>({...sale.demand(),launchedAt:cut.closedAt+3600});
+  assert.throws(()=>review(end,[{...activate,at:cut.closedAt+3600}],operator),/expiry/);
   operator.demand=()=>({...sale.demand(),current:40n*SOL});
   assert.throws(()=>review(end,events,operator),/mismatch/);
   operator.demand=sale.demand.bind(sale);

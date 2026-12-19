@@ -70,7 +70,7 @@ function calculate({row,extra,outcome='pending',days=0,cardCase=false,transferre
   }
   if (withdraw) observe('withdraw',2,{wallet:'extra',amount:withdraw});
   const passed=observe('close',deadline).status==='awaiting-pool';
-  const launch=deadline+DAY;
+  const launch=deadline+(outcome==='launched'?60:DAY);
   let shares=[];
   if (passed) {
     const {accepted,lpTokens,allocations}=sale.privateSettlement();

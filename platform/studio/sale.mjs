@@ -3,6 +3,10 @@ import {DAY, requireAmount, requireTime, vested} from './economics.mjs';
 import {openingTerms, settle} from './presale.mjs';
 import {canonicalJson} from '../security/canonical.mjs';
 import {fields, integer} from './fields.mjs';
+import participation from './participation-v3.json' with {type:'json'};
+
+const openingWindow=participation.presale.recoveryMinutes*60;
+const foundingDelay=participation.presale.targetHours*3600;
 
 const transfer=['wallet','amount'];
 const shapes=new Map([
@@ -66,6 +70,7 @@ export class Sale {
   #launch = null;
   #closed = null;
   #closeId = null;
+  #conflict = null;
   #status = 'open';
 
   constructor({saleId, opensAt, founding = false, usdMicrosPerSol, observedAt, noticeAt = null, mantissa, exponent, rounded}) {
@@ -73,13 +78,26 @@ export class Sale {
     const terms = openingTerms(usdMicrosPerSol, observedAt, {mantissa,exponent,rounded});
     check(typeof founding === 'boolean' && observedAt <= opensAt && opensAt-observedAt <= DAY, 'Invalid opening');
     const deadline = founding ? anniversary(opensAt) : requireTime(opensAt + 2*DAY);
-    if (noticeAt !== null) check(founding && requireTime(noticeAt) >= opensAt && noticeAt < deadline,
+    if (noticeAt !== null) check(founding && requireTime(noticeAt) >= opensAt+foundingDelay && noticeAt < deadline,
       'Invalid announced early close');
     this.#config = Object.freeze({saleId:id(saleId), opensAt, founding, terms, deadline, noticeAt,
-      target:founding ? opensAt+3*DAY : deadline, executable:false});
+      target:founding ? opensAt+foundingDelay : deadline, executable:false});
     this.#last = opensAt;
   }
   get terms() { return this.#config; }
+
+  // Only the founding operator authenticates the notice and pins its history.
+  // Never let a close event supply a new target or move the hard cutoff.
+  postpone(publishedAt,target) {
+    this.#guard(()=>{
+      const {founding,noticeAt,deadline}=this.#config;
+      check(founding&&noticeAt!==null&&this.#status==='open'&&requireTime(publishedAt)>=this.#last&&
+        requireTime(target)>noticeAt&&target>=publishedAt+participation.presale.noticeHours*3600&&
+        target<deadline,'Invalid replacement notice');
+      this.#config=Object.freeze({...this.#config,noticeAt:target});
+      this.#last=publishedAt;
+    });
+  }
 
   #preview(lookup, freeze=false) {
     const entries=Array.from(this.#funds, ([wallet, committed]) => ({
@@ -111,8 +129,8 @@ export class Sale {
     const refund = row?.refund ?? 0n;
     const returned = this.#refunds.get(wallet) ?? 0n;
     const pendingRefund=this.#status==='awaiting-pool'?refund:0n;
-    return {tokens, released, claimed, claimable:released-claimed, refund, returned, pendingRefund,
-      refundable:refund-returned-pendingRefund, executable:false};
+    return {tokens, released, claimed, claimable:this.#conflict?0n:released-claimed, refund, returned, pendingRefund,
+      refundable:this.#conflict?0n:refund-returned-pendingRefund, executable:false};
   }
 
   // Private operator input for the independent arithmetic and launch checks.
@@ -161,6 +179,12 @@ export class Sale {
     const body = canonicalJson(encoded);
     const prior = this.#events.get(id(eventId));
     if (prior) {
+      // A contradictory close, public opening or principal recovery under
+      // one settled ID freezes the cut. Keep both records for a fresh replay.
+      if(prior.body!==body&&kind===prior.receipt.kind&&['close','activate','recover'].includes(kind)){
+        this.#conflict??=Object.freeze({prior:prior.body,disputed:body});
+        this.#status='disputed';
+      }
       check(prior.body === body, 'Conflicting replay');
       return prior.receipt;
     }
@@ -180,7 +204,7 @@ export class Sale {
     } else if (kind === 'close') {
       check(this.#status === 'open', 'Already closed');
       const early = at < deadline;
-      check(!early || (noticeAt !== null && at >= noticeAt), 'Outside published close policy');
+      check(!early || at===noticeAt, 'Outside published close policy');
       const result = this.#preview(lookup,true);
       check(!early || result.success, 'Early success conditions unmet');
       this.#recordSettlement(result);
@@ -193,6 +217,8 @@ export class Sale {
         event.lpQuote === this.#result.lpQuote && event.lpTokens === this.#result.lpTokens,
         'Incomplete launch evidence');
       requireTime(at + 30*DAY);
+      // The observation of a hard close can be late. That does not buy another hour.
+      check(at < Math.min(this.#closed,deadline)+openingWindow,'Opening recovery window elapsed.');
       this.#launch = at;
       this.#status = 'launched';
     } else if (kind === 'recover') {

@@ -2,7 +2,7 @@ import { Sale } from '../sale.mjs';
 import { DAY, RESERVES, SOL } from '../economics.mjs';
 
 export const close = 1_800_000_000;
-export const launch = close + 3 * DAY + 17;
+export const launch = close + 17;
 const opensAt = close - 2 * DAY;
 export const saleId = 'vesting';
 

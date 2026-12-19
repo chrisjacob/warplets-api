@@ -6,7 +6,9 @@ import { pages } from './catalog.mjs';
 import { headers } from './headers.mjs';
 
 const {chromium} = createRequire(new URL('../../platform/site/package.json',import.meta.url))('playwright-core');
-const origin = 'http://127.0.0.1:4321';
+const port=process.env.STUDIO_GUIDE_PORT??'4321';
+assert.ok(/^[1-9][0-9]{3,4}$/.test(port)&&Number(port)>=1024&&Number(port)<=65535,'Invalid guide test port');
+const origin = 'http://127.0.0.1:'+port;
 const browser = await chromium.launch(process.env.BROWSER_EXE
   ? {executablePath:process.env.BROWSER_EXE,headless:true}
   : {channel:'chrome',headless:true});
