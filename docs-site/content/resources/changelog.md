@@ -2,6 +2,8 @@
 
 ## 19 December 2026
 
+[Collecting Cards](/cards/collecting/) explains the planned founding allowlist, fixed SOL price, buyer fees and reveal. The $10X presale can start before the collection sells out. Check what happens [if the token never launches](/resources/faq/). Neither event is open.
+
 [Commitments and refunds](/memes/commitments/) clarifies when a missed founding close requires fresh notice and shows the last second of the planned opening window. The hard deadline stays fixed. No sale or opening date is confirmed.
 
 ## 16 December 2026

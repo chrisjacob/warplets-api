@@ -1,6 +1,6 @@
 # Launch history
 
-The planned first financial event is the founding **$10X** presale. No dates are confirmed. There are no verified production launches in this archive.
+The [founding Cards](/cards/collecting/) and the **$10X** presale are separate events. The Card mint is planned before the token launch. The presale can open while Cards remain unsold. No dates are confirmed. There are no verified production launches in this archive.
 
 The **15 months** and **60 months** views in [Memes](/memes/releases/) illustrate two points in the same fictional release sequence. Neither is an official calendar. A gallery entry, ticker or example balance does not confirm a launch, mint or payout.
 

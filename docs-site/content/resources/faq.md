@@ -16,6 +16,10 @@ You can browse without one. A free profile lets you publish and compete. A walle
 
 No. A minted Card must be active while a meme is emitting rewards. Your share can change. [Learn how Card rewards work](/cards/rewards/).
 
+## What if $10X never launches?
+
+Under the [founding collection plan](/cards/collecting/), you keep your Card and can trade it. It would have no active benefits. Finding a buyer, getting a particular price and recovering the mint cost are all uncertain. The [token presale refund rules](/memes/commitments/) apply to token commitments separately.
+
 ## Does buying a Card give me a presale place?
 
 An active Card may qualify for a [regular presale](/memes/eligibility/). If a previous owner already used it to fund that sale, you cannot use it for the same sale. Founding access is separate.

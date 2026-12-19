@@ -26,4 +26,4 @@ A failed regular launch cancels its unreleased Card drop. Confirm that no openin
 
 ## Founding release
 
-**$10X** celebrates people who turn an impossible idea into the next leap forward. There is no confirmed funding window. Check the [history](/resources/history/) for published terms and outcomes.
+**$10X** celebrates people who turn an impossible idea into the next leap forward. The [founding Card mint](/cards/collecting/) can overlap the token presale. The founder chooses when to open the presale, even if Cards remain unsold. There is no confirmed funding window. Check the [history](/resources/history/) for published terms and outcomes.

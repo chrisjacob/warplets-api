@@ -1,0 +1,13 @@
+{
+  "version": "founding-terms-v1",
+  "currency": "SOL",
+  "minExclusiveCents": 50,
+  "maxExclusiveCents": 1000,
+  "buyerPaysFees": true,
+  "caps": [1, 3, 5],
+  "manualPresale": true,
+  "unsoldRemain": true,
+  "allowlist": true,
+  "presaleAccess": false,
+  "mintedOnlyReveal": true
+}

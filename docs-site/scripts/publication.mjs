@@ -8,6 +8,7 @@ import archive from './archive.json' with { type: 'json' };
 import rules from '../../platform/studio/standard-v1.json' with { type: 'json' };
 import community from '../../platform/studio/community-v2.json' with { type: 'json' };
 import participation from '../../platform/studio/participation-v3.json' with { type: 'json' };
+import founding from '../../platform/studio/founding-terms-v1.json' with { type: 'json' };
 import preview from '../../platform/site/studio/preview-v1.json' with { type: 'json' };
 import {launchRate, previewBuy} from '../../platform/studio/launch/quote.mjs';
 
@@ -53,12 +54,16 @@ function fieldsFor(page) {
   if (page.path.startsWith('/archive/')) {
     assert.equal(page.path, '/archive/' + page.version + '/', 'Wrong archive version');
     assert.equal(page.participation,undefined,'Current participation rules cannot change an archive');
+    assert.equal(page.founding,undefined,'Founding terms cannot change an archive');
     return Object.fromEntries(Object.entries(fields).filter(([name]) => !name.startsWith('preview')));
   }
   assert.equal(page.participation,'participation-v3','Missing participation version');
   assert.equal(page.participation,participation.version,'Wrong participation version');
   const {access,presale,stake} = participation;
-  return {...fields,access,presale,stake};
+  assert.equal(page.founding,'founding-terms-v1','Missing founding version');
+  assert.equal(page.founding,founding.version,'Wrong founding version');
+  return {...fields,access,presale,stake,founding:{caps:founding.caps,
+    minimumCents:founding.minExclusiveCents,maximumUsd:founding.maxExclusiveCents/100}};
 }
 
 export const brand = {

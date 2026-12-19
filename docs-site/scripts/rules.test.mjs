@@ -6,6 +6,7 @@ import {gzipSync} from 'node:zlib';
 import {checkScripts, generatedAsset, guides, render, publicText, searchPath} from './publication.mjs';
 import {pages} from './catalog.mjs';
 import participation from '../../platform/studio/participation-v3.json' with {type:'json'};
+import founding from '../../platform/studio/founding-terms-v1.json' with {type:'json'};
 import preview from '../../platform/site/studio/preview-v1.json' with {type:'json'};
 import community from '../../platform/studio/community-v2.json' with {type:'json'};
 import rules from '../../platform/studio/standard-v1.json' with {type:'json'};
@@ -27,6 +28,36 @@ test('Historical sources remain byte-identical after normalising checkout line e
   }
   for (const version of [undefined, 'unknown']) {
     assert.throws(()=>render({...pages[0],version},'# Test\n\nPlain prose'), /Unknown guide version/);
+  }
+});
+
+test('Founding Card terms apply only to current guides and do not change regular mints or presale rights',()=>{
+  assert.deepEqual(founding,{version:'founding-terms-v1',currency:'SOL',minExclusiveCents:50,maxExclusiveCents:1000,
+    buyerPaysFees:true,caps:[1,3,5],manualPresale:true,unsoldRemain:true,allowlist:true,presaleAccess:false,mintedOnlyReveal:true});
+  const entries=guides();
+  for(const page of entries){
+    if(page.path.startsWith('/archive/')){
+      assert.equal(page.founding,undefined);
+      assert.throws(()=>render({...page,founding:founding.version},'# Test\n\nPreview'),/archive/);
+      assert.throws(()=>render(page,'# Test\n\n{{founding.caps.0}}'),/Unknown public number/);
+    }else{
+      assert.equal(page.founding,founding.version);
+      for(const change of [undefined,'unknown'])assert.throws(()=>render({...page,founding:change},'# Test\n\nPreview'),/founding version/);
+      assert.doesNotMatch(page.markdownBody,/first (planned )?financial event.*presale|US\$1 target|[Rr]efund terms.*undecided/);
+    }
+  }
+  for(const output of ['document','markdownBody']){
+    const text=slug=>entries.find(p=>p.slug===slug)[output];
+    const terms=text('cards/collecting');
+    assert.match(terms,/founder can open the token presale while Cards remain unsold.*no automatic entry/);
+    assert.match(terms,/Listed wallets start with 1 mint.*lifetime total to 3, then 5/);
+    assert.match(terms,/fixed SOL price.*more than 50 US cents and less than US\$10 before fees.*buyer pays transaction fees/);
+    assert.match(terms,/Only minted Cards would be revealed/);
+    assert.match(terms,/stay available to mint.*Unminted Cards earn nothing/);
+    assert.match(terms,/never launches.*can trade it.*no active benefits/);
+    assert.match(terms,/regular plan allows 10 lifetime primary mints/);
+    assert.match(text('resources/history'),/presale can open while Cards remain unsold/);
+    assert.match(text('resources/faq'),/you keep your Card and can trade it/);
   }
 });
 

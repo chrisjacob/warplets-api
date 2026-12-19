@@ -28,7 +28,7 @@ try {
       return route.abort();
     });
     const targets = pages.filter(p=>width===320||width===1440||
-      ['index','social/discovery','social/publishing','social/notifications','earn/submit','earn/scoring','earn/claims','cards/levels','memes/eligibility','standard/tokenomics','stake/claims'].includes(p.slug));
+      ['index','social/discovery','social/publishing','social/notifications','earn/submit','earn/scoring','earn/claims','cards/levels','cards/collecting','memes/eligibility','standard/tokenomics','stake/claims'].includes(p.slug));
     for (const p of targets) {
       const res = await page.goto(origin+p.path);
       assert.equal(res.status(),200);
@@ -52,7 +52,13 @@ try {
       assert.equal(await page.locator('[data-rule-version]').getAttribute('data-rule-version'),p.version);
       assert.equal(await page.locator('.context-line a').getAttribute('href'),p.markdown);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,p.slug);
-      if (out && ['index','standard/tokenomics','social/discovery','earn/claims'].includes(p.slug) && [1440,390,320].includes(width)) {
+      if(p.slug==='cards/collecting'){
+        const content=await page.locator('main').innerText();
+        assert.match(content,/more than 50 US cents and less than US\$10 before fees/);
+        assert.match(content,/Only minted Cards would be revealed/);
+        assert.equal(await page.locator('[data-founding-version]').getAttribute('data-founding-version'),p.founding);
+      }
+      if (out && ['index','standard/tokenomics','social/discovery','earn/claims','cards/collecting'].includes(p.slug) && [1440,390,320].includes(width)) {
         await page.screenshot({path:out+'/docs-'+(p.slug==='index'?'guide':p.slug==='standard/tokenomics'?'supply':p.slug.split('/')[1])+'-'+width+'.png'});
       }
       if (p.slug!=='index') continue;
@@ -71,6 +77,8 @@ try {
       }
       await page.locator('dialog input').fill('vesting');
       await page.locator('dialog a[href*="/memes/vesting/"]').first().waitFor();
+      await page.locator('dialog input').fill('sellout');
+      await page.locator('dialog a[href*="/cards/collecting/"]').first().waitFor();
       await page.locator('dialog input').fill('CC0');
       await page.locator('dialog a[href*="/social/cc0/"]').first().waitFor();
       if (out && width===390) await page.screenshot({path:out+'/docs-search-390.png'});
@@ -78,7 +86,7 @@ try {
     }
     if(width===320){
       await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
-      for(const path of ['/','/social/notifications/','/earn/claims/','/archive/standard-v1/']){
+      for(const path of ['/','/social/notifications/','/earn/claims/','/cards/collecting/','/archive/standard-v1/']){
         await page.goto(origin+path);
         await page.locator('[data-app-link]').waitFor();
         await page.evaluate(()=>{ document.documentElement.style.fontSize='200%'; });
