@@ -51,7 +51,7 @@ export function Home(){
       <div className="wrap hero-copy">
         <p className="kicker"><span className="dot"/>10X on Solana</p>
         <h1>Make memecoins<br/><span>long-term</span><br/>again.</h1>
-        <p className="lead">One original meme. One thousand collectible Cards. Our goal is a successful launch every month.</p>
+        <p className="lead">Celebrate today’s breakthroughs. Turn them into memes. Imagine the next 10X leap.</p>
         <div className="actions"><a className="action" href={pathFor(current)}>{actionFor(current)} <span aria-hidden="true"><Icon name="external"/></span></a>
           <a className="link" href="/social">Explore Social <Icon name="arrow"/></a>
           <a className="link" href="#participate">How it works <Icon name="down"/></a></div>
@@ -79,7 +79,7 @@ export function Home(){
         <img className="campaign" src={cardArt} alt="Concept art for the founding collection, a grinning purple mascot in pixel sunglasses" loading="lazy"/>
         <div><p className="kicker">Founding collection · Concept art</p><h2>10X Cards<span>.</span></h2>
           <p className="lead">Ten Levels. A thousand Cards. A new theme with each collection.</p>
-          <p>Keep your favourites or pair two matching Levels to upgrade one. Both Cards stay in your collection.</p>
+          <p>{planned&&founding?'The first collection is planned before $10X launches, starting with one Card per listed wallet.':'Keep your favourites or pair two matching Levels to upgrade one. Both Cards stay in your collection.'}</p>
           <a className="action" href="/cards">Explore Cards <Icon name="external"/></a></div>
       </section>
       <section className="split block community">

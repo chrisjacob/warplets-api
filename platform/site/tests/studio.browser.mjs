@@ -342,6 +342,18 @@ test('studio responsive routes, quote controls and public eligibility without wa
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,'review width');
       }
       if(route==='/cards') {
+        assert.deepEqual(await page.locator('.mint-facts dd').allInnerTexts(),['1,000','1 per wallet','Fixed SOL']);
+        assert.ok(await page.locator('.mint-facts dd').evaluateAll(values=>values.every(dd=>dd.offsetHeight<2*parseFloat(getComputedStyle(dd).fontSize))),'single-line facts');
+        assert.match(copy,/more than 50 US cents and less than US\$10.*Buyers pay transaction fees/);
+        assert.match(copy,/no automatic entry to the \$10X presale.*while Cards remain unsold/);
+        assert.match(copy,/never launches.*keep or trade your Card.*no active benefits/);
+        assert.doesNotMatch(copy,/US\$1 target|utility may never start/);
+        await page.locator('.showcase').getByRole('button',{name:'1X',exact:true}).click();
+        assert.match(await page.locator('.showcase .rarity').innerText(),/48\.9% of Cards/);
+        await page.getByText('Can I mint more than one Card?').click();
+        await page.getByText(/lifetime limit per listed wallet to 3, then 5/).waitFor();
+        await page.getByText('When will I see my artwork?').click();
+        await page.getByText(/Only minted Cards can be revealed.*Unsold Cards stay available/).waitFor();
         const payout=page.getByText('How do rewards reach my wallet?');
         await payout.click();
         await page.getByText(/They don’t arrive in your wallet automatically/).waitFor();

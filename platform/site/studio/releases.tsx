@@ -171,7 +171,7 @@ function Detail({release:r}:{release:Release}) {
       <div>
         <p className="kicker">Release guide</p>
         <h2>{upcoming?'Before launch':'Launch record'}</h2>
-        {upcoming&&<p>{r.id==='10x'?'Founding access uses a curated list of Solana wallets. A Card alone does not guarantee entry.':'Check the published eligibility rules before committing.'}</p>}
+        {upcoming&&<p>{r.id==='10x'?'Founding access uses a curated list of Solana wallets. A Card alone does not guarantee entry. The founder can open this presale while Cards remain unsold.':'Check the published eligibility rules before committing.'}</p>}
         {!r.deviations&&(months?
           <p>Presale vesting lasts {standard.vestingDays} days and community rewards run for {standard.rewardMonths} months from launch.</p>:
           <p>Under the plan, presale tokens vest over {standard.vestingDays} days from actual public launch. Community rewards run for {standard.rewardMonths} months.</p>)}

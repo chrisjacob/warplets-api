@@ -1,5 +1,5 @@
 import {Icon} from './icon';
-import {useRef, useState, type ComponentType} from 'react';
+import {useMemo, useRef, useState, type ComponentType} from 'react';
 import {Claims, doc, positive, standard, useFeed, usePortfolio, type Collectible} from './ecosystem';
 import {links} from './community-links';
 import {pathFor, type Release} from './release-data';
@@ -14,6 +14,26 @@ const collectionPath=(r:Release)=>'/cards?collection='+r.id;
 const cardPath=(c:Collectible)=>'/cards?card='+encodeURIComponent(c.id)+'#mine';
 type Edition={release:Release;age:number;card?:Collectible};
 type Inspector=ComponentType<{primary:Collectible;age:number}>;
+
+// Walk the wallet once, preserving collection order and the original order within each.
+function ownedEditions(editions:Edition[],cards:Collectible[]){
+  const grouped=new Map<string,Collectible[]>();
+  for(const card of cards){
+    const rows=grouped.get(card.collection);
+    if(rows)rows.push(card);
+    else grouped.set(card.collection,[card]);
+  }
+  return editions.flatMap(e=>grouped.get(e.release.ticker)?.map(card=>({...e,card}))??[]);
+}
+
+// Date formatting and catalogue lookup are independent of each keystroke.
+function searchable(item:Edition){
+  const {release:r,card}=item;
+  const concept=conceptFor(r.ticker);
+  const date=month.format(r.activatedAt);
+  const keywords=[r.name,concept?.topic,concept?.character,'$'+r.ticker,date,longMonth.format(r.activatedAt),card?.id].join(' ').toLowerCase();
+  return {...item,date,keywords};
+}
 
 // The fixture contains every successful launch, newest first. Count successes,
 // including those before the Card was minted. Never derive utility from dates.
@@ -61,6 +81,7 @@ function Gallery({items,mine}:{items:Edition[];mine:boolean}){
   const searchInput=useRef<HTMLInputElement>(null);
   const params=new URLSearchParams(location.search);
   const [query,search]=useState(params.get('q')?.slice(0,48)??'');
+  const indexed=useMemo(()=>items.map(searchable),[items]);
   const active=({card,age}:Edition)=>card?card.active:age<levels;
   const count=items.filter(active).length;
   const complete=mine?'Inactive':'Legacy';
@@ -75,12 +96,7 @@ function Gallery({items,mine}:{items:Edition[];mine:boolean}){
     history.replaceState(history.state,'','/cards'+(next.size?'?'+next:'')+(mine?'#mine':''));
   }
   const phrase=query.trim().toLowerCase();
-  const matches=items.filter(item=>{
-    const {release:r,card}=item;
-    const concept=conceptFor(r.ticker);
-    const keywords=[r.name,concept?.topic,concept?.character,'$'+r.ticker,month.format(r.activatedAt),longMonth.format(r.activatedAt),card?.id].join(' ');
-    return (filter==='All'||active(item)===(filter==='Active'))&&keywords.toLowerCase().includes(phrase);
-  });
+  const matches=indexed.filter(item=>(filter==='All'||active(item)===(filter==='Active'))&&item.keywords.includes(phrase));
   return <>
     <div className="edition-controls">
       <div role="group" aria-label={mine?'Card status':'Collection status'}>
@@ -101,7 +117,7 @@ function Gallery({items,mine}:{items:Edition[];mine:boolean}){
       return <a className="edition-tile" key={card?.id??r.id} href={card?cardPath(card):collectionPath(r)}>
         <div className="edition-visual"><SeriesArt release={r} className="edition-cover"/>
           <span className={active(item)?'earning':''}>{status}</span></div>
-        <div className="edition-meta"><strong>{card?.id??'$'+r.ticker}</strong><span>{card?card.level+'X':month.format(r.activatedAt)}</span></div>
+        <div className="edition-meta"><strong>{card?.id??'$'+r.ticker}</strong><span>{card?card.level+'X':item.date}</span></div>
         <span>{card?card.remaining:r.name}</span>
       </a>;
     })}</div>:<div className="box"><p>No matches in this view.</p>
@@ -116,8 +132,7 @@ export default function SeriesCards({mine,Inspect}:{mine:boolean;Inspect:Inspect
     <p>Open your wallet view to see Cards, upgrades and rewards.</p></div>;
   const editions=releases.filter(r=>r.activatedAt&&(r.phase==='active'||r.phase==='historical'))
     .map((release,age)=>({release,age}));
-  const items:Edition[]=mine?editions.flatMap(e=>data!.cards.filter(c=>c.collection===e.release.ticker)
-    .map(card=>({...e,card}))):editions;
+  const items:Edition[]=mine?ownedEditions(editions,data!.cards):editions;
   const id=new URLSearchParams(location.search).get(mine?'card':'collection');
   const choice=items.find(e=>(mine?e.card?.id:e.release.id)===id);
   if(id)return <>

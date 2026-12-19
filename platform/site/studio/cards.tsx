@@ -6,6 +6,7 @@ import {Facts} from './facts';
 import {links} from './community-links';
 import art from './assets/cards-campaign.webp';
 import preview from './preview-v1.json';
+import founding from '../../studio/founding-terms-v1.json';
 import './cards.css';
 
 const Archive=lazy(()=>import('./archive').then(m=>({default:m.Archive})));
@@ -105,33 +106,53 @@ function InspectCard({primary,age}:{primary:Collectible;age?:number}){
 
 function Collection(){
   const [level,select]=useState(10);
+  const supply=standard.cardCount.toLocaleString('en-US');
+  const quantity=levels[level-1];
   return <>
     <section className="split intro showcase">
       <figure><img src={art} alt="Founding campaign artwork of a purple grinning collector in pixel sunglasses" fetchPriority="high"/>
-        <figcaption>Founding collection · Concept art</figcaption></figure>
-      <div><p className="kicker"><span className="dot"/>Collection 01 · Mint unavailable</p>
+        <figcaption>Concept art</figcaption></figure>
+      <div className="collection-title"><p className="kicker">01 / Mint closed</p>
         <h2>10X Everything<span>.</span></h2>
-        <p className="lead">{standard.cardCount.toLocaleString('en-US')} collectibles. Ten Levels. Each minted, active Card shares in rewards across all emitting memes.</p>
+      </div>
+      <div className="collection-info">
+        <p className="lead">The founding collection is planned before $10X launches. Each wallet on the list can mint one Card to start.</p>
+        <dl className="mint-facts">
+          <div><dt>Collection</dt><dd>{supply}</dd></div>
+          <div><dt>Opening cap</dt><dd>{founding.caps[0]} per wallet</dd></div>
+          <div><dt>Mint price</dt><dd>Fixed {founding.currency}</dd></div>
+        </dl>
+        <p className="small">At opening, each Card must cost more than {founding.minExclusiveCents} US cents and less than US${founding.maxExclusiveCents/100}. The SOL price stays fixed as its dollar value changes. Buyers pay transaction fees.</p>
+        <h3>Explore the Levels</h3>
         <div className="level-grid" role="group" aria-label="Explore initial Levels">
           {levels.map((_,i)=><button key={i} aria-pressed={i+1===level} onClick={()=>select(i+1)}>{i+1}X</button>)}
         </div>
-        <div className="rarity" aria-live="polite"><strong>{levels[level-1]} of 1,000</strong><span>{levels[level-1]/10}% initial share · {level}X weight while active</span></div>
-        <p className="small">Explore the distribution. A mint would draw randomly from the remaining inventory. You cannot choose the Level.</p>
+        <div className="rarity" aria-live="polite"><strong>{quantity} of {supply}</strong><span>{100*quantity/standard.cardCount}% of Cards · {level}X reward weight while active</span></div>
+        <p className="small">A mint draws a random Level from the Cards left. Exploring a Level here doesn’t reserve it.</p>
         <div className="actions"><a className="link" href={doc('/cards/levels/')}>Levels &amp; rarity <Icon name="external"/></a>
           <a className="link" href={doc('/cards/rewards/')}>Card rewards <Icon name="external"/></a></div>
       </div>
     </section>
     <section className="card-terms split">
-      <div><h3>Before you collect</h3><p>The founding collection has no confirmed sale date or price. If $10X never launches, utility may never start. A Card gives no automatic entry to its own presale.</p>
+      <div><h3>Before you collect</h3>
+        <p>A founding Card gives no automatic entry to the $10X presale. The founder can open that presale while Cards remain unsold.</p>
+        <p>If $10X never launches, you can keep or trade your Card, but it has no active benefits. There’s no guaranteed buyer or resale price.</p>
+        <details><summary>Can I mint more than one Card?</summary>
+          <p>If supply remains and the platform supports it, later rounds could raise the lifetime limit per listed wallet to {founding.caps[1]}, then {founding.caps[2]}. Exact times are unconfirmed.</p>
+          <p>Mint one and you could add two at a limit of three. Selling a Card never restores a mint.</p>
+        </details>
+        <details><summary>When will I see my artwork?</summary>
+          <p>The team plans to reveal artwork and traits after sellout or during the sale. Only minted Cards can be revealed. Unsold Cards stay available to mint at the same SOL price.</p>
+        </details>
         <details><summary>How do rewards reach my wallet?</summary>
           <p>Rewards build up on a minted, active Card. They don’t arrive in your wallet automatically. The current owner can request a claim, even after utility ends.</p>
           <p>Under the proposed rules, the owner pays a network fee when claiming. Token accounts and claim records can require separate SOL deposits. Claims are unavailable and final costs are unconfirmed.</p>
           <a className="link" href={doc('/cards/rewards/')}>How Card claims work <Icon name="external"/></a>
         </details>
         <details><summary>Mint price, ownership and refunds</summary>
-          <p>Paid founding mints and reservations are closed. Refund terms still need confirmation. Check the final terms before buying a transferable Card. Assume no discretionary refund. Statutory rights are unaffected.</p>
+          <p>Paid founding mints and reservations are closed. Check the final terms before buying a transferable Card. Assume no discretionary refund. Statutory rights are unaffected.</p>
           <p>Regular mints are planned to open around {preview.regularMintDelayHours} hours after a successful launch. Previous active Cards can keep earning during the wait.</p>
-          <p>The planned price is fixed in SOL per collection, plus buyer-paid fees. The limit of {standard.mintLimit} lifetime primary mints per wallet per collection does not limit secondary ownership.</p>
+          <p>Regular collections have a planned fixed price in SOL plus buyer-paid fees. Their limit of {standard.mintLimit} lifetime primary mints per wallet per collection does not limit secondary ownership.</p>
         </details>
         <a className="link" href={doc('/cards/collecting/')}>Collecting guide <Icon name="external"/></a></div>
       <div><h3>Pair to upgrade</h3><p>Choose two Cards you own from the same collection and Level. Your primary moves up one Level. Your second Card draws again and may lose utility. Both survive.</p>
