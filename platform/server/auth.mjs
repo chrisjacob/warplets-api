@@ -1,7 +1,7 @@
 import { randomBytes, createHash, createPublicKey, verify } from 'node:crypto';
 import { signerKey,signatureBytes } from '../security/ed25519.mjs';
 import { transaction } from '../storage/database.mjs';
-import { json, failure } from './api.mjs';
+import { json, failure } from './responses.mjs';
 
 const prefix='/api/v1';
 const hash=value=>createHash('sha256').update(value).digest('hex');

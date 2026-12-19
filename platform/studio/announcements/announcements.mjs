@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { consumeQuota } from '../../server/auth.mjs';
-import { failure, json } from '../../server/api.mjs';
+import { failure, json } from '../../server/responses.mjs';
 import { BodyInputError, boundedJson } from '../../server/body.mjs';
 
 export const ANNOUNCEMENT_TERMS = 'studio-launch-v1';

@@ -2,7 +2,7 @@ import {randomUUID} from 'node:crypto';
 import cfg from '../community-v2.json' with {type:'json'};
 import {DAY,WEEK,weekStart,leaderboard,scorePost} from './earn.mjs';
 import {start,submission,screen,evaluate,clean,insist,digest,streak,notice,safeLink} from './rules.mjs';
-import {identity,snapshot,profile,counter,avatarColumn} from './identity.mjs';
+import {snapshot,profile,counter,avatarColumn} from './identity.mjs';
 import {notify} from './notices.mjs';
 
 export const postById=(db,id)=>db.prepare('SELECT * FROM posts WHERE id=? AND removed=0').get(id);

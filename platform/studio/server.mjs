@@ -1,14 +1,13 @@
 import {community} from './community/service.mjs';
-import {mkdirSync} from 'node:fs';
 import {createAnnouncements} from './announcements/announcements.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {createHash, randomUUID} from 'node:crypto';
-import {existsSync, readFileSync, statSync} from 'node:fs';
+import {existsSync, mkdirSync, readFileSync, statSync} from 'node:fs';
 import {createBuildReader,versionedAsset} from './assets.mjs';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {createLocalServer} from '../server/start.mjs';
+import {createLocalServer} from '../server/local-http.mjs';
 import {handleAuth, currentSession, consumeQuota} from '../server/auth.mjs';
-import {json, failure} from '../server/api.mjs';
+import {json, failure} from '../server/responses.mjs';
 import {lookupEligibility, holderLeaderboard, ownHolderRank, initWhitelistReader} from './access/whitelist.mjs';
 import {id, integer, walletKey} from './access/validation.mjs';
 
@@ -153,6 +152,12 @@ export function createStudio({communityFile=':memory:',controls={},accessFile=ac
     return access ?? identity;
   }
   const readBuild=createBuildReader(build);
+  function unavailableReader() {
+    access?.close();
+    access=undefined;
+    return failure(503,'unavailable','Local evidence unavailable. Try again.',{'retry-after':'1'});
+  }
+
   async function handler(raw, peer) {
     const url = new URL(raw.url), path = url.pathname;
     const api=path.startsWith('/api/');
@@ -244,7 +249,6 @@ export function createStudio({communityFile=':memory:',controls={},accessFile=ac
     let body;
     try {body=await request.json();} catch {return invalid();}
     if (!body || typeof body !== 'object' || Array.isArray(body)) return invalid();
-    const session=currentSession(identity,request,time);
     if (path==='/api/studio/portfolio') {
       // Bind this read to the exact session, even after a second sign-in with
       // the same address. A caller cannot nominate an address for this read.
@@ -261,12 +265,9 @@ export function createStudio({communityFile=':memory:',controls={},accessFile=ac
             // Missing chain evidence is distinct from a verified zero balance.
             balances:null});
         } finally {if(db!==identity) db.exec('ROLLBACK');}
-      } catch {
-        access?.close();
-        access=undefined;
-        return failure(503,'unavailable','Local evidence unavailable. Try again.',{'retry-after':'1'});
-      }
+      } catch {return unavailableReader();}
     }
+    const session=currentSession(identity,request,time);
     let wallet,afterRank,own;
     try {
       if (path.endsWith('/eligibility')) {
@@ -301,11 +302,7 @@ export function createStudio({communityFile=':memory:',controls={},accessFile=ac
           items:board.items.slice(0,50),hasMore:board.items.length>50,
           own:own && board.snapshotMs ? ownHolderRank(db,rankingLaunchId,session.wallet) : null});
       } finally { if (db!==identity) db.exec('ROLLBACK'); }
-    } catch {
-      access?.close();
-      access=undefined;
-      return failure(503,'unavailable','Local evidence unavailable. Try again.',{'retry-after':'1'});
-    }
+    } catch {return unavailableReader();}
   }
   const server=createLocalServer(handler);
   server.once('close',()=>{identity.close();access?.close();social?.close();});

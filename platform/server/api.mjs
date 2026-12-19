@@ -1,7 +1,8 @@
 import {reviewQueuePaths} from '../ai-review/queue-openapi.mjs';
 import {performancePaths,qaReviewPaths} from '../performance/openapi.mjs';
 import {refreshOwnerPaths} from '../nfts/refresh-owner-openapi.mjs';
-import { randomUUID } from 'node:crypto';
+import {json, failure} from './responses.mjs';
+export {json, failure};
 import { publicPolicy as policy } from '../contracts/policy.mjs';
 import { authPaths } from './auth-contract.mjs';
 import { marketPaths } from '../markets/catalog.mjs';
@@ -30,15 +31,6 @@ export function openapi({performance=false,qaReview=false}={}) {
   const routes={...paths,...authPaths,...marketPaths,...launchPlanPaths,...earnPaths,...reviewQueuePaths,...vaultPaths,...stakePaths,...txPaths,...collectPaths,...refreshOwnerPaths,...operationsPaths,...notificationPaths,...quotePaths,...(performance?performancePaths:{}),...(qaReview?qaReviewPaths:{})};
   return {openapi:'3.1.0', info:{title:'10X.MEME validation API',version:policy.version},servers:[{url:apiBase}],
     paths:describeResponses(routes),components:{schemas:shapes}};
-}
-export function json(data, status = 200, headers = {}) {
-  return new Response(JSON.stringify(data), {status, headers:{
-    'content-type':'application/json; charset=utf-8', 'cache-control':'no-store',
-    'x-content-type-options':'nosniff','x-request-id':randomUUID(), ...headers
-  }});
-}
-export function failure(status, code, message, headers = {}) {
-  return json({error:{code,message}},status,headers);
 }
 export function readApi(request,options={}) {
   const {pathname} = new URL(request.url);

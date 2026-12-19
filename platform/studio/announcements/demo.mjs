@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { createLocalServer } from '../../server/start.mjs';
+import { createLocalServer } from '../../server/local-http.mjs';
 import { ANNOUNCEMENT_TERMS, createAnnouncements } from './announcements.mjs';
 
 export async function announcementDemo() {
