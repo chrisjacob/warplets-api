@@ -13,6 +13,11 @@ export type Feed={releases:Release[];pools:Pool[];posts:Post[];simulation:boolea
 const announcement:Feed={releases:[founding],pools:[],posts:[],simulation:false};
 export const FeedContext=createContext(announcement);
 export const useFeed=()=>useContext(FeedContext);
+export function SelectionHeading({name}:{name?:string}){
+  return <div className="selection-heading"><div><p className="kicker">Social</p>
+    <h2>{name?'Welcome back, '+name:'From the community'}<span>.</span></h2></div>
+    <a className="link" href="/social">See all posts <Icon name="arrow"/></a></div>;
+}
 export function featured(releases:Release[]) {
   return releases.find(r=>r.phase==='launch'||r.phase==='presale')??
     releases.find(r=>r.phase==='upcoming')??releases.find(r=>r.phase==='active')??releases[0];

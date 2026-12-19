@@ -1,38 +1,23 @@
 .weekly-board {
   display:grid;
   grid-template-columns:minmax(0, 1.3fr) minmax(0, 1fr);
-  align-items:center;
+  align-items:start;
   gap:clamp(32px, 7vw, 110px);
-}
-.weekly-board {
   margin-top:clamp(32px, 4vw, 56px);
   border-top:1px solid var(--line);
   padding:clamp(24px, 3.5vw, 48px) 0 0;
+  scroll-margin-top:104px;
 }
-.rubric .link, .post-check .link {margin-top:10px}
-.post-check {overflow-wrap:anywhere;min-width:0}
+.rubric .link {margin-top:10px}
+.entry-summary {margin-top:24px}
 .entry-summary dl {
   display:grid;
-  grid-template-columns:repeat(2, minmax(0, 1fr));
+  grid-template-columns:minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
   gap:12px;
 }
 .entry-summary dl div {display:block;padding:7px 0 14px}
 .entry-summary dt {font-size:14px}
 .entry-summary dd {margin-top:8px;text-align:left;max-width:100%;font-size:18px}
-.post-check .small {font-size:14px;margin-top:10px}
-#post-url[aria-invalid=true] {border-color:#ff7d86}
-.earn-intro h1 {color:var(--green)}
-.earn-intro h1 span {display:block;color:#ff646e}
-.earn-intro .lead {max-width:42ch}
-.entry-summary {margin-top:24px}
-.entry-summary dl {grid-template-columns:minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr)}
-.post-check, .weekly-board {scroll-margin-top:104px}
-.post-check input[aria-invalid=true]+p {color:#ff949c}
-.post-eligibility {display:flex;flex-wrap:wrap;gap:8px 18px;margin:22px 0}
-.post-eligibility strong {color:var(--muted)}
-.post-eligibility .met, .post-eligibility strong+strong {color:var(--green)}
-.post-eligibility span {width:100%;font-size:15px}
-.weekly-board {align-items:start}
 .weekly-board h2 {font-size:clamp(40px, 5.1vw, 76px)}
 .weekly-board ol {padding:0;margin:0}
 .creator-row {
@@ -63,8 +48,6 @@
 .rubric dl div:nth-child(4) {--points:15%}
 @media(max-width:850px) {
   .weekly-board {gap:24px}
-  .earn-intro h1 span {display:inline}
-  .earn-intro .lead {max-width:100%}
 }
 @media(max-width:640px) {
   .weekly-board {grid-template-columns:minmax(0,1fr)}
@@ -74,33 +57,11 @@
 @media(max-width:420px) {
   .weekly-board {gap:20px}
 }
-.earn-intro a.link+a.link {margin-left:20px}
-@media(min-width:851px) {
-  .earn-intro.with-entries {grid-template-areas:"heading submit" "entries submit";row-gap:12px}
-  .with-entries>div:first-child {grid-area:heading}
-  .with-entries .post-check {grid-area:submit}
-  .with-entries .entry-summary {grid-area:entries;align-self:start}
-}
-@media(max-width:850px) {
-  .earn-intro.with-entries {gap:22px}
-  .earn-intro.with-entries .entry-summary {margin-top:0}
-  .earn-intro h1+p, .earn-intro p+p, .earn-intro p+.link {margin-top:12px}
-  .earn-intro .kicker {margin-bottom:12px}
-  .earn-intro h1 {font-size:min(16.8vw,72px)}
-}
-@media(max-width:640px) {
-  .post-check h2 {font-size:10vw}
-  .post-check label {margin-top:16px}
-  .post-check h2+p {margin-top:12px}
-  .post-eligibility {margin:16px 0}
-}
-.monthly-earn .post-check p+.link,.monthly-earn p+a.link {margin-top:10px}
 .monthly-results {display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .monthly-results>div {min-width:0}
 .monthly-results label {font-size:14px}
 .monthly-results select {font-size:16px;padding-inline:10px}
 .creator-row a.text {min-height:0;display:inline}
-.post-check a.link+a.action {margin-top:12px}
 @media(max-width:640px) {
   .monthly-results {grid-template-columns:minmax(0,1fr) minmax(148px,1fr);gap:10px}
 }

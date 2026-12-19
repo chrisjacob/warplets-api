@@ -5,7 +5,7 @@ import {createRoot} from 'react-dom/client';
 import {EligibilityPage, Wallet, type Session} from './wallet';
 import {Deferred} from './deferred';
 import {doc, featured, FeedProvider, useFeed} from './ecosystem';
-import {Home} from './home';
+import {Home,HomeSelections} from './home';
 import {count,demo,mode,DemoTimeline} from './preview-mode';
 import {links as communityLinks} from './community-links';
 import {Icon} from './icon';
@@ -14,7 +14,6 @@ import './ecosystem.css';
 
 const LaunchBanner=lazy(()=>import('./launch-banner'));
 const Social=lazy(()=>import('./social'));
-const Selections=lazy(()=>import('./social').then(m=>({default:m.Selections})));
 const Memes=lazy(()=>import('./releases').then(m=>({default:m.Memes})));
 const Cards=lazy(()=>import('./cards').then(m=>({default:m.Cards})));
 const Stake=lazy(()=>import('./participate').then(m=>({default:m.Stake})));
@@ -67,7 +66,7 @@ function App({alias,portrait,url,revision,y}:{alias?:string;portrait?:ReactNode;
         <><EligibilityPage wallet={wallet} setCanRank={setCanRank}/>
           <a href={doc('/memes/eligibility/')} className="link">How presale access works <Icon name="external"/></a></>}
     </Deferred>
-    {section==='/'&&(months||!marketing)&&<Deferred label="Community"><Selections/></Deferred>}
+    {section==='/'&&(months||!marketing)&&<HomeSelections/>}
   </main>;
   return <>
     <a className="skip" href="#main">Skip to content</a>

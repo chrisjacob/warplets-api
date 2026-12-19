@@ -10,12 +10,6 @@ import './participate.css';
 const MonthlyPools = lazy(() => import('./monthly-pools'));
 const utc = (ms: number) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
-export function useLinkedMeme() {
-  const {months, releases} = useFeed();
-  const id = months && new URLSearchParams(location.search).get('meme');
-  return id ? releases.find(r => r.id === id) : undefined;
-}
-
 // A fresh portfolio cannot extend an old pool estimate. Unstake reviews
 // remain available against a verified position after deposits disappear.
 export function useCurrentPool(release?: Release) {

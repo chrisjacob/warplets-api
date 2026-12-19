@@ -175,3 +175,21 @@ footer:has(.timeline-picker){flex-wrap:wrap;gap:14px 28px;padding-block:25px}
 }
 
 .selection-slot{min-height:120px}
+.selections{margin:clamp(60px,7vw,110px) 0}
+.selection-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 20px;margin-bottom:32px}
+.selection-heading .kicker{margin-bottom:8px;color:var(--green)}
+.selection-heading h2{font-size:clamp(42px,5vw,78px);overflow-wrap:anywhere}
+.selections-grid,.selection-preview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.selection-preview i{border:1px solid var(--line);border-radius:16px;padding:clamp(16px,2vw,30px)}
+.selection-preview i:before,.selection-preview i:after{content:"";display:block;background:var(--line);border-radius:6px;width:50%;height:1rem}
+.selection-preview i:after{margin-top:2rem;width:90%;box-shadow:0 1.75rem var(--line),0 3.5rem var(--line)}
+/* Reserve only the usual three posts. Longer excerpts and larger type
+   can grow, and a short or empty feed never gets padded out. */
+main>.selections :is(.selection-preview,.selections-grid:has(article:nth-child(3))){min-height:var(--story-height,clamp(18rem,37rem - 23vw,24rem))}
+@media(max-width:850px){
+ .selections{margin:44px 0;--story-height:45rem}
+ .selection-heading{gap:6px;margin-bottom:18px}
+ .selections-grid,.selection-preview{grid-template-columns:1fr}
+}
+@media(max-width:600px){.selections{--story-height:48rem}}
+@media(max-width:374px){.selections{--story-height:54rem}}

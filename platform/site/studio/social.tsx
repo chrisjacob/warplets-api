@@ -3,7 +3,7 @@ import {CommunityProvider,useCommunity,type Contribution,type Creator} from './c
 import {links} from './community-links';
 import {navigate} from './navigation';
 import {matchesTopic} from './community-topics';
-import {useFeed} from './ecosystem';
+import {SelectionHeading,useFeed} from './ecosystem';
 import {Deferred} from './deferred';
 import {CreatorActions} from './creator-actions';
 import {doc} from './guide';
@@ -255,9 +255,7 @@ export default function Social(){return <CommunityProvider><Surface/></Community
 function SelectionBody(){
   const {data}=useCommunity();
   return <section className="community selections">
-    <div className="social-heading"><div><p className="kicker">Social</p>
-      <h2>{data.me?'Welcome back, '+data.me.name:'From the community'}<span>.</span></h2></div>
-      <a className="link" href="/social">See all posts <Icon name="arrow"/></a></div>
+    <SelectionHeading name={data.me?.name}/>
     {data.me&&<div className="idea-row personal-action"><strong>{data.me.streak} day streak · {Math.max(0,data.me.limit-data.me.used)} posts left today</strong>
       <a className="action" href={data.unread?links.inbox:data.me.used<data.me.limit?links.compose():'/earn#score'}>
         {data.unread?'Open inbox':data.me.used<data.me.limit?'New post':'View score'} <Icon name="arrow"/></a>

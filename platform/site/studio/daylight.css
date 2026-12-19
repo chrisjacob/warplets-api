@@ -57,10 +57,10 @@
     color:var(--red);border-color:var(--red);background:#ffe8e8;
   }
   .high-fee h2 span,.high-fee [role=timer],.event-stage [role=alert],#presale [role=alert],
-  .post-check input[aria-invalid=true]+p,.community .warning,.danger-button,.community [role=alert],
-  .member-section#close-profile .option,.earn-intro h1 span,.reaction-row [aria-pressed=true] {color:var(--red)}
+  .community .warning,.danger-button,.community [role=alert],
+  .member-section#close-profile .option,.reaction-row [aria-pressed=true] {color:var(--red)}
   .member-section#close-profile .option:hover:enabled {background:#ffe8e8}
-  .stake-amount input[aria-invalid=true],#post-url[aria-invalid=true] {border-color:var(--red)}
+  .stake-amount input[aria-invalid=true] {border-color:var(--red)}
   .notice,.box .rounding {color:var(--gold);background:#fff1cc}
   #trading[data-state=stopped],#trading[data-state=unknown] {--quote-state:var(--gold)}
   #trading[data-state=early] {--quote-state:#7332a0}

@@ -1,8 +1,8 @@
 import {Icon} from './icon';
-import {lazy,Suspense,useEffect,useRef,useState} from 'react';
+import {lazy,Suspense,useEffect,useRef,useState,type ReactNode} from 'react';
 import {Deferred} from './deferred';
 const Selections=lazy(()=>import('./social').then(m=>({default:m.Selections})));
-import {doc, featured, standard, useFeed} from './ecosystem';
+import {doc, featured, SelectionHeading, standard, useFeed} from './ecosystem';
 import {pathFor, type Release} from './release-data';
 import hero from './assets/warplet-exponential.webp';
 import cardArt from './assets/cards-campaign.webp';
@@ -99,6 +99,15 @@ export function Home(){
   </>;
 }
 
+// Reserve the three stories above the timeline controls during both the
+// module load and the feed read. Keep Social reachable throughout.
+export function HomeSelections({fallback}:{fallback?:ReactNode}){
+  const pending=fallback??<section className="community selections"><SelectionHeading/>
+    <div className="selection-preview" aria-hidden="true"><i/><i/><i/></div>
+  </section>;
+  return <Suspense fallback={pending}><Deferred label="Community" blocking><Selections pending={pending}/></Deferred></Suspense>;
+}
+
 // Keep the first paint independent of the optional below-fold feed.
 function CommunitySection(){
   const node=useRef<HTMLDivElement>(null);
@@ -111,8 +120,5 @@ function CommunitySection(){
     return ()=>observer.disconnect();
   },[]);
   const link=<a className="link" href="/social">From the community <Icon name="arrow"/></a>;
-  // Leave a useful destination in place while both the module and this
-  // optional feed arrive. The live page never needs a second shell.
-  return <div ref={node} className="selection-slot">{visible?
-    <Suspense fallback={link}><Deferred label="Community" blocking><Selections pending={link}/></Deferred></Suspense>:link}</div>;
+  return <div ref={node} className="selection-slot">{visible?<HomeSelections fallback={link}/>:link}</div>;
 }

@@ -228,10 +228,52 @@ for(const width of [320,390,1440]){
   });
 }
 
+test('A delayed community feed keeps the Home footer touch target in place',async t=>{
+  const {page,origin,writes}=await setup(t);
+  await page.goto(origin+'/memes');
+  for(const width of [320,360,390,850,851,1440])for(const light of [false,true])for(const months of [15,60]){
+    const gate=Promise.withResolvers();
+    let reads=0;
+    const summary=origin+'/api/studio/community/home';
+    await page.route(summary,async route=>{reads++;await gate.promise;await route.fallback();});
+    await page.setViewportSize({width,height:width===1440?960:844});
+    await page.evaluate(({light,months})=>{
+      localStorage.setItem('studio:light',light?'1':'0');
+      sessionStorage.setItem('studio:15-month-preview:v1',months===15?'public':'public60');
+    },{light,months});
+    const target=button(page,'My portfolio');
+    let point;
+    try{
+      await page.goto(origin);
+      await page.waitForFunction(light=>document.documentElement.hasAttribute('data-daylight')===light,light);
+      await page.locator('.selection-preview').waitFor();
+      assert.equal(await page.locator('.month-counts a[href="/memes"] b').innerText(),String(months));
+      assert.equal(await link(page,'See all posts').getAttribute('href'),'/social');
+      await target.scrollIntoViewIfNeeded();
+      await page.evaluate(()=>document.fonts.ready);
+      await frame(page);
+      point=await target.boundingBox();
+    }finally{gate.resolve();}
+    await page.locator('.selections-grid article').first().waitFor();
+    await frame(page);
+    const current=await target.boundingBox();
+    assert.ok(Math.abs(point.y-current.y)<2,'Footer moved at '+width+'px, '+months+' months');
+    assert.ok(await target.evaluate((el,{x,y,width,height})=>
+      el.contains(document.elementFromPoint(x+width/2,y+height/2)),point));
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+    assert.equal(reads,1);
+    await page.unroute(summary);
+  }
+  assert.deepEqual(writes,[]);
+});
+
 for(const months of [15,60])test('Search all '+months+' positions, review one, return, then inspect a withdrawal',async t=>{
   const {page,origin,writes}=await setup(t,320);
   await page.goto(origin);
   await button(page,months+' months').tap();
+  // Check the public timeline and the optional feed before the next touch.
+  await page.locator('.selections-grid').waitFor();
+  assert.equal(await page.locator('.month-counts a[href="/memes"] b').innerText(),String(months));
   await button(page,'My portfolio').tap();
   const search=role(page,'searchbox','Find a holding');
   await search.waitFor();

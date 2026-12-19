@@ -4,7 +4,8 @@ import {format, positive, useFeed, usePortfolio, doc} from './ecosystem';
 import {links} from './community-links';
 import type {Release} from './release-data';
 import {poolStats} from './participate-data';
-import {StakePanel, useCurrentPool, useLinkedMeme} from './participate';
+import {StakePanel, useCurrentPool} from './participate';
+import {useLinkedMeme} from './reward-practice';
 import {SeriesArt} from './series-art';
 import './monthly-pools.css';
 

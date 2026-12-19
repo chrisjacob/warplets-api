@@ -92,4 +92,4 @@
 @media(max-width:640px) {
   .compact-stake .kicker {font-size:10px}
 }
-.inner:has(>.monthly-stake,>.monthly-earn) {padding-top:clamp(25px,3vw,48px)}
+.inner:has(>.monthly-stake) {padding-top:clamp(25px,3vw,48px)}
