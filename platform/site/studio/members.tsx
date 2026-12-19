@@ -25,7 +25,9 @@ function Join() {
   const [recovery, recover] = useState(false);
   const [challenge, show] = useState<Challenge | null>(null);
   const code = useRef<HTMLButtonElement>(null);
-  const next = dashboard?'/':destination(query.get('next') ?? (page === 'inbox' || page === 'profile' ? url.pathname+url.search+url.hash : null));
+  const composing=page==='compose';
+  const next = dashboard?'/':destination(composing ? url.pathname+url.search :
+    query.get('next') ?? (page === 'inbox' || page === 'profile' ? url.pathname+url.search+url.hash : null));
   useEffect(() => {
     if (challenge) code.current?.focus();
   }, [challenge]);
@@ -45,10 +47,18 @@ function Join() {
     show(null);
     if (!result?.me) return;
     try { sessionStorage.removeItem('10x-via'); } catch { /* Storage can be unavailable. */ }
-    location.replace(next);
+    // A verified compose response already contains this route's topic and
+    // parent. Queue retries still need a separate authenticated draft read.
+    if(composing&&!query.has('retry')){
+      requestAnimationFrame(()=>{
+        if(location.pathname+location.search!==next)return;
+        document.getElementById('main')?.focus({preventScroll:true});
+        scrollTo(0,0);
+      });
+    }else location.replace(next);
   }
   return <section className="member-join">
-    <p className="kicker">10X account</p>
+    <p className="kicker">{composing?query.has('parent')?'Your response':'Your post':'10X account'}</p>
     <h1>{data.me ? 'Signed in' : challenge?'Confirm sign-in':dashboard?'Sign in':'Join or sign in'}<span>.</span></h1>
     {data.me ? <a className="action" href={next}>Continue as {data.me.name} <Icon name="arrow"/></a> : challenge ?
       <div className="member-code">
@@ -60,7 +70,8 @@ function Join() {
         </div>
       </div> :
       <form onSubmit={begin}>
-        <p>{dashboard?'Pick a username or enter yours to return to My 10X.':'Create a free profile to post, follow creators and compete in Earn.'}</p>
+        <p>{dashboard?'Pick a username or enter yours to return to My 10X.':composing?
+          'A free profile is enough. No wallet needed.':'Use the same username and method to return, or choose a new username to join.'}</p>
         <label htmlFor="member-alias">Username</label>
         <input id="member-alias" value={alias} disabled={busy} onChange={e => name(e.target.value)}
           pattern="[a-zA-Z][a-zA-Z0-9_\-]{2,19}" maxLength={20} required autoComplete="off" autoCapitalize="none"
@@ -70,12 +81,12 @@ function Join() {
         <label className="member-check"><input type="checkbox" required checked={ageConfirmed}
           onChange={e => confirmAge(e.target.checked)}/>I am at least {participation.access.minimumAge} years old.</label>
         {dashboard?<button className="action" type="submit" value="email" disabled={busy||!ageConfirmed}>Continue</button>:<>
-        <button className="action" type="submit" value="google" disabled={busy||!ageConfirmed}>Continue with Google</button>
-        <button className="option" type="submit" value="email" disabled={busy||!ageConfirmed}>Continue with email</button>
         <label className="member-check"><input type="checkbox" checked={recovery} onChange={e => recover(e.target.checked)}/>
           Recover an existing profile and sign out other sessions</label>
         {recovery && <p>Recovery ends other sessions and cancels previous sign-in codes.
           Verify your wallet again before claiming. Recovery cannot restore keys or change a payment destination.</p>}
+        <button className="action" type="submit" value="google" disabled={busy||!ageConfirmed}>Continue with Google</button>
+        <button className="option" type="submit" value="email" disabled={busy||!ageConfirmed}>Continue with email</button>
         </>}
         <p className="small">One earning profile per person. Your username and posts are public.
           {' '}<a href={doc('/safety/privacy/')}>Privacy guide <Icon name="external"/></a></p>

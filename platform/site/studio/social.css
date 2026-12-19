@@ -42,6 +42,9 @@
 .reaction-row>*{display:inline-flex;min-height:42px;align-items:center;gap:6px}
 .reaction-row .ui-icon,.social-tools .ui-icon,.member-actions .icon-more{width:18px;height:18px}
 .social-tools a:not(.action){gap:6px}
+.score-path{gap:10px 16px;margin-top:16px;font-size:14px;color:var(--muted)}
+.score-path .action{min-height:44px;padding:0 18px;font-size:15px}
+.score-path span{flex:1 1 145px}
 .inbox-unread{width:7px;height:7px;border-radius:50%;background:var(--green)}
 .reaction-row [aria-pressed=true]{color:#ff8387}
 .post-tools,.write-post details,.write-post fieldset,.creative-brief,.selections-grid article,.local-film{background:var(--sheet);border:1px solid var(--edge);padding:18px 20px;border-radius:16px;min-width:0;margin:14px 0}

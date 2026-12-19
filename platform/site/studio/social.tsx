@@ -1,4 +1,4 @@
-import {lazy,useEffect,useState} from 'react';
+import {lazy,useEffect,useState,type ReactNode} from 'react';
 import {CommunityProvider,useCommunity,type Contribution,type Creator} from './community';
 import {links} from './community-links';
 import {navigate} from './navigation';
@@ -19,7 +19,7 @@ const Members=lazy(loadMembers);
 const Composer=lazy(loadComposer);
 export async function preloadSocial(url:URL){
   const part=url.pathname.split('/')[2];
-  if(part==='compose')await loadComposer();
+  if(part==='compose')await Promise.all([loadComposer(),loadMembers()]);
   else if(part&&part!=='post')await loadMembers();
 }
 const SeriesArt=lazy(()=>import('./series-art').then(m=>({default:m.SeriesArt})));
@@ -115,11 +115,13 @@ function Story({post,detail=false}:{post:Contribution;detail?:boolean}){
         <button id={detail?'like':undefined} aria-pressed={post.liked} disabled={busy} onClick={()=>send({kind:'like',id:post.id,revision:post.revision,active:!post.liked})}>
           <Icon name="heart" filled={post.liked}/> {post.liked?'Liked':'Like'} {post.likes}</button>:
         <a href={links.join(url+'#like')}><Icon name="heart"/> Like {post.likes}</a>}
-      <a href={data.me?respond:links.join(respond)}><Icon name="reply"/> Respond {post.replies||''}</a>
+      <a href={respond}><Icon name="reply"/> Respond {post.replies||''}</a>
       <button aria-expanded={share} onClick={()=>setShare(!share)}><Icon name="share"/> Share</button>
-      {own&&<a href={links.score(post.id)}>View score</a>}
+      {own&&!detail&&<a href={links.score(post.id)}>View score</a>}
       {!detail&&<a className="open-story" aria-label="Open post" href={url}><span>Open post</span><Icon name="arrow"/></a>}
     </div>
+    {detail&&own&&<div className="idea-row score-path"><a className="action" href={links.score(post.id)}>View score <Icon name="arrow"/></a>
+      <span>Eligible posts enter Earn automatically.</span></div>}
     {share&&<Share post={post} close={()=>setShare(false)}/>}
     {detail&&<><p className="tiny-rights"><a href={doc('/social/cc0/')}>CC0 · Creator’s own work</a> · Revision {post.revision}</p>
       {own&&data.referrals&&<p className="tiny-rights">{data.referrals.shares} shares · {data.referrals.visits} link visits · {data.referrals.joins} new profiles</p>}
@@ -170,18 +172,20 @@ function TopicList(){
   </div>;
 }
 function Actions(){
-  const {data,query,url}=useCommunity();
+  const {data,query,url,page}=useCommunity();
   return <div className="idea-row social-tools">
     {data.me?<><a href={links.profile} className="social-person"><Avatar person={data.me}/><bdi>{data.me.name}</bdi></a>
-      <a href={links.inbox}><Icon name="inbox"/> Inbox{data.unread&&<span className="inbox-unread" aria-label="Unread messages"/>}</a></>:<a href={links.join(url.pathname+url.search)}>Create profile</a>}
-    <a className="action" href={links.compose(query.get('tag')||undefined)}><Icon name="plus"/> New post</a>
+      <a href={links.inbox}><Icon name="inbox"/> Inbox{data.unread&&<span className="inbox-unread" aria-label="Unread messages"/>}</a></>:<a href={links.join(url.pathname+url.search)}>Join or sign in</a>}
+    {page!=='post'&&<a className="action" href={links.compose(query.get('tag')||undefined)}><Icon name="plus"/> New post</a>}
   </div>;
 }
 function List(){
   const {data,page,query,url}=useCommunity();
   return <>{data.posts.map(p=><Story key={p.id} post={p}/>)}
-    {!data.posts.length&&<p className="empty-feed">{page==='post'?'Be first to respond.':query.get('feed')==='following'?
-      'Follow a creator to see their work here.':'No posts yet. Start the conversation.'}</p>}
+    {!data.posts.length&&<p className="empty-feed">{data.before?'No matches on this page. Try older posts.':page==='post'?'Be first to respond.':
+      query.has('before')?<>You’ve reached the end. <a className="text" href={links.feed(query.get('tag')||undefined,query.get('feed')||undefined)}>See recent posts</a></>:
+      query.get('feed')==='following'?<>No posts from creators you follow. <a className="text" href={links.feed(query.get('tag')||undefined,'latest')}>Find creators in Latest</a></>:
+      page==='feed'?'No posts yet. Choose New post to start the conversation.':'No published posts here yet.'}</p>}
     {data.before&&<a className="option" href={url.pathname+'?'+new URLSearchParams([...query.entries()].filter(([k])=>!['before','after','via'].includes(k)).concat([['before',String(data.before)],['after',data.after!]]))}>{page==='post'?'Older responses':'Older posts'} <Icon name="arrow"/></a>}
   </>;
 }
@@ -226,7 +230,7 @@ function Detail(){
   const {data}=useCommunity();
   const post=data.post;
   return <div className="single-story">
-    <div className="social-heading"><a className="link" href="/social"><Icon name="back"/> Social</a><Actions/></div>
+    <div className="social-heading"><a className="link" href="/social" data-return><Icon name="back"/> Social</a><Actions/></div>
     <h1>{post?.article?'Article':'Post'}<span>.</span></h1>
     {post?<>{data.parent&&<blockquote><a href={links.post(data.parent.id)}><Avatar person={data.parent.author}/> {data.parent.author.name} · {data.parent.text.slice(0,180)}</a></blockquote>}
       <Story post={post} detail/>
@@ -241,7 +245,7 @@ function Surface(){
     if(/^follow-[a-z0-9-]+$/.test(id))document.querySelector<HTMLButtonElement>('[data-creator="'+id.slice(7)+'"] .member-follow')?.focus();
   },[data.me?.id]);
   return <div className="community">
-    {page==='feed'?<Feed/>:page==='post'?<Detail/>:page==='compose'?<Composer/>:<>
+    {page==='feed'?<Feed/>:page==='post'?<Detail/>:page==='compose'&&data.me?<Composer/>:<>
       <Members/>
       {((page==='creator'&&data.creator)||(page==='profile'&&data.me))&&<div className="single-story"><List/></div>}
     </>}
@@ -263,4 +267,6 @@ function SelectionBody(){
       <Tags tags={post.tags}/></article>)}</div>
   </section>;
 }
-export function Selections(){return <CommunityProvider><SelectionBody/></CommunityProvider>;}
+export function Selections({pending}:{pending?:ReactNode}){
+  return <CommunityProvider pending={pending}><SelectionBody/></CommunityProvider>;
+}

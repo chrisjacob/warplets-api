@@ -66,7 +66,7 @@ type Asset={id:string;src:string;alt:string};
 
 // Only the current tab can revisit an unsent composition. Never persist the
 // text, images or session key in browser storage, or restore CC0 consent.
-type WorkingCopy={text:string;article:boolean;tags:string[];source:string;credit:string;video:string;copies:string;media:Asset[]};
+type WorkingCopy={text:string;article:boolean;tags:string[];source:string;credit:string;video:string;copies:string;media:Asset[];missingImage:boolean};
 const drafts=new Map<string,WorkingCopy>();
 let session:string|null=null;
 let expiry:number|undefined;
@@ -84,16 +84,13 @@ function remember(data:Community,key:string,copy:WorkingCopy){
     expiry=window.setTimeout(forget,data.expires-Date.now());
   }
   drafts.delete(key);
-  if(copy.text||copy.media.length||copy.source||copy.credit||copy.video||copy.copies)drafts.set(key,copy);
+  if(copy.text||copy.media.length||copy.source||copy.credit||copy.video||copy.copies||copy.missingImage)drafts.set(key,copy);
   if(drafts.size>3)drafts.delete(drafts.keys().next().value!);
 }
 export default function Composer(){
-  const {data,query,context,url}=useCommunity();
+  const {data,query,context}=useCommunity();
   const retry=query.get('retry');
   const [draft]=useState(data.draft);
-  if(!data.me)return <div className="write-post"><p className="kicker">Create on 10X</p><h1>Join in<span>.</span></h1>
-    <p>A free profile is enough to publish and compete. You can add a wallet later.</p>
-    <a className="action" href={links.join(url.pathname+url.search)}>Create profile or sign in <Icon name="arrow"/></a></div>;
   if(context.post&&!data.post)return <p>That contribution is unavailable. <a href="/social">Back to Social</a></p>;
   if(retry&&!draft)return <p>This draft is unavailable. <a href={links.profile}>Back to profile</a></p>;
   return <WritePost draft={draft}/>;
@@ -122,13 +119,16 @@ function WritePost({draft}:{draft?:Community['draft']}){
   const [copies,setCopies]=useState(copy?.copies??original?.copies.join('\n')??'');
   const [cc0,setCc0]=useState(false);
   const [message,setMessage]=useState('');
+  const [uncertain,checkProfile]=useState(false);
   const [uploading,setUploading]=useState(false);
+  const [missingImage,missing]=useState(!!copy?.missingImage);
   const [media,setMedia]=useState<Asset[]>(copy?.media??(original?.media||[]).map((id,i)=>({id,alt:original?.alt?.[i]||'',src:'/api/studio/community/image/'+id})));
   useLayoutEffect(()=>{
-    if(dirty.current)remember(data,key,{text,article,tags,source,credit,video,copies,media});
-  },[key,text,article,tags,source,credit,video,copies,media]);
+    if(dirty.current)remember(data,key,{text,article,tags,source,credit,video,copies,media,missingImage:uploading||missingImage});
+  },[key,text,article,tags,source,credit,video,copies,media,uploading,missingImage]);
   async function upload(files:File[]){
-    setUploading(true);setMessage('');
+    if(!files.length)return;
+    setUploading(true);setMessage('');setCc0(false);
     try{
       if(files.length+media.length>limits.images)throw Error('Choose up to four images.');
       for(const file of files){
@@ -141,9 +141,10 @@ function WritePost({draft}:{draft?:Community['draft']}){
         if(result?.image){
           if(media.some(x=>x.id===result.image))throw Error('That image is already attached.');
           setMedia(prev=>prev.some(x=>x.id===result.image)?prev:[...prev,{id:result!.image!,src,alt:''}]);
-        }
+        }else throw Error('Image upload interrupted. Please choose it again.');
       }
-    }catch(e){setMessage(e instanceof Error?e.message:'Check the selected image.');}
+      missing(false);
+    }catch(e){missing(true);setMessage(e instanceof Error?e.message:'Check the selected image.');}
     finally{setUploading(false);}
   }
   const max=article?limits.article:limits.post;
@@ -162,11 +163,15 @@ function WritePost({draft}:{draft?:Community['draft']}){
     setTags(result.length?result.slice(0,limits.tags):['10x']);
   };
   async function submit(event:FormEvent){
-    event.preventDefault();setMessage('');
+    event.preventDefault();
+    if(busy||uploading||missingImage)return;
+    setMessage('');checkProfile(false);
     const value=await send({kind:'publish',text,tags:publishTags,article,source,video,credit,cc0,parent,edit,
       revision:draft?draft.revision-1:original?.revision,media:media.map(m=>m.id),alt:media.map(m=>m.alt),retry:query.get('retry'),
       copies:copies.split('\n').map(x=>x.trim()).filter(Boolean)});
-    if(value?.action==='approve'&&value.id){
+    if(!value){
+      checkProfile(true);setCc0(false);
+    }else if(value.action==='approve'&&value.id){
       dirty.current=false;
       drafts.delete(key);
       navigate(links.post(value.id)+(!edit&&!copies.trim()?'#share':''));
@@ -174,7 +179,7 @@ function WritePost({draft}:{draft?:Community['draft']}){
     else if(value?.reason)setMessage(serviceLabel(value.reason));
   }
   return <div className="write-post">
-    <a className="link" href={parent?links.post(parent):'/social'}><Icon name="back"/> Back to {parent?'post':'Social'}</a>
+    <a className="link" data-return href={parent?links.post(parent):'/social'}><Icon name="back"/> Back to {parent?'post':'Social'}</a>
     <h1>{edit?'Edit post':parent?'Respond':'New post'}<span>.</span></h1>
     <p className="composer-byline"><Avatar person={me}/><span>{me.name} · {me.used} of {me.limit} posts today · Resets at 00:00 UTC</span></p>
     {edit?<p>Edits are open for 15 minutes from first publication. Reassessment replaces your Card snapshot, time and scoring engagement.</p>:
@@ -202,7 +207,7 @@ function WritePost({draft}:{draft?:Community['draft']}){
           onClick={()=>setExpanded(!expanded)}>{expanded?'Show fewer topics':'Show all topics'}</button>}
         <button className="link" type="button" onClick={suggest}>Suggest tags</button>
       </fieldset>
-      <details open={!!original?.media.length||!!source||!!video||!!credit}>
+      <details open={!!media.length||missingImage||!!source||!!video||!!credit}>
         <summary>Images, video and sources</summary>
         <label>Up to four images<input type="file" multiple disabled={uploading||busy}
           accept="image/png,image/jpeg,image/webp" onChange={e=>{void upload(Array.from(e.target.files??[]));e.target.value='';}}/></label>
@@ -218,13 +223,16 @@ function WritePost({draft}:{draft?:Community['draft']}){
         <label>Source credit and third-party rights<textarea rows={2} maxLength={240} value={credit} onChange={e=>setCredit(e.target.value)}/></label>
         <p>Use a direct post on X, Farcaster, Instagram or Bluesky, or an article on arXiv, NASA Science, MIT News, Nature or IEEE Spectrum.</p>
       </details>
-      {!edit&&<details><summary>Also posted on · Optional</summary>
+      {missingImage&&!uploading&&<p role="alert">An image didn’t finish uploading. Review the attachments and select the missing image again, or{' '}
+        <button className="text" type="button" onClick={()=>{missing(false);setCc0(false);setMessage('');}}>continue without it</button>.</p>}
+      {!edit&&<details open={!!copy?.copies}><summary>Also posted on · Optional</summary>
         <label>Direct links to your own copies, one per line<textarea rows={2} value={copies} onChange={e=>setCopies(e.target.value)}/></label>
         <p>These public links may identify your other accounts. You can change them later.</p></details>}
       <label className="assent"><input type="checkbox" checked={cc0} onChange={e=>setCc0(e.target.checked)} required/>{data.notice}</label>
       <p><a className="link" href={doc('/social/cc0/')}>How CC0 works <Icon name="external"/></a> · Public under {me.name}.</p>
       {message&&<p role="alert">{message}</p>}
-      <button className="action" disabled={busy||uploading||count>max||!cc0||!tags.length||!text.trim()}>
+      {uncertain&&<p role="alert">Publication unconfirmed. <a className="text" href={links.profile}>Check your profile</a> for the post or a review notice before trying again.</p>}
+      <button className="action" disabled={busy||uploading||missingImage||count>max||!cc0||!tags.length||!text.trim()}>
         {uploading?'Adding images…':busy?'Checking…':edit?'Publish revision':parent?'Publish response':'Publish post'}</button>
     </form>
   </div>;

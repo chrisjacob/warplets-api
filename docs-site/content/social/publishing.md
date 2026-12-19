@@ -17,7 +17,11 @@ While signed in, you can move between 10X sections in the same tab and return to
 
 Keep a separate copy of anything important. Refreshing the tab, leaving the app or ending the session can clear these drafts. A post already submitted for review follows the [moderation process](/social/moderation/).
 
+If you leave during an upload, check the attachments when you return. Select any missing image again or choose **continue without it**. If publication is unconfirmed, check your profile for the post or a review notice before trying again.
+
 ## After publishing
+
+Choose **View score** on your post to open its private breakdown in Earn. Select **Read post** beside any of your results to return to that post. A provisional score can change. A closed scoring window still leaves weekly integrity checks before final results.
 
 Share the permanent post link or dismiss the prompt. You may publish your own work elsewhere first or later. **Also posted on** links can be added, replaced or removed separately. They may show a connection between your accounts. A link alone does not verify ownership. Sharing, visits and sign-ups earn no points. You can see the activity counts on your own post after reopening it. They count events, so a repeat visit can count again.
 

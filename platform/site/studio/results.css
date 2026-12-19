@@ -62,8 +62,15 @@
 .earn-summary strong,.earn-personal summary span{color:var(--green)}
 .earn-summary a{padding:12px 0}
 .earn-personal>.earn-row+p{margin-top:20px}
-.earn-personal>details{padding:10px 0}
-.earn-personal>details:first-of-type{margin-top:22px}
+.personal-result{border-top:1px solid var(--line);padding:10px 0;display:grid;
+  grid-template-columns:minmax(0,1fr) auto;align-items:start;column-gap:12px}
+.earn-row+.personal-result{margin-top:16px}
+.personal-result details{border:0;margin:0;padding:0}
+.personal-result .link{font-size:14px;min-height:44px;margin-top:0}
+.personal-result:has(details[open]){grid-template-columns:minmax(0,1fr)}
+@media(max-width:540px){
+  .personal-result{grid-template-columns:minmax(0,1fr)}
+}
 .earn-personal summary span{margin-right:16px}
 .earn-personal summary bdi{font-weight:500}
 .earn-score{padding:14px 0}

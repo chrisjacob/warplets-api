@@ -82,7 +82,8 @@ test('T01–04, 73 · follow a shared post into a topic, publish once, return fr
   await page.getByRole('link',{name:'#Big ideas'}).first().click();
   await page.locator('.topic-context').waitFor();
   await page.getByRole('link',{name:/New post/}).click();
-  await page.getByRole('link',{name:/Create profile or sign in/}).click();
+  await page.getByLabel('Username').waitFor();
+  assert.equal(new URL(page.url()).pathname,'/social/compose');
   await page.getByLabel('Username').fill('SpaceArtist');
   await page.getByLabel('I am at least 18 years old.').check();
   await get(page,'button','Continue with email').click();
@@ -149,7 +150,8 @@ for(const legacy of [false,true])test('Monthly topics and single publication on 
   await topics.locator('summary').click();
   await fit(page,390,'creative-topic');
   await page.locator('.creative-brief .link').click();
-  await page.getByRole('link',{name:/Create profile or sign in/}).click();
+  await page.getByLabel('Username').waitFor();
+  assert.equal(new URL(page.url()).searchParams.get('tag'),id);
   await page.getByLabel('Username').fill('SkyParcel');
   await page.getByLabel('I am at least 18 years old.').check();
   await get(page,'button','Continue with email').click();
@@ -185,7 +187,8 @@ test('T02, T05, T22 · linked Earn composer, exact Unicode limit, safe native st
   await page.locator('.earn-opening .action').click();
   await page.waitForURL(origin+'/social/compose?tag=pico');
   assert.equal(new URL(page.url()).search,'?tag=pico');
-  await page.getByRole('link',{name:/Create profile or sign in/}).click();
+  await page.getByLabel('Username').waitFor();
+  assert.equal(await page.getByRole('link',{name:/Create profile or sign in/}).count(),0);
   await page.getByLabel('Username').fill('StarSurvey');
   await page.getByLabel('I am at least 18 years old.').check();
   await get(page,'button','Continue with email').click();

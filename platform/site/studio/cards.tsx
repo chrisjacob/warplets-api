@@ -2,12 +2,24 @@ import {Icon} from './icon';
 import {lazy, useEffect, useState} from 'react';
 import {Claims, doc, format, PersonalStatus, standard, useFeed, usePortfolio, type Collectible} from './ecosystem';
 import {Deferred} from './deferred';
-import {Facts} from './facts';
+import {Facts,quantity as sol} from './facts';
 import {links} from './community-links';
 import art from './assets/cards-campaign.webp';
 import preview from './preview-v1.json';
 import founding from '../../studio/founding-terms-v1.json';
 import './cards.css';
+import './mint-example.css';
+
+// Display-only example, in lamports. Never a current price or a wallet read.
+const mint=10_000_000n,accounts=5_105_280n,network=10_000n;
+function MintExample(){
+  return <section className="mint-example" aria-label="First mint example">
+    <p className="kicker">First mint example</p>
+    <p><strong>{sol(String(mint+accounts+network))} SOL</strong> total from your wallet</p>
+    <p className="small">{sol(String(mint))} SOL for the Card + {sol(String(accounts))} SOL in account deposits + {sol(String(network))} SOL network fee.</p>
+    <p className="small">The final price and fees are unconfirmed. Priority fees and platform charges could raise the total.</p>
+  </section>;
+}
 
 const Archive=lazy(()=>import('./archive').then(m=>({default:m.Archive})));
 const Market=lazy(()=>import('./market').then(m=>({default:m.MarketExample})));
@@ -123,6 +135,10 @@ function Collection(){
           <div><dt>Mint price</dt><dd>Fixed {founding.currency}</dd></div>
         </dl>
         <p className="small">At opening, each Card must cost more than {founding.minExclusiveCents} US cents and less than US${founding.maxExclusiveCents/100}. The SOL price stays fixed as its dollar value changes. Buyers pay transaction fees.</p>
+        <MintExample/>
+        <p className="small">List status and remaining allowance are unavailable. A listed wallet starts with one mint left and has none left after minting. Selling never resets it.</p>
+        <p className="small">Artwork and traits have yet to be revealed. Without a token launch you can keep or trade the Card, but it has no active benefits.</p>
+        <a className="link" href="#before-collecting">Review the terms <Icon name="down"/></a>
         <h3>Explore the Levels</h3>
         <div className="level-grid" role="group" aria-label="Explore initial Levels">
           {levels.map((_,i)=><button key={i} aria-pressed={i+1===level} onClick={()=>select(i+1)}>{i+1}X</button>)}
@@ -134,7 +150,7 @@ function Collection(){
       </div>
     </section>
     <section className="card-terms split">
-      <div><h3>Before you collect</h3>
+      <div><h3 id="before-collecting" tabIndex={-1}>Before you collect</h3>
         <p>A founding Card gives no automatic entry to the $10X presale. The founder can open that presale while Cards remain unsold.</p>
         <p>If $10X never launches, you can keep or trade your Card, but it has no active benefits. There’s no guaranteed buyer or resale price.</p>
         <details><summary>Can I mint more than one Card?</summary>

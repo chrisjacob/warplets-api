@@ -14,6 +14,8 @@
 .member-join .action{margin:18px 0 0;min-height:48px}
 .member-join .option{margin:10px 0 20px}
 .member-join .member-code .action{width:fit-content;margin:0}
+.member-join .member-check+.member-check{margin-top:10px}
+.member-join .member-check:has(input:checked)+p{font-size:14px;line-height:1.5}
 .member-page .member-callout{margin:16px 0;padding:10px 0 10px 14px;border-left:3px solid var(--gold);font-size:14px;color:#e7dbc5}
 .member-code{margin:18px 0 0;border-top:1px solid var(--line);padding:20px 0 0}
 .member-code strong{color:var(--green);letter-spacing:.08em;font-variant-numeric:tabular-nums}

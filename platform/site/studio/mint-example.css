@@ -1,0 +1,8 @@
+.mint-example{border-left:3px solid var(--green);padding:4px 0 4px 16px;margin:18px 0;
+  overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.mint-example .kicker{color:var(--green);margin-bottom:4px}
+.mint-example strong{font-size:clamp(18px,2vw,24px)}
+.mint-example p+p{margin-top:6px}
+@media(min-width:851px){
+  .showcase:has(.mint-example) figure{align-self:start}
+}

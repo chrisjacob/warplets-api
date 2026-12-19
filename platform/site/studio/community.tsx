@@ -79,8 +79,11 @@ async function request({area,page,context,length}:Route,input:Record<string,unkn
   const response=await fetch('/api/studio/community'+(plainRead?'/'+summary:''),
     plainRead?{credentials:'same-origin',signal}:{method:'POST',credentials:'same-origin',signal,
     headers:{'content-type':'application/json'},body:JSON.stringify({...input,context:route,revisionKey})});
-  const json=await response.json();
+  const json=await response.json().catch(()=>null);
+  if(!json||typeof json!=='object'||Array.isArray(json))throw Error('We couldn’t verify the response.');
   if(!response.ok)throw Error(serviceLabel(json.message||'Please try again shortly.'));
+  if(input.kind==='publish'&&(!json.me||!json.topics||!Array.isArray(json.posts)||
+    typeof json.action!=='string'||json.action==='approve'&&!json.id))throw Error('We couldn’t verify the publication.');
   // Older workspaces retain the first editorial posts. Update only their
   // original seed revisions for display, preserving IDs, replies and records.
   if(json.topics?.pico)json.topics.pico[2]=outrun.title;
@@ -143,12 +146,13 @@ function clearProfile(){
 }
 window.addEventListener('pagehide',clearProfile);
 
-export function CommunityProvider({children}:{children:ReactNode}){
+type ProviderProps={children:ReactNode;pending?:ReactNode};
+export function CommunityProvider({children,pending}:ProviderProps){
   // In the invited preview the mast and the current page share one read.
   const inherited=useContext(CommunityContext);
-  return inherited?<>{children}</>:<CommunitySession>{children}</CommunitySession>;
+  return inherited?<>{children}</>:<CommunitySession pending={pending}>{children}</CommunitySession>;
 }
-function CommunitySession({children}:{children:ReactNode}){
+function CommunitySession({children,pending}:ProviderProps){
   // Snapshot URL and query on each keyed navigation. In a transition the
   // previous view can still be mounted after the browser URL has changed.
   const [route]=useState(()=>communityRoute(new URL(location.href)));
@@ -275,6 +279,6 @@ function CommunitySession({children}:{children:ReactNode}){
   return <>
     {error&&<div className="community-error" role="alert">{error} <button onClick={()=>location.reload()}>Reload</button></div>}
     {data&&topics?<CommunityContext.Provider value={{...route,data,topics,send,busy}}>{children}</CommunityContext.Provider>:
-      !error&&<Placeholder/>}
+      !error&&(pending??<Placeholder/>)}
   </>;
 }

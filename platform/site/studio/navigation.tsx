@@ -9,7 +9,15 @@ type Render=(url:URL,revision:number,y?:number)=>void;
 let render:Render;
 let current=new URL(location.href),revision=0;
 let task:AbortController|undefined;
-const positions=new Map<number,number>();
+// One bounded per-document trail. Keep focus by repeated link index so a
+// return to a feed lands on the exact card without storing its contents.
+type Place={y:number;path:string;focus?:{href:string;index:number}};
+const positions=new Map<number,Place>();
+const previous=new Map<number,number>();
+function matches(root:HTMLElement,href:string){
+  return Array.from(root.querySelectorAll<HTMLAnchorElement>('a[href]')).filter(a=>a.href===href);
+}
+window.addEventListener('studio:community-clear',()=>{positions.clear();previous.clear();});
 let entry=0,next=0;
 
 function link(e:Event){
@@ -33,7 +41,7 @@ export function navigate(href:string,replace=false){
   void change(new URL(href,location.href),replace?'replace':'push');
 }
 
-async function change(url:URL,action:'push'|'replace'|'back'){
+async function change(url:URL,action:'push'|'replace'|'back',trigger?:HTMLAnchorElement){
   task?.abort();
   const {signal}=task=new AbortController();
   syncTimeline();
@@ -46,16 +54,22 @@ async function change(url:URL,action:'push'|'replace'|'back'){
     // failed read. Never leave a rejected navigation with a blank screen.
   }
   if(signal.aborted)return;
-  positions.set(entry,scrollY);
-  if(positions.size>64)positions.delete(positions.keys().next().value!);
+  const main=trigger?.closest('main');
+  const focus=main&&trigger?{href:trigger.href,index:matches(main,trigger.href).indexOf(trigger)}:undefined;
+  positions.set(entry,{y:scrollY,path:current.pathname,focus});
+  if(positions.size>64){
+    const oldest=positions.keys().next().value!;
+    positions.delete(oldest);
+    previous.delete(oldest);
+  }
   if(action==='back'){
     entry=history.state?.studio??0;
   }else{
     const push=action==='push'&&url.href!==location.href;
-    if(push)entry=++next;
+    if(push){previous.set(++next,entry);entry=next;}
     history[push?'pushState':'replaceState']({studio:entry},'',url);
   }
-  const y=action==='back'?positions.get(entry):undefined;
+  const y=action==='back'?positions.get(entry)?.y:undefined;
   startTransition(()=>render(url,++revision,y));
 }
 
@@ -76,7 +90,14 @@ export function install(draw:Render){
       return;
     }
     e.preventDefault();
-    navigate(a.href);
+    // Explicit Back links may revisit a known Social page. Direct visits,
+    // native fragment entries and unrelated origins keep the safe href.
+    const from=previous.get(entry);
+    if(a.hasAttribute('data-return')&&history.state?.studio===entry&&from!==undefined&&
+       positions.get(from)?.path===a.pathname){
+      task?.abort();
+      history.back();
+    }else void change(new URL(a.href),'push',a);
   });
   const warm=(e:Event)=>{
     const a=link(e);
@@ -97,7 +118,9 @@ export function committed(url:URL,index:number,y?:number){
   current=url;
   if(!index)return;
   const main=document.getElementById('main');
-  main?.focus({preventScroll:true});
+  const saved=y===undefined?undefined:positions.get(entry)?.focus;
+  const anchor=main&&saved?matches(main,saved.href)[saved.index]:undefined;
+  (anchor??main)?.focus({preventScroll:true});
   const target=url.hash&&document.getElementById(url.hash.slice(1));
   if(target&&y===undefined)target.scrollIntoView();
   else scrollTo(0,y??0);

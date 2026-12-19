@@ -1,5 +1,5 @@
 import {Icon} from './icon';
-import {lazy,useEffect,useRef,useState} from 'react';
+import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {Deferred} from './deferred';
 const Selections=lazy(()=>import('./social').then(m=>({default:m.Selections})));
 import {doc, featured, standard, useFeed} from './ecosystem';
@@ -110,6 +110,9 @@ function CommunitySection(){
     observer.observe(node.current!);
     return ()=>observer.disconnect();
   },[]);
+  const link=<a className="link" href="/social">From the community <Icon name="arrow"/></a>;
+  // Leave a useful destination in place while both the module and this
+  // optional feed arrive. The live page never needs a second shell.
   return <div ref={node} className="selection-slot">{visible?
-    <Deferred label="Community"><Selections/></Deferred>:<a className="link" href="/social">From the community <Icon name="arrow"/></a>}</div>;
+    <Suspense fallback={link}><Deferred label="Community" blocking><Selections pending={link}/></Deferred></Suspense>:link}</div>;
 }

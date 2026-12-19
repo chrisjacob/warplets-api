@@ -141,6 +141,7 @@ function Rankings({data}: {data: ResultsData}) {
 function Personal({data}: {data: ResultsData}) {
   const me = data.me;
   const row = data.board.find(r => r.creatorId === me?.id);
+  const target=location.hash.startsWith('#score-')?location.hash.slice(7):'';
   return <section id="score" className="earn-personal" tabIndex={-1}>
     <div className="earn-row">
       <div>
@@ -156,27 +157,31 @@ function Personal({data}: {data: ResultsData}) {
         <a href={links.post(row.rankPostId)}>Best score · {row.raw}/100</a>
         <a href={links.post(row.pointsPostId)}>Best points · {row.pointsRaw} × {row.level} = {row.points}</a>
       </div>}
+      {target&&!data.mine.some(item=>item.id===target)&&<p role="status">This score is unavailable to this profile. <a className="text" href={links.profile}>Check your profile</a></p>}
       {!data.mine.length && <p>Your scores will appear here after you publish on <a className="text" href={links.feed()}>Social</a>.</p>}
       {data.mine.map(({id, submittedAt, score, text, card}) =>
-        <details key={id} id={'score-' + id}>
+        <div className="personal-result" key={id}>
+        <details id={'score-' + id}>
           <summary>
             <span>{score.eligible ? score.raw + '/100 · ' + score.points + ' pts' : score.reason}</span>
             <bdi>{excerpt(text)}</bdi>
           </summary>
           <div className="earn-score">
             <div>
-              <p>{utc(submittedAt)} · {score.mature ? 'Window closed' : 'Provisional until ' + utc(score.closesAt)}</p>
+              <p>{utc(submittedAt)} · {score.reason==='Awaiting assessment'?'Under review. Your score is pending.':
+                score.mature?'Window closed. Final weekly results follow integrity checks.':'Provisional until ' + utc(score.closesAt)}</p>
               <p>Content {score.ai}/70 · Engagement {score.raw - score.ai}/30</p>
               <p>{score.eligible ?
                 (score.raw + ' × ' + score.level + ' = ' + score.points + ' points. ') : score.reason + '. '}
                 {card ? 'Card at submission · ' + card : score.level === 1 && card === null ?
                   'Default 1X. No eligible Card used.' : 'Level frozen at submission.'}</p>
               <p className="small">{score.eligibleLikes} eligible Likes · {score.sampleLikes} from {score.viewers} viewers counted</p>
-              <a className="link" href={links.post(id)}>Read post <Icon name="arrow"/></a>
             </div>
             <Breakdown score={score}/>
           </div>
-        </details>)}
+        </details>
+        <a className="link" href={links.post(id)} aria-describedby={'score-'+id}>Read post <Icon name="arrow"/></a>
+        </div>)}
     </>}
   </section>;
 }
@@ -377,11 +382,13 @@ function Awards({data, act}: Props) {
 export function Results({data, act}: Props) {
   const {me} = data;
   const row = data.board.find(r => r.creatorId === me?.id);
+  const expiring=me?data.awards.filter(a=>a.creatorId===me.id&&a.status==='unclaimed'&&a.deadline>data.now&&
+    a.deadline-data.now<=7*day).sort((a,b)=>a.deadline-b.deadline):[];
   useEffect(() => {
     function reveal() {
       const hash = location.hash.slice(1);
       if (!['submit','weekly','rules','score','claims','example'].includes(hash) && !hash.startsWith('score-')) return;
-      const node = document.getElementById(hash);
+      const node = document.getElementById(hash)??(hash.startsWith('score-')?document.getElementById('score'):null);
       if (!node) return;
       if (node instanceof HTMLDetailsElement) node.open = true;
       const target = node instanceof HTMLDetailsElement ? node.querySelector('summary') : node;
@@ -399,6 +406,8 @@ export function Results({data, act}: Props) {
         <h1>Earn<span>.</span></h1>
         <p className="lead">Create great content. Reach the Top {earn.winners}. Multiply your winning points with Cards.</p>
         <p>Eligible posts and responses enter automatically. No wallet, stake or external sharing required.</p>
+        {!!expiring.length&&<p><a className="text" href="#claims">{expiring.length===1?'1 award expires':expiring.length+' awards expire'} within 7 days.
+          First deadline {utc(expiring[0].deadline)} <Icon name="down"/></a></p>}
         <div className="earn-tools">
           <a className="action" href={compose()}>Write a post <span aria-hidden="true"><Icon name="arrow"/></span></a>
           <a className="link" href="#score">My score <Icon name="down"/></a>

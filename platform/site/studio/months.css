@@ -18,7 +18,18 @@
 .latest-grid img{width:100%;height:auto;border-radius:16px;margin-bottom:6px}
 .latest-grid strong{font-size:20px;margin-right:auto}
 .latest-grid span{font-size:14px;color:var(--muted)}
-.hold-filters{display:flex;gap:6px;margin:20px 0;flex-wrap:wrap}
+.account:has(.asset-summary) .next{margin-bottom:18px}
+.asset-summary,.hold-count{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.asset-summary{border-block:1px solid var(--line);padding:12px 0;margin:0 0 28px}
+.asset-summary a{flex:1;min-width:92px;font-size:14px;color:var(--muted);line-height:1.45}
+.asset-summary a:hover{color:var(--green)}
+.asset-summary strong{display:block;color:var(--paper);font-size:20px;font-weight:750}
+.hold-search{display:block;margin:16px 0 8px;font-size:14px}
+.hold-search input{display:block;width:100%;min-width:0;min-height:46px;margin:6px 0;padding:10px 12px;
+  border-radius:10px;border:1px solid var(--field,var(--muted));font:inherit;font-size:16px;background:var(--black);color:var(--paper)}
+.hold-count{justify-content:space-between;min-height:44px;color:var(--muted);font-size:14px}
+.hold-count button{min-height:44px}
+.hold-filters{display:flex;gap:6px;margin:14px 0 4px;flex-wrap:wrap}
 .hold-filters button{font-weight:650;font-size:14px;padding:10px 16px;border-radius:24px;border:1px solid var(--line);min-height:44px}
 .hold-filters [aria-pressed=true]{border-color:var(--green);color:var(--green)}
 .account .sample-holding{margin:0;border-bottom:1px solid var(--line)}
@@ -49,5 +60,8 @@
   .sample-amounts{padding-inline:10px 0}
   .sample-holding>button{gap:7px}.sample-holding>button span,.hold-filters button{font-size:13px}
   .hold-filters button{padding:8px 12px}
-  main[data-months] .balance-layout>section:last-child{order:-1}
+  .asset-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:20px}
+  .asset-summary a{min-width:0;font-size:clamp(12px,3.55vw,14px);min-height:44px;overflow-wrap:anywhere}
+  .asset-summary strong{font-size:18px}
+  .hold-search input{font-size:16px}
 }
