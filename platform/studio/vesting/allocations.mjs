@@ -4,6 +4,7 @@ import { signerKey } from '../../security/ed25519.mjs';
 import { encodeRecordedLeafPayload } from '../../claims/recorded-codecs.mjs';
 import { DAY, RESERVES, compare, requireTime } from '../economics.mjs';
 import { TOKEN_CAP } from '../presale.mjs';
+import { launchedEntitlements } from '../settlement/distributions.mjs';
 import { requireInput as check } from '../access/validation.mjs';
 
 // Encode parameters independently of the display row. Tree construction and
@@ -18,15 +19,19 @@ export function vestingPayload(wallet, tokens, start, end) {
 }
 
 export function allocations(sale, beneficiaries) {
-  const { status, launchedAt } = sale.demand(() => false);
+  const demand = sale.demand(() => false);
+  const { status, launchedAt } = demand;
   check(status === 'launched' && launchedAt !== null, 'Requires successful activation');
   check(Array.isArray(beneficiaries) && beneficiaries.length >= 40 &&
     new Set(beneficiaries).size === beneficiaries.length, 'Expected unique funded beneficiaries');
+  const book = launchedEntitlements(sale.privateLaunchedCut(), demand, sale.terms.deadline);
   const end = requireTime(launchedAt + 30 * DAY);
   let total = 0n;
   const rows = [...beneficiaries].sort(compare).map(wallet => {
-    const { tokens, released, claimed } = sale.balance(wallet, launchedAt);
-    check(tokens > 0n && tokens <= TOKEN_CAP && released === 0n && claimed === 0n, 'Invalid vesting allocation');
+    const { tokens, released, claimed, claimable, refund, pendingRefund } = sale.balance(wallet, launchedAt);
+    const due = book.get(wallet);
+    check(due && tokens === due.tokens && tokens > 0n && refund === due.refund && pendingRefund === 0n &&
+      released === 0n && claimed === 0n && claimable === 0n, 'Invalid vesting allocation');
     total += tokens;
     return Object.freeze({ wallet, tokens, payload: vestingPayload(wallet, tokens, launchedAt, end) });
   });

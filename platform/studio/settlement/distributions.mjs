@@ -2,6 +2,7 @@
 // against its observer's copy. It cannot establish landing, custody or release.
 import {digest,fields,integer,requireInput as check,walletKey} from '../access/validation.mjs';
 import {DAY,RESERVES,requireAmount,requireTime} from '../economics.mjs';
+import {TOKEN_CAP} from '../presale.mjs';
 import {identifier,U64} from './format.mjs';
 
 const common=['saleId','kind','eventId','at'];
@@ -37,26 +38,23 @@ export function distributionDigest(fundingDigest,events) {
   return head;
 }
 
-// The caller independently reviews funding, allocation rows and eligibility.
-// Reconstruct disbursements at each event, then compare every wallet at one cut.
-export function checkDistributions(operator,cut,events,trusted,expectedDigest,asOf) {
-  const head=distributionDigest(trusted.fundingDigest,events);
-  check(head===expectedDigest,'Unreviewed distribution history');
-  requireTime(asOf);
-  const {at:launchedAt,lpQuote,lpTokens}=events[0];
-  requireTime(launchedAt+period);
-  const demand=operator.demand();
-  check(trusted.closeId===cut.closeId && demand.closedAt===cut.closedAt &&
-    demand.status==='launched' && demand.launchedAt===launchedAt && demand.recovered===0n &&
+// Recheck the frozen cut at the two downstream boundaries, before a vesting
+// snapshot or payment reconciliation. The separate manifest review still
+// has to prove the quote allocation, eligibility and maximal feasible raise.
+export function launchedEntitlements(cut,demand,deadline=cut.closedAt) {
+  check(demand.closedAt===cut.closedAt && demand.status==='launched' && demand.recovered===0n &&
     demand.accepted===cut.accepted && demand.feasible===cut.accepted &&
     demand.refund===cut.refund && demand.current===cut.accepted+cut.refund &&
-    lpQuote===cut.accepted && lpTokens===cut.lpTokens && lpTokens===RESERVES.liquidity,
+    requireAmount(cut.accepted,true)<=U64 && cut.lpTokens===RESERVES.liquidity,
     'Launch or settlement mismatch');
-  check(launchedAt<Math.min(cut.closedAt,operator.terms?.deadline??cut.closedAt)+3600,
-    'Invalid distribution chronology at or after expiry');
+  const launchedAt=requireTime(demand.launchedAt);
+  requireTime(launchedAt+period);
+  check(launchedAt>=requireTime(cut.closedAt) &&
+    launchedAt<Math.min(cut.closedAt,requireTime(deadline))+3600,'Invalid distribution chronology or expiry');
 
   const balances=new Map();
   let accepted=0n,tokens=0n,refunds=0n,qualified=0;
+  let highest,lowest;
   for (const row of cut.allocations) {
     const {wallet,committed,eligible}=row;
     check(!balances.has(walletKey(wallet)) && typeof eligible==='boolean' &&
@@ -66,10 +64,35 @@ export function checkDistributions(operator,cut,events,trusted,expectedDigest,as
     accepted+=row.accepted;
     tokens+=requireAmount(row.tokens);
     refunds+=row.refund;
+    const share=row.accepted*RESERVES.presale;
+    check(row.tokens<=TOKEN_CAP && share<=TOKEN_CAP*cut.accepted,'Wallet above allocation cap');
+    // Error in whole base units scaled by total accepted lamports. A rounded
+    // winner has positive error, a loser negative. With conservation, largest
+    // remainders imply the errors span at most one unit. At exactly one unit
+    // the fractional quotas tie and every winner must precede every loser.
+    const error=row.tokens*cut.accepted-share;
+    if(!highest||error>highest.error||(error===highest.error&&wallet>highest.wallet))highest={wallet,error};
+    if(!lowest||error<lowest.error||(error===lowest.error&&wallet<lowest.wallet))lowest={wallet,error};
     balances.set(wallet,{tokens:row.tokens,refund:row.refund,claimed:0n,returned:0n});
   }
   check(qualified===demand.qualifying && accepted===cut.accepted && refunds===cut.refund &&
     tokens===RESERVES.presale,'Allocation totals mismatch');
+  const spread=highest.error-lowest.error;
+  check(spread<accepted || (spread===accepted && highest.wallet<lowest.wallet),'Token remainder order mismatch');
+  return balances;
+}
+
+// Reconstruct disbursements at each event, then compare every wallet at one cut.
+export function checkDistributions(operator,cut,events,trusted,expectedDigest,asOf) {
+  const head=distributionDigest(trusted.fundingDigest,events);
+  check(head===expectedDigest,'Unreviewed distribution history');
+  requireTime(asOf);
+  const {at:launchedAt,lpQuote,lpTokens}=events[0];
+  const demand=operator.demand();
+  check(trusted.closeId===cut.closeId && demand.launchedAt===launchedAt &&
+    lpQuote===cut.accepted && lpTokens===cut.lpTokens,'Launch or settlement mismatch');
+  const balances=launchedEntitlements(cut,demand,operator.terms?.deadline);
+  const {accepted,refund:refunds}=cut,tokens=RESERVES.presale;
 
   let last=requireTime(cut.closedAt),claimed=0n,returned=0n,claims=0,refundPayments=0;
   for (const event of events) {
