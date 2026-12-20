@@ -4,7 +4,7 @@ Playful fiction, satire and AI-assisted work are welcome. If an image could look
 
 ## What happens before publication?
 
-The plan screens obvious spam and duplicates first. AI checks submissions and edits before publication. Review is currently simulated. Live assessment is unavailable.
+10X plans to screen for obvious spam and duplicates first, then use AI to check submissions and edits before publication. Review is currently simulated. Live assessment is unavailable.
 
 | Result | What to do |
 | --- | --- |
@@ -16,6 +16,12 @@ The plan screens obvious spam and duplicates first. AI checks submissions and ed
 Open **My profile** and expand **Submissions and reports**. Choose **Request a factual review** on a blocked or returned submission to place it on hold. An item already on hold is waiting for review. A request never publishes the post. The preview has no staffed support queue.
 
 A busy queue can delay publication or scoring. Keep a copy and check the existing submission before trying again. Approval alone does not guarantee a score or an award.
+
+## Does the route to 10X change review?
+
+The same checks apply to a post you submit from an [agent draft](/agents/permissions/) or [Farcaster](/social/farcaster/). A saved draft stays private. A submission on hold remains unpublished while it waits for a decision. These connections are planned and unavailable in the public preview.
+
+[10X Universe](/social/universe/) uses a separate editorial review for fictional scenes. Report a scene directly from the story.
 
 ## Protect your experience
 

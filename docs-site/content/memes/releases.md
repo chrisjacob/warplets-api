@@ -6,6 +6,8 @@
 
 A Meme gives a technology its creative identity. Open its topic to find posts on **Social**, or use the same [composer](/social/publishing/) with that topic selected. Stories and responses can continue through a delayed or unsuccessful launch.
 
+A [Movement](/agents/briefings/) can connect several releases. For example, a story about a lunar taxi could belong to both Robotics and Space. A topic tag identifies the conversation. Check [official records](/resources/contracts/) before treating a name as a token.
+
 ## Explore the catalogue
 
 In the **15 months** or **60 months** view, use **Gallery** to browse illustrations or **List** to compare dates, reward status and estimated valuations. Filter by **Active** or **History** and search by topic, character, title, ticker or month. Open a Meme to read its story and creative prompt. Choose **Community posts** to read responses or **Create a post** to start your own. A shared subject can include several related stories.
@@ -19,7 +21,7 @@ The [timeline choices](/start/first-steps/) show how a collection might grow. Ch
 1. **Upcoming.** Look for the story, exact UTC schedule, [eligibility](/memes/eligibility/) and any exceptions to the standard.
 2. **Presale.** Eligible wallets can review [commitments and refunds](/memes/commitments/). The regular window is planned for {{presaleHours}} hours. The [founding schedule](/memes/commitments/) has a separate target and deadline.
 3. **Public launch.** A successful opening starts the [protection period](/memes/protection/) and [vesting](/memes/vesting/). A closed presale alone proves neither.
-4. **Active.** Compare market information, remaining reward periods and personal claims.
+4. **Active.** Review market information, remaining reward periods and personal claims. See how to [compare two example pool quotes](/memes/pool-comparison/).
 5. **Historical.** When emissions finish, earlier memes still matter for [holder history](/memes/holders/).
 
 A failed regular launch cancels its unreleased Card drop. Confirm that no opening took place before counting on a [refund of remaining principal](/memes/commitments/). Existing Card clocks stay where they were. **Reward Period Complete** leaves the topic open to new posts competing for current [Earn budgets](/earn/rewards/).

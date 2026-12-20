@@ -2,6 +2,8 @@
 
 **Active Card** — A minted collectible currently eligible to accrue Card rewards. Ownership alone is insufficient.
 
+**Agent** — Software that helps with a specific task. A [personal connection](/agents/permissions/) would limit what it could read or prepare.
+
 **Allocation** — A share of a token supply or a buyer’s final share of a presale.
 
 **CC0** — The planned [dedication](/social/cc0/) for your own contribution. Others can reuse material covered by it commercially.
@@ -19,6 +21,8 @@
 **Meme** — A monthly creative identity linked to a technology topic. The topic stays open.
 
 **Mint** — For a token, its on-chain identifier. For a Card, the act of creating the collectible.
+
+**Movement** — A continuing question about what a technology could become. A [briefing](/agents/briefings/) brings together credited stories about that question.
 
 **Oversubscription** — Funded commitments beyond the maximum accepted raise.
 

@@ -2,6 +2,8 @@
 
 10X does not run a Card marketplace. No external venue or live collection link has been verified here.
 
+A [Card finder](/cards/finder/) match describes a design. A listing shows what a seller is asking. Neither proves that a sale took place. If the listing has expired, check for a current offer.
+
 ## Check a listing
 
 1. Compare the collection and asset identifiers with the [official record](/resources/contracts/). A matching image or name proves very little.

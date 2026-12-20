@@ -4,7 +4,9 @@ Terms of service have not been published here. This guide explains the preview a
 
 ## Who is the service intended for?
 
-10X aims to serve adults aged **{{access.minimumAge}} and over** worldwide, including in the United States, the United Kingdom and Australia. Availability is subject to review in each location and may differ by feature. This preview cannot establish eligibility in any country.
+The 10X community is intended for adults aged **{{access.minimumAge}} and over** worldwide, including in the United States, the United Kingdom and Australia. Availability is subject to review in each location and may differ by feature. Community access does not establish eligibility for a mint, presale, trade or reward.
+
+Check [regional availability](/safety/availability/) for the action you want to take. A third-party service may have additional restrictions. There is no confirmed financial launch in any country.
 
 Public registration remains closed. For planned publishing, read the [CC0 notice](/social/cc0/), [moderation process](/social/moderation/) and [privacy guide](/safety/privacy/).
 

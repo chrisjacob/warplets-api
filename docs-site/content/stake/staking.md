@@ -18,4 +18,6 @@ Treasury actions are planned to require multiple independent approvals. Check [d
 
 Check available tokens, total staked, remaining rewards, the end date and [rate assumptions](/stake/rates/). Unvested tokens and unpaid claims cannot be staked. Staking is optional for [Earn](/earn/eligibility/). A verified position can affect [For You](/social/discovery/) while a sustained position can contribute to [Trust](/social/streaks/).
 
+The planned [Read Stake permission](/agents/permissions/) would let an assistant show recorded stake amounts and token names. It cannot stake, withdraw, claim or restake for you. Agent access is unavailable in the public preview.
+
 The preview does not move tokens. [Read how to unstake](/stake/unstaking/).

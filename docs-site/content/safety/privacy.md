@@ -18,6 +18,18 @@ A [verified wallet](/start/wallet/) publicly links your profile to an explorer a
 
 Deletion can remove work from view but cannot withdraw a valid [CC0 dedication](/social/cc0/). Settlement evidence may need to remain. The preview uses samples. Do not enter personal, contact or account recovery details.
 
+## Before sharing with an assistant
+
+Copying a [briefing](/agents/briefings/) would put the question, story context, credits and paths on your clipboard. Pasting it into another service shares that text with the service. Review it first and remove personal details. A provider may share one connection across several assistants.
+
+The planned [Connected agents](/agents/permissions/) controls would show which permissions you granted, their expiry and the last use. A helper with permission to read Earn could see your award amounts and deadlines. Grant only the access needed for the task.
+
+## Choosing whether to share a post excerpt
+
+The planned **Agent briefing permission** applies to a specific version of your own post. Allowing it would let an editor consider a short excerpt with your public credit and a link to the original. An edit requires a new choice. Declining leaves the ordinary post and its [CC0 status](/social/cc0/) unchanged.
+
+You could withdraw permission to include the excerpt in future 10X briefings. That would not erase copies already saved elsewhere. Revoking a personal connection and withdrawing an excerpt are separate actions.
+
 ## Recovering or closing a profile
 
 Recovery signs out your other sessions and cancels earlier codes. From **Social**, choose **New post**, then **Create profile or sign in**. Enter your existing fictional username and confirm your age. Select **Recover an existing profile and sign out other sessions** before choosing your original sign-in method. Choose **Confirm code**. Verify your sample wallet again before claiming.

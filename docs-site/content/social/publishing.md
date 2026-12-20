@@ -11,6 +11,12 @@ Start in **Social** or open the composer from a Meme or Earn. Write your full co
 
 One prerecorded YouTube video can accompany a post. Streams and playlists are excluded. Unsafe or unavailable embeds can be hidden. Only the original contribution on 10X counts for content scoring. A link alone is insufficient. Video playback is currently unavailable. Use fictional examples only.
 
+## Starting with an agent or a cast
+
+A [connected agent](/agents/permissions/) could prepare a short private draft for you. Open it in the composer, check the wording, topic and sources, then decide whether to submit. Only you can accept CC0 and submit that draft. Changing agent permissions clears pending drafts, so save any text you want to keep first.
+
+The planned [Farcaster sharing options](/social/farcaster/) have separate consent rules. Neither connection is available in the public preview.
+
 ## Returning to a draft
 
 While signed in, you can move between 10X sections in the same tab and return to the same editor. The tab can remember up to three unfinished posts, including prepared images. Check the content and tags again. You must accept the CC0 notice again before publishing.

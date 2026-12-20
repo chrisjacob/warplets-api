@@ -23,6 +23,8 @@ The regular plan allows {{mintLimit}} lifetime primary mints per wallet in each 
 
 In the [15- or 60-month view](/start/first-steps/), open a Meme and choose **View Cards** or **Legacy Collection**. In Cards, search by name, subject, character, ticker or month. Choose a Level to see its remaining cycles. A completed collection keeps its art and [history](/cards/legacy/). Its reward period stays complete.
 
+Looking for a particular Object, background or symbol? See the planned [Card finder and match alerts](/cards/finder/).
+
 ## After collecting
 
 Check **My Cards** for [Level](/cards/levels/), active status, remaining utility, [unclaimed rewards](/cards/rewards/), [weekly Earn use](/earn/multipliers/), reset time and possible [upgrades](/cards/upgrades/).

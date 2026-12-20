@@ -10,7 +10,31 @@ Public registration is closed. The plan is for [adults aged {{access.minimumAge}
 
 ## Do I need a wallet?
 
-You can browse without one. A free profile lets you publish and compete. A wallet is optional for profile verification and required for financial actions. The public [eligibility check](/memes/eligibility/) requires only an address.
+You can browse without one. The plan allows a free profile to publish and compete. A wallet is optional for profile verification and required for financial actions. The public [eligibility check](/memes/eligibility/) requires only an address.
+
+## Can I connect an AI assistant today?
+
+You can copy a [sample briefing question](/agents/briefings/) or give your assistant a [Markdown guide](/agents/developers/). The public preview has no personal connections. The proposed [permissions](/agents/permissions/) would let you choose a task without granting publishing or spending rights.
+
+## Will mentioning 10X on Farcaster submit my post?
+
+No. A mention alone would neither create a profile nor publish a post. See how [intentional submissions](/social/farcaster/) would work.
+
+## Can fictional characters win Earn rewards?
+
+No. [10X Universe](/social/universe/) is a planned fiction space. Guest activity would stay outside ordinary rankings and Earn.
+
+## Can I participate from the US?
+
+You can read these guides. A future community profile would not guarantee access to a financial service. Check [regional availability](/safety/availability/) separately for each action.
+
+## Does a Card search prove ownership?
+
+No. The planned [Card finder](/cards/finder/) shows matching artwork and traits. A result does not establish ownership or a sale price.
+
+## Does comparing pools place an order?
+
+No. The planned [pool comparison](/memes/pool-comparison/) uses fictional prices. The review ends without connecting a wallet.
 
 ## Does a Card promise rewards?
 

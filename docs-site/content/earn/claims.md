@@ -4,6 +4,8 @@ Open **Earn** with the winning profile. Check the settled amount, token, week an
 
 In **Earn**, choose **Claims** to see **Reward history**. Compare each award with the [distribution record](/resources/distributions/). In the [15- or 60-month view](/start/first-steps/), **Past weeks** lets you choose a Meme and a week. A ranking or example balance does not establish settlement.
 
+The planned [Read Earn permission](/agents/permissions/) would let an assistant show recorded awards and their UTC deadlines. It cannot claim an award, redirect payment or extend a deadline. Agent access is unavailable in the public preview.
+
 ## Check each deadline
 
 Every award has **{{earn.expiryDays}} days from its own settlement**. Accumulating weeks or combining claims never restarts the clock. At expiry, the remaining award goes to [10X Treasury](/earn/burn/). This deadline applies only to Earn.

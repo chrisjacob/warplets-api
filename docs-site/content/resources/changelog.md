@@ -1,5 +1,13 @@
 # Changelog
 
+## 20 December 2026
+
+[The weekly briefing guide](/agents/briefings/) includes a Robotics question to try. [Developers](/agents/developers/) can read the JSON guide index, find a specific edition and verify its Markdown.
+
+New guides explain planned [agent permissions](/agents/permissions/), [Farcaster submissions](/social/farcaster/), [Universe guests](/social/universe/), [Card finder](/cards/finder/) and [pool comparisons](/memes/pool-comparison/). Read about [sharing an excerpt](/safety/privacy/) and [regional availability](/safety/availability/) before participating.
+
+This update adds documentation only. It opens no new service, market, sale or reward programme.
+
 ## 19 December 2026
 
 [Collecting Cards](/cards/collecting/) explains the planned founding allowlist, fixed SOL price, buyer fees and reveal. The $10X presale can start before the collection sells out. Check what happens [if the token never launches](/resources/faq/). Neither event is open.

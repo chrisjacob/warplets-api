@@ -91,7 +91,14 @@ for (const entry of manifest.guides) {
 }
 let appLinks = 0;
 const studio = '../platform/site/studio/';
-for (const filename of readdirSync(studio).filter(f=>f.endsWith('.tsx'))) {
+function* studioViews(dir = '') {
+  for (const item of readdirSync(studio+dir,{withFileTypes:true})) {
+    if (item.isSymbolicLink()) continue;
+    if (item.isDirectory()) yield* studioViews(dir+item.name+'/');
+    else if (item.isFile() && item.name.endsWith('.tsx')) yield dir+item.name;
+  }
+}
+for (const filename of studioViews()) {
   const source = readFileSync(studio+filename,'utf8');
   for (const [,arg] of source.matchAll(/(?<!function )\bdoc\(([^)]+)\)/g)) {
     const links = arg === "'/archive/'+r.spec+'/'" ? ['/archive/'+baseline.version+'/']
