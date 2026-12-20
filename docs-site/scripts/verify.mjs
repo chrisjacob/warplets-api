@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { origin } from './catalog.mjs';
-import { brand, checkScripts, generatedAsset, guides, inventory, llms, publicText, searchPath } from './publication.mjs';
+import { brand, checkScripts, generatedAsset, guideManifest, guides, inventory, llms, publicText, searchPath } from './publication.mjs';
 import { assetHeaders } from './headers.mjs';
 import archive from './archive.json' with {type:'json'};
 import baseline from '../../platform/studio/standard-v1.json' with {type:'json'};
@@ -10,7 +10,7 @@ import baseline from '../../platform/studio/standard-v1.json' with {type:'json'}
 const guidesToVerify = guides();
 const output = new Set(inventory('dist'));
 const get = path => readFileSync('dist/'+path,'utf8');
-const expected = new Set(['404.html','sitemap-index.xml','sitemap-0.xml','llms.txt','_headers',...Object.keys(brand),
+const expected = new Set(['404.html','sitemap-index.xml','sitemap-0.xml','llms.txt','guides.json','_headers',...Object.keys(brand),
   'pagefind/pagefind-entry.json','pagefind/pagefind.js','pagefind/pagefind-worker.js','pagefind/wasm.en.pagefind',
   'pagefind/wasm.unknown.pagefind']);
 const html = new Map([['/404/',get('404.html')]]);
@@ -40,6 +40,8 @@ for (const p of guidesToVerify) {
 }
 for (const path of Object.keys(archive)) assert(routes.has(path),'Archived page missing');
 assert.equal(get('llms.txt'),llms(guidesToVerify));
+assert.equal(get('guides.json'),guideManifest(guidesToVerify),'Outdated or unexpected guide manifest');
+const manifest = JSON.parse(get('guides.json'));
 assert.equal(get('_headers'),assetHeaders);
 const { en } = JSON.parse(get('pagefind/pagefind-entry.json')).languages;
 assert.equal(en.page_count,guidesToVerify.length);
@@ -80,6 +82,12 @@ for (const file of output) {
   if (file.endsWith('.md')||file==='llms.txt') {
     for (const [,target] of get(file).matchAll(/\]\(([^)]+)\)/g)) checkLink('/'+file,target);
   }
+}
+for (const entry of manifest.guides) {
+  checkLink('/guides.json',entry.path);
+  checkLink('/guides.json',entry.markdown);
+  const bytes = readFileSync('dist'+entry.markdown);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),entry.sha256,'Export checksum mismatch for '+entry.path);
 }
 let appLinks = 0;
 const studio = '../platform/site/studio/';

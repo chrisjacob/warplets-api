@@ -162,8 +162,31 @@ export function guides() {
   return entries;
 }
 
+// A fixed public projection of the approved catalogue. Avoid timestamps,
+// checkout paths or an implicit reference from an archive to current terms.
+export function guideManifest(entries) {
+  assert.equal(entries.length,pages.length,'Expected the complete public catalogue');
+  const guides = pages.map((page,i) => {
+    const entry = entries[i];
+    for (const key of ['path','markdown','version','participation','founding']) {
+      assert.equal(entry[key],page[key],'Manifest must match the approved catalogue');
+    }
+    const {title,markdownBody} = entry;
+    assert(typeof title==='string' && /^[\w .?&-]+$/.test(title) && markdownBody.startsWith('# '+title+'\n\n'),
+      'Expected the title of the exported guide');
+    publicText(title);
+    const archived = page.path.startsWith('/archive/');
+    const sha256 = createHash('sha256').update(markdownBody,'utf8').digest('hex');
+    if (archived) assert.equal(sha256,archive[page.path],'Unexpected archive checksum');
+    const versions = archived ? [page.version] : [page.version,page.participation,page.founding];
+    return {title,path:page.path,markdown:page.markdown,versions,archived,sha256};
+  });
+  return JSON.stringify({schema:'10x.guides.v1',origin,status:'prelaunch',live:false,guides},null,2)+'\n';
+}
+
 export function llms(entries) {
-  const lines = ['# 10X.meme', '', '> Public pre-launch guides. No live sale. Amounts describe plans or examples.', ''];
+  const lines = ['# 10X.meme', '', '> Public pre-launch guides. No live sale. Amounts describe plans or examples.', '',
+    '[Guide index with versions and Markdown checksums (JSON)]('+origin+'/guides.json)'];
   let group;
   for (const p of entries) {
     if (group !== p.group) {

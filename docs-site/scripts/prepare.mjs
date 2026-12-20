@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { brand, guides, inventory, llms } from './publication.mjs';
+import { brand, guideManifest, guides, inventory, llms } from './publication.mjs';
 import { assetHeaders } from './headers.mjs';
 
 // Never copy the repo, an arbitrary /public folder or a Markdown directory.
 const entries = guides();
 const outputs = new Map([['public/llms.txt',llms(entries)]]);
+outputs.set('public/guides.json',guideManifest(entries));
 outputs.set('public/_headers',assetHeaders);
 for (const entry of entries) {
   outputs.set('docs/'+entry.file,entry.document);
